@@ -1248,7 +1248,11 @@ def proposer_mise_a_jour(parent, version):
     rep = QMessageBox.question(parent, "Mise à jour disponible", texte)
     if rep == QMessageBox.StandardButton.Yes:
         if miseajour.lancer_mise_a_jour(version):
+            # L'éditeur doit vraiment s'arrêter (la fenêtre « À propos » ouverte par-dessus retiendrait un simple quit()) :
+            # sinon l'ancienne version resterait affichée à côté de la nouvelle relancée à la fin de la mise à jour.
+            from PyQt6.QtCore import QTimer
             QApplication.quit()
+            QTimer.singleShot(700, lambda: os._exit(0))
         else:
             QMessageBox.warning(parent, "Mise à jour", "L'installeur est introuvable (~/Logiciels/dolphin-scripts/install.sh). "
                                 "Téléchargez la dernière version depuis la page du projet.")

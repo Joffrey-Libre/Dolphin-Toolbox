@@ -10,7 +10,7 @@ debut = src[src.index("MAJ_SIMPLE=false"):src.index('# Imprimante virtuelle')]
 def mode(sd, var=""):
     r = subprocess.run(["bash", "-c", 'SCRIPT_DIR="%s"; %s\n%s\necho $MAJ_SIMPLE' % (sd, ("export DOLPHIN_MAJ_SIMPLE=%s" % var) if var else "", debut)], capture_output=True, text=True)
     return r.stdout.strip()
-ok(mode("/home/u/Téléchargements/Boite-a-outils-Dolphin-0.13.189") == "false", "lancement normal : installeur complet")
+ok(mode("/home/u/Téléchargements/Boite-a-outils-Dolphin-0.13.190") == "false", "lancement normal : installeur complet")
 ok(mode("/home/u/x", "1") == "true", "variable DOLPHIN_MAJ_SIMPLE=1 : mise à jour simple")
 ok(mode("/tmp/tmp.AbC123/x/Joffrey-Libre-Dolphin-Toolbox-37e5e80") == "true", "ancien lanceur (zip téléchargé en dossier temporaire) reconnu")
 # --- sélection : fonctions installées seulement
@@ -55,3 +55,15 @@ miseajour.FICHIER_ETAT = os.path.join(tempfile.mkdtemp(), "maj.json"); miseajour
 miseajour.interroger = lambda *a, **k: ("0.99.0", "https://x/y", "Une nouveauté")
 miseajour.verifier("0.1", force=True)
 ok(miseajour.nouveautes() == "Une nouveauté", "nouveautés de la version mémorisées pour la fenêtre de proposition")
+# --- l'éditeur s'arrête vraiment quand la mise à jour démarre
+dl = open(os.path.join(RACINE, "scripts", "pdf_dialogs.py"), encoding="utf-8").read()
+ok("QApplication.quit()" in dl and "os._exit(0)" in dl.split("lancer_mise_a_jour(version)")[1][:900], "arrêt forcé de l'éditeur en secours quand la mise à jour démarre")
+# --- nouveautés bilingues : le texte de la langue de l'interface
+import i18n
+miseajour._ecrire({"derniere": 0, "version": "0.99.0", "url": "", "notes": "Texte français\r\n\r\n---\r\n\r\nEnglish text"})
+i18n.langue = lambda: "fr"; ok(miseajour.nouveautes() == "Texte français", "nouveautés en français pour une interface française")
+i18n.langue = lambda: "en"; ok(miseajour.nouveautes() == "English text", "nouveautés en anglais pour une interface anglaise")
+miseajour._ecrire({"derniere": 0, "version": "0.99.0", "url": "", "notes": "Un seul texte"}); ok(miseajour.nouveautes() == "Un seul texte", "texte sans séparateur rendu tel quel")
+# --- vérification des paquets : le mot de passe n'est pas demandé pour un paquet fourni sous un autre nom
+ok("rpm -q --whatprovides" in src and "dpkg -s" in src and "paquet absent" in src, "paquet présent reconnu aussi par ce qu'il fournit ; paquet manquant journalisé")
+ok("Système : $(platform_text)" not in src.split("start_session_log()")[1][:700] and "version $(sed" in src.split("start_session_log()")[1][:700], "en-tête du journal : version lisible, plus de « Système : · ? »")

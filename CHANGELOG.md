@@ -2,6 +2,14 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.190
+
+- Mise à jour : l'éditeur ouvert au moment de la mise à jour se ferme maintenant réellement (il restait affiché, et « Relancer l'éditeur » en ouvrait un second à côté).
+- Mise à jour simple : le mot de passe administrateur n'est plus demandé à tort quand un paquet est déjà fourni sous un autre nom ; le paquet réellement manquant est noté dans le journal.
+- Les nouveautés affichées avant la mise à jour suivent la langue de l'interface (la page de publication contient le texte français, puis l'anglais).
+- Signalement : seules les erreurs des 14 derniers jours sont jointes (les vieilles erreurs d'anciennes versions n'encombrent plus le rapport), et le texte du message n'est plus coupé au milieu d'une ligne.
+- Journal d'installation : l'en-tête indique maintenant la version de l'installeur (au lieu d'un titre) et n'affiche plus un « Système : · ? » vide.
+
 ## 0.13.189
 
 - Mise à jour simplifiée : après votre accord, une petite fenêtre « Mise à jour en cours » remplace uniquement les fonctions déjà installées, sans assistant ni choix à refaire. Le mot de passe administrateur n'est demandé que si la nouvelle version a besoin d'un composant absent. L'imprimante virtuelle et l'assistant IA ne sont pas touchés. À la fin : « Relancer l'éditeur » ou « Plus tard ».

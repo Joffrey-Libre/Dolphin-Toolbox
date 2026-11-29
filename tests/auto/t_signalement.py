@@ -33,7 +33,7 @@ secs_j = secs + [("erreurs", "Erreurs", "\n".join("ligne %d" % i for i in range(
 corps = signalement.corps_mail("ça plante", secs_j)
 ok(len(corps) <= 6000 and "ligne 1999" in corps and "ligne 3\n" not in corps and "Python :" in corps, "corps du mail : infos compactes + fin du journal, borné")
 # mise à jour
-ok(miseajour.plus_recente("0.14.0", "0.13.189") and not miseajour.plus_recente("0.13.189", "0.13.189") and not miseajour.plus_recente("", "1"), "comparaison de versions")
+ok(miseajour.plus_recente("0.14.0", "0.13.190") and not miseajour.plus_recente("0.13.190", "0.13.190") and not miseajour.plus_recente("", "1"), "comparaison de versions")
 miseajour.interroger = lambda *a, **k: None          # le test ne doit jamais interroger GitHub pour de vrai
 ok(miseajour.verifier("0.1") is None and (bool(projet.DEPOT_GITHUB) or not miseajour.actif()), "sans dépôt configuré : aucune requête, aucune mise à jour")
 # configuration : adresses seulement dans projet.py
@@ -72,3 +72,14 @@ print(f.windowTitle(), "|", f.b_copier.text(), "|", f.etat.text(), "|", f.cb_det
 p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=dict(os.environ, DOLPHIN_LANG="en"))
 sortie = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else p.stderr[-300:]
 ok(sortie.startswith("Report a problem | Copy the report | Describe the problem in a few words (at least") and "Record more details" in sortie, "fenêtre traduite : " + sortie[:90])
+# journal d'erreurs : seules les entrées récentes ; texte du mail coupé au début d'une ligne
+import datetime as _dt
+auj = _dt.date.today().isoformat(); vieux = (_dt.date.today() - _dt.timedelta(days=40)).isoformat()
+j = "--- %s 10:00:00 · version 0.12.2 ---\nTraceback ancien\nErreur ancienne\n\n--- %s 10:00:00 · version 0.13.190 ---\nTraceback récent\nErreur récente" % (vieux, auj)
+r = signalement._entrees_recentes(j)
+ok("récente" in r and "ancien" not in r, "journal d'erreurs : les entrées anciennes sont écartées")
+ok(signalement._entrees_recentes("pas d'en-tête\nligne") == "pas d'en-tête\nligne", "journal sans en-tête : rendu tel quel")
+secs_c = [("version", "V", "v", True), ("erreurs", "E", "\n".join("ligne numéro %d" % i for i in range(900)), True)]
+corps_c = signalement.corps_mail("x", secs_c, limite=1500)
+lignes_c = [l for l in corps_c.split("\n") if l.startswith("ligne")]
+ok(lignes_c and all(l.startswith("ligne numéro ") and l[13:].isdigit() for l in lignes_c), "mail : le journal commence au début d'une ligne (pas de ligne coupée)")

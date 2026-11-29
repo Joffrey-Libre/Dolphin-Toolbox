@@ -70,7 +70,7 @@ def interroger(delai=8):
     try:
         with urllib.request.urlopen(req, timeout=delai) as r:
             data = json.load(r)
-        return str(data.get("tag_name", "")).lstrip("vV"), str(data.get("html_url", "")), str(data.get("body", "") or "")[:600]
+        return str(data.get("tag_name", "")).lstrip("vV"), str(data.get("html_url", "")), str(data.get("body", "") or "")[:1200]
     except Exception:                                         # noqa: BLE001
         return None
 
@@ -95,8 +95,17 @@ def verifier(version_locale, force=False):
 
 
 def nouveautes():
-    """Texte des nouveautés de la dernière version connue (celui de la page de publication), ou ''."""
-    return str(_etat().get("notes", "") or "").strip()
+    """Nouveautés de la dernière version connue, dans la langue de l'interface. La page de publication contient le texte
+    français, puis une ligne « --- », puis le texte anglais ; un texte sans séparateur est rendu tel quel."""
+    texte = str(_etat().get("notes", "") or "").replace("\r", "").strip()
+    parties = [p.strip() for p in re.split(r"\n-{3,}\n", texte) if p.strip()]
+    if len(parties) < 2:
+        return texte
+    try:
+        import i18n
+        return parties[1] if i18n.langue() == "en" else parties[0]
+    except Exception:                                         # noqa: BLE001
+        return parties[0]
 
 
 def lancer_mise_a_jour(version=""):

@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.189
+# VERSION 0.13.190
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -84,7 +84,7 @@ Un raccourci simple : <b>$PERSIST_DIR/install.sh</b>" \
 # sur GitHub, puis relance l'installeur de cette version. Les réglages (~/.config) ne sont jamais touchés.
 if [ "${1:-}" = "--mise-a-jour" ]; then
     _depot=$(python3 -c "import sys; sys.path.insert(0, '$SCRIPT_DIR/scripts'); import projet; print(projet.DEPOT_GITHUB)" 2>/dev/null)
-    _ref="${2:-}"                                             # étiquette de la version (ex. v0.13.189) ; à défaut, la dernière publiée
+    _ref="${2:-}"                                             # étiquette de la version (ex. v0.13.190) ; à défaut, la dernière publiée
     if [ -z "$_ref" ] && [ -n "$_depot" ]; then
         _ref=$(curl -fsSL --max-time 20 "https://api.github.com/repos/$_depot/releases/latest" 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('tag_name',''))" 2>/dev/null)
     fi
@@ -1998,7 +1998,11 @@ if $MAJ_SIMPLE; then
     for _id in $SELECTION; do
         for _p in $(feature_pkgs "$_id"); do
             [ "$_p" = "ffmpeg" ] && continue
-            real_pkg_name "$_p" >/dev/null 2>&1 || MAJ_NEED_ROOT=true
+            # présent sous son nom, ou fourni par un autre paquet (nom « capacité ») : sinon il manque vraiment
+            if ! real_pkg_name "$_p" >/dev/null 2>&1 && ! { [ "$PM" = "dnf" ] && rpm -q --whatprovides "$_p" >/dev/null 2>&1; } \
+               && ! { [ "$PM" = "apt" ] && dpkg -s "$_p" >/dev/null 2>&1; }; then
+                MAJ_NEED_ROOT=true; slog "mise à jour simple : paquet absent : $_p"
+            fi
         done
     done
     $MAJ_NEED_ROOT && ask_admin_password "la mise à jour (de nouveaux composants sont nécessaires)" "Mise à jour"
@@ -3322,8 +3326,8 @@ start_session_log() {
     purge_logs
     SESSION_LOG="$LOG_DIR/session-$(date +%Y%m%d-%H%M%S).log"
     {
-        echo "Boîte à outils Dolphin (installeur) — $(sed -n '4p' "$INSTALLER_FILE" 2>/dev/null)"
-        echo "Date : $(date '+%F %T')  |  Système : $(platform_text)  |  Session : ${XDG_SESSION_TYPE:-?}"
+        echo "Boîte à outils Dolphin (installeur) — version $(sed -n 's/^# VERSION \([0-9][0-9.]*[0-9]\).*/\1/p' "$INSTALLER_FILE" 2>/dev/null | head -1)"
+        echo "Date : $(date '+%F %T')  |  Session : ${XDG_SESSION_TYPE:-?}"
         echo "PyQt6 : $(python3 -c 'import PyQt6.QtCore as q; print(q.PYQT_VERSION_STR)' 2>/dev/null || echo absent)"
         echo "----"
     } > "$SESSION_LOG" 2>/dev/null

@@ -74,6 +74,27 @@ def anonymiser(texte):
     return texte
 
 
+_ENTETE_JOURNAL = re.compile(r"^--- (\d{4})-(\d\d)-(\d\d) [\d:]+ · version \S+ ---$", re.M)
+
+
+def _entrees_recentes(texte, jours=14):
+    """Garde les entrées d'un journal d'erreurs datées des derniers jours (en-têtes « --- date · version X --- ») : de vieilles
+    erreurs d'une ancienne version ne doivent pas noyer le rapport. Sans en-tête reconnu, le texte est rendu tel quel."""
+    morceaux = list(_ENTETE_JOURNAL.finditer(texte))
+    if not morceaux:
+        return texte
+    limite = datetime.date.today() - datetime.timedelta(days=jours)
+    gardees = []
+    for i, m in enumerate(morceaux):
+        fin = morceaux[i + 1].start() if i + 1 < len(morceaux) else len(texte)
+        try:
+            if datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3))) >= limite:
+                gardees.append(texte[m.start():fin].strip())
+        except ValueError:
+            gardees.append(texte[m.start():fin].strip())
+    return "\n\n".join(gardees)
+
+
 def _fin_de_fichier(chemin, lignes):
     try:
         with open(chemin, encoding="utf-8", errors="replace") as fh:
@@ -242,6 +263,8 @@ def sections_diagnostic(contexte=""):
                                   ("detail", "Journal détaillé (mode « Enregistrer plus de détails »)", JOURNAL_DETAIL, 200),
                                   ("installeur", "Dernière installation (fin du journal)", _dernier_journal_installeur(), 60)):
         texte = _fin_de_fichier(chemin, n * (6 if cle == "installeur" else 1)) if chemin else ""
+        if cle == "erreurs" and texte:
+            texte = "\n".join(_entrees_recentes(_fin_de_fichier(chemin, 2000)).splitlines()[-n:])
         if cle == "installeur" and texte:
             texte = "\n".join(nettoyer_journal_installeur(texte).splitlines()[-n:])
         if texte:
@@ -314,7 +337,8 @@ def corps_mail(description, sections, limite=6000):
             continue
         morceau = contenu.strip()
         if len(entete) + len(morceau) > part:
-            morceau = "…" + morceau[-(part - len(entete) - 1):]
+            morceau = morceau[-(part - len(entete) - 2):]
+            morceau = "…\n" + (morceau.split("\n", 1)[1] if "\n" in morceau else morceau)      # on repart d'un début de ligne
         bloc = entete + morceau + "\n\n"
         base += bloc
         reste -= len(bloc)
