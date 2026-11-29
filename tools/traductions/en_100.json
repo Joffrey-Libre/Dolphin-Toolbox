@@ -1,0 +1,22 @@
+[
+ "less than 8 GB of RAM ({} GB detected).",
+ "no graphics card with enough memory was detected (at least 10 GB of video memory is needed; without it the AI would be far too slow).",
+ "the graphics card has only {} GB of video memory (at least 10 are needed).",
+ "not enough disk space ({} GB free; at least 20 must remain free after the model, i.e. {} GB free beforehand).",
+ "no CD/DVD drive was detected on this computer, which is why this option is greyed out. You can still install it (for example if you plug in an external drive later).",
+ "Mageia (tested on Mageia 10): two components are missing from the repositories. ocrmypdf: the “OCR” entry of the right-click menu on a PDF is not offered; the PDF editor still does OCR with Tesseract. PyMuPDF: the PDF editor works without it, but the profile menu on click suggests nothing about non-editable forms. ffmpeg (Video and Audio functions, CD extraction): it comes from the Tainted repository, disabled by default on a fresh Mageia; enable it in the Mageia Control Center (“Manage software sources”) before installing these functions.",
+ "Before:",
+ "Other close matches:",
+ "≈ Close match: {}",
+ "Version and language",
+ "System",
+ "Installed components (versions)",
+ "Last installation (end of the log)",
+ "Errors recorded by the editor (end of the log)",
+ "Last abrupt stop of the program",
+ "Detailed log (“Record more details” mode)",
+ "Describe the problem in a few words (at least %d characters) to be able to send the report.",
+ "Yes, close",
+ "No, keep working",
+ "Searching for the font"
+]

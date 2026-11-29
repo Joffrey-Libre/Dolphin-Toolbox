@@ -1,0 +1,758 @@
+#!/usr/bin/env python3
+"""
+Finitions et sécurité du PDF final (module de l'éditeur de PDF avancé).
+
+Ce module ne connaît PAS la fenêtre de l'éditeur : il reçoit des réglages
+(de simples dictionnaires) et travaille sur des fichiers PDF. C'est ce qui
+permet de le tester seul, sans interface.
+
+Contenu, du plus visible au plus discret :
+
+  1. Numérotation des pages   (numbering) : « 3 », « 3 / 12 », « Page 3 »…
+  2. Filigrane                (watermark) : un texte en travers des pages
+  3. Nettoyage des infos      (clean_info) : retire auteur, logiciel, dates
+     (remove_watermarks : retire un filigrane déjà présent, s'il est « propre »)
+  4. Mot de passe + droits    (encrypt)    : AES 256 bits, via qpdf
+
+Les numéros et le filigrane sont dessinés avec Qt dans un PDF « calque »
+(une page par page du document), puis posés par-dessus avec qpdf : aucune
+dépendance de plus (PyMuPDF n'est pas nécessaire, ce qui compte sous Mageia).
+
+Ordre à respecter par l'appelant : numéros/filigrane d'abord (sur le PDF déjà
+mis en page), nettoyage après la compression (qui réécrit les informations),
+mot de passe en tout dernier (un PDF chiffré ne peut plus être retravaillé).
+"""
+import base64
+import json
+import math
+import os
+import re
+import secrets
+import shutil
+import subprocess
+
+# ─────────────────────────────────────────────────────────────────────
+# Choix proposés dans les fenêtres (clé enregistrée, libellé affiché)
+# ─────────────────────────────────────────────────────────────────────
+NUM_POSITIONS = [
+    ("bc", "Bas, au centre"), ("br", "Bas, à droite"), ("bl", "Bas, à gauche"),
+    ("tc", "Haut, au centre"), ("tr", "Haut, à droite"), ("tl", "Haut, à gauche"),
+]
+NUM_FORMATS = [
+    ("{n}", "3"), ("{n} / {total}", "3 / 12"),
+    ("Page {n}", "Page 3"), ("Page {n} sur {total}", "Page 3 sur 12"),
+]
+WM_ANGLES = [("diag", "En diagonale"), ("horiz", "Horizontal")]
+WM_SIZES = [("s", "Petit"), ("m", "Moyen"), ("l", "Grand")]
+# part de la longueur disponible (diagonale ou largeur) occupée par le texte
+_WM_SPAN = {"s": 0.45, "m": 0.62, "l": 0.80}
+
+PAGE_MARGIN_PT = 24.0          # distance du numéro au bord de la page
+NUMBER_COLOR = "#333333"
+
+QPDF_TIMEOUT = 120
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Réglages par défaut
+# ─────────────────────────────────────────────────────────────────────
+def default_numbering():
+    """Réglages de numérotation. first_page : première page numérotée ;
+    count_from_first : False = le premier numéro affiché est 1 quelle que soit
+    la page de départ ; True = on compte depuis la page 1 du document (la page 2
+    affiche « 2 », ce qui laisse une page de garde sans numéro)."""
+    return {"position": "bc", "format": "{n} / {total}", "size": 11,
+            "first_page": 1, "count_from_first": True}
+
+
+def default_watermark():
+    """Réglages de filigrane. pages : « » = toutes, sinon « 2-4, 7 »."""
+    return {"text": "CONFIDENTIEL", "color": "#808080", "opacity": 25,
+            "angle": "diag", "size": "m", "pages": ""}
+
+
+def default_security():
+    """Réglages de sécurité. password vide = pas de mot de passe."""
+    return {"clean_info": False, "password": "",
+            "lock_print": False, "lock_copy": False, "lock_edit": False}
+
+
+def security_active(sec):
+    """Vrai si au moins une protection est demandée."""
+    return bool(sec and (sec.get("clean_info") or sec.get("password")))
+
+
+def marks_active(numbering, watermark):
+    """Vrai si des numéros ou un filigrane sont à poser."""
+    return bool(numbering or (watermark and watermark.get("text", "").strip()))
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Pages concernées : « 2-4, 7 »
+# ─────────────────────────────────────────────────────────────────────
+def parse_page_ranges(text, total):
+    """Lit « 2-4, 7 » et renvoie (ensemble de numéros 1..total, message d'erreur).
+    Texte vide : (None, None), c'est-à-dire « toutes les pages »."""
+    text = (text or "").strip()
+    if not text:
+        return None, None
+    pages = set()
+    for part in re.split(r"[,;]", text.replace(" à ", "-")):
+        part = part.strip()
+        if not part:
+            continue
+        m = re.fullmatch(r"(\d+)\s*(?:-\s*(\d+))?", part)
+        if not m:
+            return None, f"« {part} » n'est pas un numéro de page (exemple : 2-4, 7)."
+        first = int(m.group(1))
+        last = int(m.group(2)) if m.group(2) else first
+        if first < 1 or last < 1:
+            return None, "Les pages commencent à 1."
+        if last < first:
+            return None, f"« {part} » est à l'envers (écrivez {last}-{first})."
+        if last > total:
+            return None, f"La page {last} n'existe pas : le document en compte {total}."
+        pages.update(range(first, last + 1))
+    if not pages:
+        return None, "Aucune page indiquée."
+    return pages, None
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Dessin d'une page : numéro + filigrane (partagé entre l'aperçu et le PDF)
+# ─────────────────────────────────────────────────────────────────────
+def number_text(numbering, page_no, total):
+    """Texte du numéro pour la page page_no (1..total), ou None si cette page
+    n'est pas numérotée."""
+    first = max(1, int(numbering.get("first_page", 1)))
+    if page_no < first:
+        return None
+    if numbering.get("count_from_first", True):
+        n, shown_total = page_no, total
+    else:
+        n, shown_total = page_no - first + 1, total - first + 1
+    return numbering.get("format", "{n}").format(n=n, total=shown_total)
+
+
+def draw_marks(painter, width_pt, height_pt, page_no, total, numbering, watermark, wm_pages=None):
+    """Dessine numéro et filigrane sur une page de width_pt x height_pt points.
+    Le QPainter doit être réglé pour que 1 unité = 1 point (l'appelant fait
+    l'échelle). wm_pages : ensemble des pages à filigraner (None = toutes)."""
+    from PyQt6.QtCore import Qt, QRectF
+    from PyQt6.QtGui import QColor, QFont, QFontMetricsF
+
+    painter.save()
+    painter.setRenderHint(painter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(painter.RenderHint.TextAntialiasing, True)
+
+    # --- filigrane (sous le numéro, pour que le numéro reste lisible) ---
+    text = (watermark or {}).get("text", "").strip()
+    if text and (wm_pages is None or page_no in wm_pages):
+        angle_diag = watermark.get("angle", "diag") == "diag"
+        span = _WM_SPAN.get(watermark.get("size", "m"), 0.62)
+        avail = math.hypot(width_pt, height_pt) if angle_diag else width_pt
+        font = QFont()
+        font.setBold(True)
+        font.setPixelSize(100)                       # mesure à 100 pt, puis mise à l'échelle
+        base_w = QFontMetricsF(font).horizontalAdvance(text) or 1.0
+        font.setPixelSize(max(6, int(100 * avail * span / base_w)))
+        fm = QFontMetricsF(font)
+        color = QColor(watermark.get("color", "#808080"))
+        painter.save()
+        painter.setOpacity(max(0.02, min(1.0, watermark.get("opacity", 25) / 100.0)))
+        painter.setFont(font)
+        painter.setPen(color)
+        painter.translate(width_pt / 2.0, height_pt / 2.0)
+        if angle_diag:
+            painter.rotate(-45)
+        box_w, box_h = fm.horizontalAdvance(text) + 8, fm.height() + 8
+        painter.drawText(QRectF(-box_w / 2, -box_h / 2, box_w, box_h),
+                         Qt.AlignmentFlag.AlignCenter, text)
+        painter.restore()
+
+    # --- numéro de page ---
+    if numbering:
+        label = number_text(numbering, page_no, total)
+        if label:
+            font = QFont()
+            font.setPixelSize(max(4, int(numbering.get("size", 11))))
+            painter.setFont(font)
+            painter.setPen(QColor(NUMBER_COLOR))
+            pos = numbering.get("position", "bc")
+            box_h = font.pixelSize() * 1.6
+            top = PAGE_MARGIN_PT if pos[0] == "t" else height_pt - PAGE_MARGIN_PT - box_h
+            horizontal = {"l": Qt.AlignmentFlag.AlignLeft, "c": Qt.AlignmentFlag.AlignHCenter,
+                          "r": Qt.AlignmentFlag.AlignRight}[pos[1]]
+            painter.drawText(QRectF(PAGE_MARGIN_PT, top, width_pt - 2 * PAGE_MARGIN_PT, box_h),
+                             horizontal | Qt.AlignmentFlag.AlignVCenter, label)
+    painter.restore()
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Lecture d'un PDF : nombre de pages et dimensions affichées
+# ─────────────────────────────────────────────────────────────────────
+def page_sizes(pdf_path, password=None):
+    """Liste (largeur, hauteur) en points de chaque page TELLE QU'ELLE S'AFFICHE
+    (la rotation est prise en compte : une page de 842 x 595 tournée de 90° compte
+    pour 595 x 842). Lève RuntimeError si le fichier ne se lit pas."""
+    cmd = ["pdfinfo", "-f", "1", "-l", "100000"]
+    if password:
+        cmd += ["-upw", password]
+    out = subprocess.run(cmd + [pdf_path], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        raise RuntimeError("lecture des pages impossible : " + out.stderr.strip()[-200:])
+    sizes, rots = {}, {}
+    for m in re.finditer(r"^Page\s+(\d+)\s+size:\s+([\d.]+)\s+x\s+([\d.]+)", out.stdout, re.M):
+        sizes[int(m.group(1))] = (float(m.group(2)), float(m.group(3)))
+    for m in re.finditer(r"^Page\s+(\d+)\s+rot:\s+(\d+)", out.stdout, re.M):
+        rots[int(m.group(1))] = int(m.group(2)) % 360
+    result = []
+    for i in sorted(sizes):
+        w, h = sizes[i]
+        if rots.get(i, 0) in (90, 270):
+            w, h = h, w
+        result.append((w, h))
+    if not result:
+        raise RuntimeError("aucune page lue dans le PDF")
+    return result
+
+
+# ─────────────────────────────────────────────────────────────────────
+# qpdf : appels sans jamais laisser un mot de passe dans la liste des processus
+# ─────────────────────────────────────────────────────────────────────
+def run_qpdf(args, password=None, timeout=QPDF_TIMEOUT):
+    """Lance qpdf. Les arguments passent par l'entrée standard (« @- »), une ligne
+    par argument : un mot de passe n'apparaît donc jamais dans `ps`.
+    password : mot de passe d'ouverture du PDF source, s'il est chiffré."""
+    lines = list(args)
+    if password:
+        lines.insert(0, "--password=" + password)
+    return subprocess.run(["qpdf", "@-"], input="\n".join(lines) + "\n",
+                          capture_output=True, text=True, timeout=timeout)
+
+
+def check_pdf(pdf_path, password=None):
+    """Vérifie un PDF (chiffré ou non) : renvoie (valide, nombre_de_pages)."""
+    chk = run_qpdf(["--check", pdf_path], password)
+    if chk.returncode not in (0, 3):
+        return False, -1
+    cnt = run_qpdf(["--show-npages", pdf_path], password, timeout=60)
+    try:
+        return True, int(cnt.stdout.strip())
+    except ValueError:
+        return True, -1
+
+
+# ─────────────────────────────────────────────────────────────────────
+# 1 + 2 : numéros et filigrane
+# ─────────────────────────────────────────────────────────────────────
+def build_overlay(sizes, out_pdf, numbering, watermark, wm_pages=None):
+    """Crée le PDF « calque » : une page par page du document, de même taille,
+    avec les numéros et le filigrane (les pages sans rien sont blanches)."""
+    from PyQt6.QtCore import QMarginsF, QSizeF
+    from PyQt6.QtGui import QPageSize, QPainter, QPdfWriter
+
+    def page_size(w, h):
+        return QPageSize(QSizeF(w, h), QPageSize.Unit.Point)
+
+    writer = QPdfWriter(out_pdf)
+    writer.setResolution(72)                       # 1 unité de dessin = 1 point
+    writer.setPageMargins(QMarginsF(0, 0, 0, 0))
+    writer.setPageSize(page_size(*sizes[0]))
+    painter = QPainter(writer)
+    total = len(sizes)
+    for i, (w, h) in enumerate(sizes):
+        if i:
+            writer.setPageSize(page_size(w, h))
+            writer.newPage()
+        draw_marks(painter, w, h, i + 1, total, numbering, watermark, wm_pages)
+    painter.end()
+
+
+def _wrap_page_contents(pdf_in, pdf_out, head, tail):
+    """Entoure le contenu de chaque page de pdf_in par head … tail (octets) et écrit pdf_out.
+    Sert à marquer le calque : « Artifact / Watermark » pour le filigrane, ce qui permet de le
+    retirer plus tard (voir remove_watermarks) et dit aux lecteurs que ce n'est pas du vrai texte."""
+    res = run_qpdf(["--json=2", "--json-stream-data=none", pdf_in])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture du calque impossible : " + res.stderr.strip()[-200:])
+    objs = json.loads(res.stdout)["qpdf"][1]
+    refs = []
+    for obj in objs.values():
+        page = obj.get("value") if isinstance(obj, dict) else None
+        if isinstance(page, dict) and page.get("/Type") == "/Page":
+            contents = page.get("/Contents")
+            if isinstance(contents, str):                  # un flux, ou un tableau de flux
+                target = objs.get("obj:" + contents, {})
+                contents = target.get("value") if "value" in target else [contents]
+            refs += [r for r in (contents or []) if isinstance(r, str) and r.endswith(" R")]
+    refs = list(dict.fromkeys(refs))
+    res = run_qpdf(["--json=2", "--json-stream-data=inline"]
+                   + ["--json-object=" + r.split()[0] for r in refs] + [pdf_in])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture du calque impossible : " + res.stderr.strip()[-200:])
+    full = json.loads(res.stdout)["qpdf"][1]
+    # chaque flux de contenu est entouré séparément (le bloc reste équilibré dans chacun)
+    updates = {}
+    for ref in refs:
+        stream = full.get("obj:" + ref, {}).get("stream")
+        if stream and "data" in stream:
+            data = base64.b64decode(stream["data"])
+            updates["obj:" + ref] = {"stream": {"dict": stream.get("dict", {}),
+                                                "data": base64.b64encode(head + data + tail).decode("ascii")}}
+    update = {"qpdf": [{"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False}, updates]}
+    json_path = pdf_out + ".maj.json"
+    try:
+        with open(json_path, "w", encoding="utf-8") as fh:
+            json.dump(update, fh)
+        res = run_qpdf(["--update-from-json=" + json_path, pdf_in, pdf_out])
+    finally:
+        try:
+            os.remove(json_path)
+        except OSError:
+            pass
+    if res.returncode not in (0, 3) or not os.path.isfile(pdf_out):
+        raise RuntimeError("marquage du calque impossible : " + res.stderr.strip()[-200:])
+
+
+def apply_marks(src_pdf, dst_pdf, numbering, watermark, work_dir):
+    """Pose numéros et/ou filigrane sur src_pdf et écrit dst_pdf.
+    Lève RuntimeError (message en français) si quelque chose échoue."""
+    sizes = page_sizes(src_pdf)
+    wm_pages = None
+    if watermark and watermark.get("text", "").strip():
+        wm_pages, err = parse_page_ranges(watermark.get("pages", ""), len(sizes))
+        if err:
+            raise RuntimeError("filigrane : " + err)
+    has_watermark = bool(watermark and watermark.get("text", "").strip())
+    # un calque par sorte de marque : le filigrane est marqué « Watermark » (donc retirable
+    # plus tard), les numéros « Pagination / Footer » (ou Header en haut de page)
+    layers = []
+    if has_watermark:
+        layers.append(("filigrane", None, watermark,
+                       b"/Artifact <</Type /Pagination /Subtype /Watermark>> BDC\n"))
+    if numbering:
+        kind = b"/Header" if str(numbering.get("position", "")).startswith("t") else b"/Footer"
+        layers.append(("numeros", numbering, None,
+                       b"/Artifact <</Type /Pagination /Subtype " + kind + b">> BDC\n"))
+    temp = []
+    try:
+        # Les pages tournées sont d'abord « redressées » : le calque (dessiné à
+        # l'endroit) tombe ainsi au bon endroit quelle que soit la rotation.
+        current = os.path.join(work_dir, "pages-droites.pdf")
+        temp.append(current)
+        res = run_qpdf(["--flatten-rotation", src_pdf, current])
+        if res.returncode not in (0, 3) or not os.path.isfile(current):
+            raise RuntimeError("préparation des pages impossible : " + res.stderr.strip()[-200:])
+        for n, (name, num, wm, head) in enumerate(layers):
+            raw = os.path.join(work_dir, f"calque-{name}.pdf")
+            tagged = os.path.join(work_dir, f"calque-{name}-marque.pdf")
+            step = dst_pdf if n == len(layers) - 1 else os.path.join(work_dir, f"etape-{name}.pdf")
+            temp += [raw, tagged] + ([] if step == dst_pdf else [step])
+            build_overlay(sizes, raw, num, wm, wm_pages if wm else None)
+            _wrap_page_contents(raw, tagged, head, b"\nEMC\n")
+            res = run_qpdf([current, "--overlay", tagged, "--", step])
+            if res.returncode not in (0, 3) or not os.path.isfile(step):
+                raise RuntimeError("pose des numéros / du filigrane impossible : " + res.stderr.strip()[-200:])
+            current = step
+        if not layers:
+            shutil.copyfile(current, dst_pdf)
+    finally:
+        for tmp in temp:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+# ─────────────────────────────────────────────────────────────────────
+# 3 : nettoyage des informations du document
+# ─────────────────────────────────────────────────────────────────────
+def clean_info(src_pdf, dst_pdf):
+    """Retire les informations du document : titre, auteur, sujet, logiciel
+    (« Producer » / « Creator »), dates, ainsi que le bloc XMP (métadonnées
+    étendues). Le contenu des pages n'est pas touché. Lève RuntimeError sinon."""
+    res = run_qpdf(["--json=2", src_pdf])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture du PDF impossible : " + res.stderr.strip()[-200:])
+    objs = json.loads(res.stdout)["qpdf"][1]
+    trailer = dict(objs["trailer"]["value"])
+    trailer.pop("/Info", None)
+    root_key = "obj:" + trailer["/Root"]
+    catalog = dict(objs[root_key]["value"])
+    catalog.pop("/Metadata", None)
+    update = {"qpdf": [
+        {"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False},
+        {"trailer": {"value": trailer}, root_key: {"value": catalog}}]}
+    json_path = dst_pdf + ".maj.json"
+    try:
+        with open(json_path, "w", encoding="utf-8") as fh:
+            json.dump(update, fh)
+        res = run_qpdf(["--update-from-json=" + json_path, src_pdf, dst_pdf])
+    finally:
+        try:
+            os.remove(json_path)
+        except OSError:
+            pass
+    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
+        raise RuntimeError("nettoyage des informations impossible : " + res.stderr.strip()[-200:])
+
+
+# ─────────────────────────────────────────────────────────────────────
+# 3 bis : retirer un filigrane déjà présent dans le document
+# ─────────────────────────────────────────────────────────────────────
+# Ne fonctionne que sur un filigrane « propre », resté un élément séparé du PDF :
+#   - un bloc de contenu marqué « Artifact / Watermark » (norme PDF, Acrobat…) ;
+#   - un bloc ou une image placés dans un calque (OCG) nommé « Filigrane »,
+#     « Watermark »… ;
+#   - une annotation de type Watermark.
+# Un filigrane incrusté dans l'image d'un scan, ou un simple texte posé comme
+# le reste de la page, ne peut pas être retiré de façon fiable : rien n'est
+# alors modifié (le nombre de filigranes retirés est 0).
+WM_NAME_RE = re.compile(r"filigrane|watermark|wasserzeichen|marca de agua|filigrana", re.I)
+_PDF_WS = b" \t\r\n\x0c\x00"
+_PDF_DELIM = b"()<>[]{}/%"
+_PDF_NUMBER = re.compile(rb"^[+-]?(?:\d+\.?\d*|\.\d+)$")
+_INLINE_IMAGE_END = re.compile(rb"\sEI(?=[\s]|$)")
+
+
+def _pdf_tokens(data):
+    """Découpe grossièrement un flux de contenu PDF : (début, fin, genre) pour chaque
+    élément, genre valant « op » (mot : opérateur, nombre…), « name », « str » ou la
+    ponctuation elle-même. Les images en ligne (BI … EI) sont sautées."""
+    i, n = 0, len(data)
+    while i < n:
+        c = data[i:i + 1]
+        if c in _PDF_WS:
+            i += 1
+            continue
+        start = i
+        if c == b"%":
+            while i < n and data[i] not in b"\r\n":
+                i += 1
+            continue
+        if c == b"(":
+            depth, i = 1, i + 1
+            while i < n and depth:
+                ch = data[i]
+                if ch == 0x5C:
+                    i += 2
+                    continue
+                depth += (ch == 0x28) - (ch == 0x29)
+                i += 1
+            yield start, i, "str"
+            continue
+        if c == b"<":
+            if data[i:i + 2] == b"<<":
+                i += 2
+                yield start, i, "<<"
+            else:
+                j = data.find(b">", i + 1)
+                i = n if j < 0 else j + 1
+                yield start, i, "str"
+            continue
+        if c == b">":
+            if data[i:i + 2] == b">>":
+                i += 2
+                yield start, i, ">>"
+            else:
+                i += 1
+            continue
+        if c in b"[]{}":
+            i += 1
+            yield start, i, c.decode()
+            continue
+        if c == b"/":
+            i += 1
+            while i < n and data[i:i + 1] not in _PDF_WS and data[i:i + 1] not in _PDF_DELIM:
+                i += 1
+            yield start, i, "name"
+            continue
+        while i < n and data[i:i + 1] not in _PDF_WS and data[i:i + 1] not in _PDF_DELIM:
+            i += 1
+        if data[start:i] == b"BI":                       # image en ligne : on saute jusqu'à EI
+            m = _INLINE_IMAGE_END.search(data, i)
+            i = m.end() if m else n
+            continue
+        yield start, i, "op"
+
+
+def _strip_watermark_blocks(data, wm_props, wm_xobjects):
+    """Retire d'un flux de contenu les blocs de filigrane. wm_props / wm_xobjects : noms
+    (avec « / ») de propriétés de calque et d'objets image/formulaire appartenant à un
+    calque de filigrane. Renvoie (nouveau flux, nombre de blocs retirés)."""
+    ranges, stack, operand_start = [], [], None
+    for start, end, kind in _pdf_tokens(data):
+        word = data[start:end]
+        if kind != "op" or _PDF_NUMBER.match(word) or word in (b"true", b"false", b"null"):
+            if operand_start is None:       # opérande (nombre, nom, chaîne, tableau...) : début de l'instruction
+                operand_start = start
+            continue
+        if word in (b"BDC", b"BMC"):
+            first = operand_start if operand_start is not None else start
+            statement = data[first:end]
+            is_wm = False
+            if word == b"BDC":
+                if statement.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", statement):
+                    is_wm = True
+                m = re.match(rb"/OC\s*(/[^\s/<>\[\]()]+)\s*BDC", statement)
+                if m and m.group(1).decode("latin-1") in wm_props:
+                    is_wm = True
+            inherited = bool(stack and stack[-1][1])
+            stack.append((first, is_wm or inherited))
+        elif word == b"EMC":
+            if stack:
+                first, flagged = stack.pop()
+                if flagged and not (stack and stack[-1][1]):
+                    ranges.append((first, end))
+        elif word == b"Do" and operand_start is not None and not (stack and stack[-1][1]):
+            if data[operand_start:start].strip().decode("latin-1") in wm_xobjects:
+                ranges.append((operand_start, end))
+        operand_start = None
+    if not ranges:
+        return data, 0
+    out, pos = bytearray(), 0
+    for first, last in ranges:
+        out += data[pos:first] + b"\n"
+        pos = last
+    out += data[pos:]
+    return bytes(out), len(ranges)
+
+
+def remove_watermarks(src_pdf, dst_pdf):
+    """Retire les filigranes « propres » (voir plus haut) de src_pdf, écrit dst_pdf.
+    Renvoie le nombre d'éléments retirés ; si c'est 0, dst_pdf n'est PAS créé.
+    Lève RuntimeError (message en français) si le PDF ne peut pas être lu."""
+    res = run_qpdf(["--json=2", "--json-stream-data=none", src_pdf])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture du PDF impossible : " + res.stderr.strip()[-200:])
+    objs = json.loads(res.stdout)["qpdf"][1]
+
+    def body(ref):
+        """Contenu d'un objet indirect (« 5 0 R ») : sa valeur, ou le dictionnaire d'un flux."""
+        obj = objs.get("obj:" + ref) if isinstance(ref, str) else None
+        if not obj:
+            return None
+        return obj["value"] if "value" in obj else obj.get("stream", {}).get("dict")
+
+    def deref(value):
+        return body(value) if isinstance(value, str) and value.endswith(" R") else value
+
+    def text(value):
+        return value[2:] if isinstance(value, str) and value[:2] in ("u:", "b:") else ""
+
+    def load_streams(refs):
+        """{référence: (dictionnaire, données décodées)} pour ces flux."""
+        if not refs:
+            return {}
+        res = run_qpdf(["--json=2", "--json-stream-data=inline"]
+                       + ["--json-object=" + r.split()[0] for r in refs] + [src_pdf])
+        if res.returncode not in (0, 3):
+            raise RuntimeError("lecture des pages impossible : " + res.stderr.strip()[-200:])
+        full = json.loads(res.stdout)["qpdf"][1]
+        loaded = {}
+        for ref in refs:
+            stream = full.get("obj:" + ref, {}).get("stream")
+            if stream and "data" in stream:
+                loaded[ref] = (stream.get("dict", {}), base64.b64decode(stream["data"]))
+        return loaded
+
+    # calques « filigrane »
+    wm_layers = set()
+    for key, obj in objs.items():
+        val = obj.get("value") if isinstance(obj, dict) else None
+        if isinstance(val, dict) and val.get("/Type") == "/OCG" and WM_NAME_RE.search(text(val.get("/Name"))):
+            wm_layers.add(key[4:])
+    for key, obj in objs.items():          # groupes d'appartenance dont tous les calques sont des filigranes
+        val = obj.get("value") if isinstance(obj, dict) else None
+        if isinstance(val, dict) and val.get("/Type") == "/OCMD":
+            members = deref(val.get("/OCGs"))
+            members = members if isinstance(members, list) else [val.get("/OCGs")]
+            if members and all(m in wm_layers for m in members):
+                wm_layers.add(key[4:])
+
+    def inherited(page, name):
+        node = page
+        for _ in range(30):
+            if name in node:
+                return deref(node[name])
+            node = deref(node.get("/Parent"))
+            if not isinstance(node, dict):
+                return None
+        return None
+
+    def xobjects_of(resources):
+        return deref((resources or {}).get("/XObject")) or {}
+
+    # pages, puis tous les formulaires (XObject « Form ») qu'elles utilisent, de proche en proche :
+    # un PDF déjà retravaillé (calques superposés) range le contenu dans des formulaires imbriqués
+    pages = [(key[4:], obj["value"]) for key, obj in objs.items()
+             if isinstance(obj, dict) and isinstance(obj.get("value"), dict) and obj["value"].get("/Type") == "/Page"]
+    forms, queue = {}, []                       # forms : référence -> ressources du formulaire
+    def note_forms(resources):
+        for ref in xobjects_of(resources).values():
+            dic = body(ref)
+            if ref not in forms and isinstance(dic, dict) and dic.get("/Subtype") == "/Form":
+                forms[ref] = deref(dic.get("/Resources")) or {}
+                queue.append(ref)
+    for _key, page in pages:
+        note_forms(inherited(page, "/Resources"))
+    while queue:
+        note_forms(forms[queue.pop()])
+    form_data = load_streams(list(forms))
+    # formulaire dont tout le contenu est un bloc « Watermark » : ainsi sont posés les calques
+    # de l'éditeur et de plusieurs autres logiciels
+    wm_forms = set()
+    for ref, (_dic, data) in form_data.items():
+        head = data[:300].lstrip()
+        if head.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", head[:150]):
+            wm_forms.add(ref)
+    # formulaire déclaré comme filigrane par son logiciel (convention Adobe, utilisée par
+    # PDF Master Pro et d'autres) : /PieceInfo << /ADBE_CompoundType << /Private /Watermark… >> >>
+    for ref in forms:
+        dic = body(ref)
+        piece = deref(dic.get("/PieceInfo")) if isinstance(dic, dict) else None
+        compound = deref(piece.get("/ADBE_CompoundType")) if isinstance(piece, dict) else None
+        if isinstance(compound, dict) and WM_NAME_RE.search(str(compound.get("/Private", ""))):
+            wm_forms.add(ref)
+
+    def names_to_remove(resources):
+        """(propriétés de calque, objets) à retirer d'un contenu, d'après ses ressources."""
+        props = deref((resources or {}).get("/Properties")) or {}
+        xobjs = xobjects_of(resources)
+        return ({name for name, ref in props.items() if ref in wm_layers},
+                {name for name, ref in xobjs.items()
+                 if ref in wm_forms or (isinstance(body(ref), dict) and body(ref).get("/OC") in wm_layers)})
+
+    updates, stream_names, count = {}, {}, 0
+    def register(ref, resources):
+        wm_props, wm_xobjects = names_to_remove(resources)
+        known = stream_names.setdefault(ref, [set(), set()])
+        known[0] |= wm_props
+        known[1] |= wm_xobjects
+
+    for key, page in pages:
+        resources = inherited(page, "/Resources")
+        contents = deref(page.get("/Contents"))
+        for ref in (contents if isinstance(contents, list) else [page.get("/Contents")]):
+            if isinstance(ref, str) and ref.endswith(" R"):
+                register(ref, resources)
+        # annotations « Watermark »
+        annots_ref = page.get("/Annots")
+        annots = deref(annots_ref)
+        if isinstance(annots, list):
+            kept = []
+            for ref in annots:
+                annot = body(ref) if isinstance(ref, str) else None
+                if isinstance(annot, dict) and (annot.get("/Subtype") == "/Watermark"
+                                                or annot.get("/OC") in wm_layers):
+                    count += 1
+                else:
+                    kept.append(ref)
+            if len(kept) != len(annots):
+                if isinstance(annots_ref, str):
+                    updates[annots_ref] = {"value": kept}
+                else:
+                    new_page = dict(updates.get(key, {}).get("value", page))
+                    new_page["/Annots"] = kept
+                    updates[key] = {"value": new_page}
+    for ref, resources in forms.items():            # contenu des formulaires (sauf ceux qui sont déjà un filigrane entier)
+        if ref not in wm_forms:
+            register(ref, resources)
+
+    # flux de contenu : on ne relit (avec leurs données) que ceux qui restent à lire
+    loaded = dict(form_data)
+    loaded.update(load_streams([ref for ref in stream_names if ref not in loaded]))
+    for ref, (wm_props, wm_xobjects) in stream_names.items():
+        if ref not in loaded:
+            continue
+        dic, data = loaded[ref]
+        if b"BDC" not in data and b"Do" not in data:
+            continue
+        new_data, removed = _strip_watermark_blocks(data, wm_props, wm_xobjects)
+        if removed:
+            count += removed
+            updates[ref] = {"stream": {"dict": dic, "data": base64.b64encode(new_data).decode("ascii")}}
+    if not count:
+        return 0
+    update = {"qpdf": [{"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False},
+                       {"obj:" + ref: value for ref, value in updates.items()}]}
+    json_path = dst_pdf + ".maj.json"
+    try:
+        with open(json_path, "w", encoding="utf-8") as fh:
+            json.dump(update, fh)
+        res = run_qpdf(["--update-from-json=" + json_path, src_pdf, dst_pdf])
+    finally:
+        try:
+            os.remove(json_path)
+        except OSError:
+            pass
+    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
+        raise RuntimeError("retrait du filigrane impossible : " + res.stderr.strip()[-200:])
+    return count
+
+
+# ─────────────────────────────────────────────────────────────────────
+# 4 : mot de passe et droits
+# ─────────────────────────────────────────────────────────────────────
+def password_problem(password):
+    """Message d'erreur si ce mot de passe ne peut pas être utilisé, sinon None.
+    (qpdf prendrait un mot de passe commençant par « - » pour une option.)"""
+    if not password:
+        return "Le mot de passe est vide."
+    if password.startswith("-"):
+        return "Le mot de passe ne peut pas commencer par un tiret « - »."
+    if "\n" in password or "\r" in password:
+        return "Le mot de passe ne peut pas contenir de retour à la ligne."
+    return None
+
+
+def encrypt(src_pdf, dst_pdf, password, lock_print=False, lock_copy=False, lock_edit=False):
+    """Chiffre en AES 256 bits : « password » est demandé à l'ouverture. Les
+    interdictions (impression, copie du texte, modification) reposent sur un
+    mot de passe propriétaire aléatoire, non conservé : elles restent une
+    protection faible, certains logiciels les ignorent. Lève RuntimeError."""
+    problem = password_problem(password)
+    if problem:
+        raise RuntimeError(problem)
+    restricted = lock_print or lock_copy or lock_edit
+    owner = secrets.token_urlsafe(24) if restricted else password
+    args = ["--encrypt", password, owner, "256"]
+    if lock_print:
+        args.append("--print=none")
+    if lock_copy:
+        args.append("--extract=n")
+    if lock_edit:
+        args += ["--modify=none", "--annotate=n", "--assemble=n", "--form=n"]
+    args += ["--", src_pdf, dst_pdf]
+    res = run_qpdf(args)
+    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
+        raise RuntimeError("chiffrement impossible : " + res.stderr.strip()[-200:])
+
+
+def is_encrypted(pdf_path):
+    """Vrai si le PDF demande un mot de passe pour s'ouvrir."""
+    res = run_qpdf(["--is-encrypted", pdf_path], timeout=30)
+    return res.returncode == 0
+
+
+def needs_password(pdf_path):
+    """Vrai si le PDF ne s'ouvre pas sans mot de passe d'ouverture."""
+    res = run_qpdf(["--requires-password", pdf_path], timeout=30)
+    return res.returncode == 0
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Résumé affiché dans l'éditeur
+# ─────────────────────────────────────────────────────────────────────
+def count_finish(numbering, watermark, remove_watermark=False):
+    """Nombre de finitions actives (pour « Finitions (2) » sur le bouton)."""
+    return (int(bool(numbering)) + int(bool(watermark and watermark.get("text", "").strip()))
+            + int(bool(remove_watermark)))
+
+
+def count_security(sec):
+    """Nombre de protections actives (pour « Sécurité (1) » sur le bouton)."""
+    if not sec:
+        return 0
+    return int(bool(sec.get("clean_info"))) + int(bool(sec.get("password")))

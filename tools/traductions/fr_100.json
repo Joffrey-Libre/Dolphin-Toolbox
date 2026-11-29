@@ -1,0 +1,22 @@
+[
+ "moins de 8 Go de mémoire vive ({} Go détectés).",
+ "aucune carte graphique avec assez de mémoire détectée (il faut au moins 10 Go de mémoire vidéo ; sans elle l'IA serait beaucoup trop lente).",
+ "la carte graphique n'a que {} Go de mémoire vidéo (il en faut au moins 10).",
+ "pas assez de place disque ({} Go libres ; il faut en garder au moins 20 après le modèle, soit {} Go libres avant).",
+ "aucun lecteur de CD/DVD n'a été détecté sur cet ordinateur, c'est la raison pour laquelle cette option est grisée. Vous pouvez l'installer quand même (lecteur externe branché plus tard, par exemple).",
+ "Mageia (testé sous Mageia 10) : deux composants manquent dans les dépôts. ocrmypdf : l'entrée « OCR » du clic droit sur un PDF n'est pas proposée ; l'éditeur PDF, lui, fait quand même l'OCR avec Tesseract. PyMuPDF : l'éditeur PDF fonctionne sans, mais le menu du profil au clic ne suggère rien sur les formulaires non éditables. ffmpeg (fonctions Vidéo et Audio, extraction de CD) : il vient du dépôt Tainted, désactivé par défaut sur une Mageia neuve ; activez-le dans le Centre de contrôle Mageia (« Gérer les sources de logiciels ») avant d'installer ces fonctions.",
+ "Avant :",
+ "Autres proches :",
+ "≈ Proche : {}",
+ "Version et langue",
+ "Système",
+ "Composants installés (versions)",
+ "Dernière installation (fin du journal)",
+ "Erreurs enregistrées par l'éditeur (fin du journal)",
+ "Dernier arrêt brutal du programme",
+ "Journal détaillé (mode « Enregistrer plus de détails »)",
+ "Décrivez le problème en quelques mots (%d caractères au minimum) pour pouvoir envoyer le rapport.",
+ "Oui, fermer",
+ "Non, continuer",
+ "Recherche de la police"
+]

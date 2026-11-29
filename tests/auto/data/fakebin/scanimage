@@ -1,0 +1,26 @@
+#!/bin/bash
+# faux scanimage pour les tests
+echo "$@" >> /tmp/fake_scan.log
+mkpng() { convert -size 80x110 xc:white "$1"; }
+if [ "$1" = "-L" ] && [ -n "$FAKE_NOLIST" ]; then exit 0; fi
+if [ "$1" = "-L" ]; then
+cat <<'T'
+device `hpaio:/net/Smart_Tank_7300_series?ip=192.168.1.49' is a Hewlett-Packard Smart_Tank_7300_series all-in-one
+device `airscan:e0:HP Smart Tank 7300 series [0195F6]' is a eSCL HP Smart Tank 7300 series [0195F6] ip=192.168.1.49 eSCL network scanner
+device `airscan:w0:HP Smart Tank 7300 series [0195F6]' is a WSD HP Smart Tank 7300 series [0195F6] ip=192.168.1.49 WSD network scanner
+T
+exit 0; fi
+dev="$2"
+case "$dev" in airscan*) echo "scanimage: open of device $dev failed: Invalid argument" >&2; exit 1;; esac
+for a in "$@"; do [ "$a" = "--help" ] && { cat <<'T'
+Usage: scanimage [OPTION]...
+    --mode Lineart|Gray|Color [Color]
+    --source Flatbed|ADF [Flatbed]
+    --resolution 75|100|150|200|300|600|1200dpi [75]
+T
+exit 0; }; done
+batch=""; out=""
+for a in "$@"; do case "$a" in --batch=*) batch="${a#--batch=}";; esac; done
+while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
+if [ -n "$batch" ]; then for i in 1 2 3; do mkpng "$(printf "$batch" $i)"; done; echo "scanimage: sane_start: Document feeder out of documents" >&2; exit 7; fi
+mkpng "$out"; exit 0

@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "$@" > /tmp/fake_lp.args; cp "${@: -1}" /tmp/fake_lp.pdf; echo "request id is Smart_Tank_7300-HP-12 (1 file(s))"

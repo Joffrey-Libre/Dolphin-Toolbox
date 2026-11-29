@@ -1,0 +1,8 @@
+#!/bin/bash
+# Faux scanimage d'un chargeur : « scanne » une feuille par seconde ; sur SIGTERM il prévient le scanner (fichier) et s'arrête.
+# Avec FAKE_IGNORE_TERM=1 il ignore SIGTERM (cas d'un scanimage qui ne répond plus).
+LOG="${FAKE_LOG:-/tmp/fakeadf.log}"
+if [ "$FAKE_IGNORE_TERM" = 1 ]; then trap '' TERM; else trap 'echo CANCEL >> "$LOG"; exit 0' TERM; fi
+echo START >> "$LOG"
+for i in $(seq 1 40); do sleep 0.5 & wait $!; echo "feuille $i" >> "$LOG"; done
+echo FIN >> "$LOG"
