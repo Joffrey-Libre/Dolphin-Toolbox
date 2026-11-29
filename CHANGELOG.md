@@ -2,6 +2,12 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.189
+
+- Mise à jour simplifiée : après votre accord, une petite fenêtre « Mise à jour en cours » remplace uniquement les fonctions déjà installées, sans assistant ni choix à refaire. Le mot de passe administrateur n'est demandé que si la nouvelle version a besoin d'un composant absent. L'imprimante virtuelle et l'assistant IA ne sont pas touchés. À la fin : « Relancer l'éditeur » ou « Plus tard ».
+- La mise à jour télécharge maintenant la version annoncée (et non plus la branche de développement), et la fenêtre de proposition affiche les nouveautés de cette version.
+- Nouveau test automatique de la mise à jour (`t_maj_simple.py`).
+
 ## 0.13.188
 
 - Signalement de problème : le rapport est beaucoup plus complet pour comprendre un souci à distance. Il ajoute le matériel détecté (mémoire, carte graphique, lecteur de disques), la liste des fonctions de clic droit installées, davantage de versions de composants (SANE, xorriso, GnuPG, KRename) et, dans le corps du message, la fin des journaux (erreurs de l'éditeur, arrêt brutal, dernière installation).

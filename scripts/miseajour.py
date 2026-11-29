@@ -61,7 +61,7 @@ def _ecrire(etat):
 
 
 def interroger(delai=8):
-    """Dernière version publiée : (version, adresse de la page) ou None si hors ligne / pas de version."""
+    """Dernière version publiée : (version, adresse de la page, nouveautés) ou None si hors ligne / pas de version."""
     depot = projet.DEPOT_GITHUB
     if not depot:
         return None
@@ -70,7 +70,7 @@ def interroger(delai=8):
     try:
         with urllib.request.urlopen(req, timeout=delai) as r:
             data = json.load(r)
-        return str(data.get("tag_name", "")).lstrip("vV"), str(data.get("html_url", ""))
+        return str(data.get("tag_name", "")).lstrip("vV"), str(data.get("html_url", "")), str(data.get("body", "") or "")[:600]
     except Exception:                                         # noqa: BLE001
         return None
 
@@ -84,7 +84,7 @@ def verifier(version_locale, force=False):
     if force or time.time() - etat.get("derniere", 0) >= INTERVALLE:
         rep = interroger()
         if rep:
-            etat = {"derniere": time.time(), "version": rep[0], "url": rep[1]}
+            etat = {"derniere": time.time(), "version": rep[0], "url": rep[1], "notes": rep[2] if len(rep) > 2 else ""}
             _ecrire(etat)
         elif not force:
             etat["derniere"] = time.time()                    # hors ligne : on réessaiera dans une semaine, sans insister
@@ -94,12 +94,19 @@ def verifier(version_locale, force=False):
     return None
 
 
-def lancer_mise_a_jour():
-    """Lance l'installeur permanent en mode « Mise à jour » (réglages conservés). Renvoie False s'il est introuvable."""
+def nouveautes():
+    """Texte des nouveautés de la dernière version connue (celui de la page de publication), ou ''."""
+    return str(_etat().get("notes", "") or "").strip()
+
+
+def lancer_mise_a_jour(version=""):
+    """Lance l'installeur permanent en mode « Mise à jour » (réglages conservés) pour la version annoncée.
+    Renvoie False s'il est introuvable."""
     if not os.path.isfile(INSTALLEUR_PERMANENT):
         return False
     try:
-        subprocess.Popen(["bash", INSTALLEUR_PERMANENT, "--mise-a-jour"], start_new_session=True,
+        cmd = ["bash", INSTALLEUR_PERMANENT, "--mise-a-jour"] + (["v" + version.lstrip("vV")] if version else [])
+        subprocess.Popen(cmd, start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except OSError:

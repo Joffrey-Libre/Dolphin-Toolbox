@@ -808,4 +808,4 @@ def tool_icon(name, color_hex, size=28):
     return QIcon.fromTheme(ICON_THEME_NAMES.get(name, ""))
 
 
-APP_VERSION = "0.13.188"
+APP_VERSION = "0.13.189"

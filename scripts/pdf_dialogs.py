@@ -1234,13 +1234,20 @@ def soutenir_projet(parent):
 def proposer_mise_a_jour(parent, version):
     """Propose la mise à jour ; si oui, l'éditeur se ferme et l'installeur permanent est relancé en mode Mise à jour."""
     import miseajour
-    rep = QMessageBox.question(
-        parent, "Mise à jour disponible",
-        f"La version {version} est disponible (vous avez la {APP_VERSION}).\n\n"
-        "Voulez-vous la télécharger et l'installer maintenant ? Vos réglages sont conservés. "
-        "L'éditeur va se fermer : pensez à enregistrer votre travail.")
+    notes = miseajour.nouveautes()
+    texte = (f"La version {version} est disponible (vous avez la {APP_VERSION}).\n\n"
+             "Voulez-vous la télécharger et l'installer maintenant ? Vos réglages sont conservés. "
+             "L'éditeur va se fermer : pensez à enregistrer votre travail.")
+    if notes:
+        try:
+            import i18n
+            texte, titre_notes = i18n.tr(texte), i18n.tr("Nouveautés :")
+        except Exception:                                     # noqa: BLE001
+            titre_notes = "Nouveautés :"
+        texte += "\n\n" + titre_notes + "\n" + notes
+    rep = QMessageBox.question(parent, "Mise à jour disponible", texte)
     if rep == QMessageBox.StandardButton.Yes:
-        if miseajour.lancer_mise_a_jour():
+        if miseajour.lancer_mise_a_jour(version):
             QApplication.quit()
         else:
             QMessageBox.warning(parent, "Mise à jour", "L'installeur est introuvable (~/Logiciels/dolphin-scripts/install.sh). "

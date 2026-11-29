@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.188
+# VERSION 0.13.189
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -42,6 +42,13 @@ INSTALLER_FILE="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # synchronise pas toute seule.
 PERSIST_DIR="$HOME/Logiciels/dolphin-scripts"
 
+# Mode « mise à jour simple » : on ne remet à jour que les fonctions déjà installées, sans assistant ni choix.
+# Il est demandé par le mode --mise-a-jour (variable DOLPHIN_MAJ_SIMPLE) ; les anciennes versions de l'éditeur relançaient
+# l'installeur téléchargé sans rien préciser : on le reconnaît alors à son dossier temporaire.
+MAJ_SIMPLE=false
+[ "${DOLPHIN_MAJ_SIMPLE:-}" = "1" ] && MAJ_SIMPLE=true
+case "$SCRIPT_DIR" in */tmp.*/x/*-Dolphin-Toolbox-*) MAJ_SIMPLE=true ;; esac
+
 # Imprimante virtuelle : le nom de la file est ce que montre la fenêtre d'impression de KDE
 # (la description, elle, n'y apparaît pas) : on y met donc l'identification de l'outil.
 # L'ancien nom reste connu pour migrer et désinstaller les anciennes versions.
@@ -77,13 +84,21 @@ Un raccourci simple : <b>$PERSIST_DIR/install.sh</b>" \
 # sur GitHub, puis relance l'installeur de cette version. Les réglages (~/.config) ne sont jamais touchés.
 if [ "${1:-}" = "--mise-a-jour" ]; then
     _depot=$(python3 -c "import sys; sys.path.insert(0, '$SCRIPT_DIR/scripts'); import projet; print(projet.DEPOT_GITHUB)" 2>/dev/null)
+    _ref="${2:-}"                                             # étiquette de la version (ex. v0.13.189) ; à défaut, la dernière publiée
+    if [ -z "$_ref" ] && [ -n "$_depot" ]; then
+        _ref=$(curl -fsSL --max-time 20 "https://api.github.com/repos/$_depot/releases/latest" 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('tag_name',''))" 2>/dev/null)
+    fi
     _tmp=$(mktemp -d)
-    if [ -n "$_depot" ] && curl -fsSL --max-time 120 "https://api.github.com/repos/$_depot/zipball" -o "$_tmp/maj.zip" \
+    command -v kdialog >/dev/null 2>&1 && kdialog --passivepopup "Téléchargement de la mise à jour en cours…" 6 >/dev/null 2>&1 &
+    if [ -n "$_depot" ] && curl -fsSL --max-time 180 "https://api.github.com/repos/$_depot/zipball/${_ref}" -o "$_tmp/maj.zip" \
         && python3 -c "import zipfile,sys; zipfile.ZipFile('$_tmp/maj.zip').extractall('$_tmp/x')" 2>/dev/null \
         && _nouveau=$(find "$_tmp/x" -maxdepth 2 -name install.sh | head -n1) && [ -n "$_nouveau" ]; then
         chmod +x "$_nouveau"
-        exec bash "$_nouveau"
+        DOLPHIN_MAJ_SIMPLE=1 bash "$_nouveau"; _rc=$?
+        rm -rf "$_tmp"
+        exit $_rc
     fi
+    rm -rf "$_tmp"
     kdialog --error "La mise à jour n'a pas pu être téléchargée.\n\nVérifiez votre connexion, ou téléchargez la dernière version sur la page du projet." 2>/dev/null \
         || echo "Mise à jour impossible (téléchargement)." >&2
     exit 1
@@ -98,6 +113,7 @@ if [ "$SCRIPT_DIR" != "$PERSIST_DIR" ]; then
     chmod +x "$PERSIST_DIR/install.sh"
 
     PERSIST_PENDING=true    # annonce affichée plus tard (après la question sur les composants Qt)
+    $MAJ_SIMPLE && PERSIST_PENDING=false
 fi
 
 # ---- Droits d'administration : sudo si possible, sinon su (Mageia, Debian…) ----
@@ -670,6 +686,10 @@ Consultez le journal pour le détail :
 
 # Étape « paquets système » : installe ce que les fonctionnalités choisies demandent.
 install_system_packages() {
+    if $MAJ_SIMPLE && ! $MAJ_NEED_ROOT; then
+        progress 10 "Aucun composant à ajouter..."
+        return 0
+    fi
     progress 5 "Préparation de la liste des paquets..."
     PKGS=()
     # Les paquets viennent de feature_pkgs (noms adaptés à la distribution). ffmpeg est traité à part plus bas.
@@ -1912,6 +1932,8 @@ choose_features() {
 
 if $WIZ_ACTIVE; then
     SELECTION="$WIZ_SELECTION"
+elif $MAJ_SIMPLE; then
+    SELECTION="$MAJ_SELECTION"
 else
     choose_features
     if $CHOICE_CANCELLED; then
@@ -1971,7 +1993,19 @@ if $DO_AI_ASSISTANT; then
 fi
 
 # ---- Mot de passe administrateur via fenêtre graphique ----
-$WIZ_ACTIVE || ask_admin_password "l'installation" "Installation"
+if $MAJ_SIMPLE; then
+    # Mise à jour simple : le mot de passe n'est demandé que si la nouvelle version a besoin d'un paquet absent.
+    for _id in $SELECTION; do
+        for _p in $(feature_pkgs "$_id"); do
+            [ "$_p" = "ffmpeg" ] && continue
+            real_pkg_name "$_p" >/dev/null 2>&1 || MAJ_NEED_ROOT=true
+        done
+    done
+    $MAJ_NEED_ROOT && ask_admin_password "la mise à jour (de nouveaux composants sont nécessaires)" "Mise à jour"
+    slog "mise à jour simple : droits administrateur $($MAJ_NEED_ROOT && echo demandés || echo inutiles)"
+else
+    $WIZ_ACTIVE || ask_admin_password "l'installation" "Installation"
+fi
 
 # Sécurité : efface le mot de passe de la mémoire dès que le script se
 # termine, quelle que soit la façon (succès, erreur, interruption Ctrl+C).
@@ -1992,7 +2026,7 @@ elif [ -f "$SCRIPT_DIR/scripts/install_ui.py" ] && command -v python3 >/dev/null
    && python3 -c "import PyQt6.QtWidgets" 2>/dev/null; then
     PROGRESS_FIFO=$(mktemp -u /tmp/install-progress.XXXXXX)
     if mkfifo "$PROGRESS_FIFO" 2>/dev/null; then
-        python3 "$SCRIPT_DIR/scripts/install_ui.py" progress "$PROGRESS_FIFO" "Installation en cours" >/dev/null 2>&1 &
+        python3 "$SCRIPT_DIR/scripts/install_ui.py" progress "$PROGRESS_FIFO" "$($MAJ_SIMPLE && echo "Mise à jour en cours" || echo "Installation en cours")" >/dev/null 2>&1 &
         UI_PID=$!
         exec 9<>"$PROGRESS_FIFO"
         sleep 1.5
@@ -2005,7 +2039,7 @@ elif [ -f "$SCRIPT_DIR/scripts/install_ui.py" ] && command -v python3 >/dev/null
     fi
 fi
 if ! $UI_QT; then
-    DBUS_REF=$(kdialog --title "Installation en cours" --progressbar "Démarrage..." 100)
+    DBUS_REF=$(kdialog --title "$($MAJ_SIMPLE && echo "Mise à jour en cours" || echo "Installation en cours")" --progressbar "Démarrage..." 100)
     DBUS_SERVICE=$(echo "$DBUS_REF" | cut -d' ' -f1)
     DBUS_PATH=$(echo "$DBUS_REF" | cut -d' ' -f2)
 fi
@@ -2084,6 +2118,25 @@ run_feature install cups_pdf
 progress 100 "Installation terminée !"
 sleep 1
 $WIZ_ACTIVE || close_progress
+
+if $MAJ_SIMPLE; then
+    INSTALL_DONE=true
+    _ver=$(sed -n 's/^# VERSION \([0-9][0-9.]*[0-9]\).*/\1/p' "$INSTALLER_FILE" 2>/dev/null | head -1)
+    slog "mise à jour simple terminée (version $_ver)"
+    if $DO_PDF_PAGE_PICKER && [ -x "$INSTALL_HOME/scripts/dolphin/pdf_page_picker.py" ]; then
+        if kdialog --title "Mise à jour terminée" --yes-label "Relancer l'éditeur" --no-label "Plus tard" --yesno \
+"La mise à jour vers la version $_ver est terminée.
+
+Vos réglages et vos signatures sont conservés."; then
+            ( cd "$INSTALL_HOME" && setsid "$INSTALL_HOME/scripts/dolphin/pdf_page_picker.py" >/dev/null 2>&1 & )
+        fi
+    else
+        kdialog --title "Mise à jour terminée" --msgbox "La mise à jour vers la version $_ver est terminée.
+
+Vos réglages sont conservés."
+    fi
+    exit 0
+fi
 
 # ============================================================
 # Message final - adapté à ce qui a réellement été installé
@@ -3291,6 +3344,7 @@ on_exit() {
     unset SUDO_PASS
     [ -n "${INSTALL_MARKER:-}" ] && rm -f "$INSTALL_MARKER"
     slog "fin du script (code $rc)"
+    case "$SCRIPT_DIR" in */tmp.*/x/*-Dolphin-Toolbox-*) rm -rf "${SCRIPT_DIR%/x/*}" 2>/dev/null ;; esac
     if [ -n "$SESSION_LOG" ]; then
         keep_wizard_log
         if [ -n "${LOG:-}" ] && [ -s "$LOG" ]; then
@@ -3450,6 +3504,29 @@ Détail : $bs_log"
 }
 bootstrap_qt || true
 
+# ---- Mise à jour simple : fonctions déjà installées (liste tenue par l'installeur) ----
+# Sont laissés de côté : l'imprimante virtuelle et l'assistant IA (éléments du système ou lourds, qui ne changent pas
+# d'une version à l'autre), et les lignes réservées à la désinstallation. Sans liste exploitable : installeur normal.
+MAJ_SELECTION=""
+MAJ_NEED_ROOT=false
+if $MAJ_SIMPLE; then
+    _manif="$(track_dir)/features-installed.txt"
+    if [ -s "$_manif" ]; then
+        while IFS= read -r _id; do
+            [ -n "$_id" ] || continue
+            case "$_id" in cups_pdf|ai_assistant|pdf_fonts|user_data) continue ;; esac
+            printf '%s\n' "$FEATURE_CATALOG" | awk -F'\t' -v id="$_id" '$1==id && $7!="uninstall" {f=1} END{exit !f}' || continue
+            MAJ_SELECTION+="$_id"$'\n'
+        done < "$_manif"
+    fi
+    if [ -z "${MAJ_SELECTION//[$' \t\n']/}" ]; then
+        slog "mise à jour simple : aucune fonction installée trouvée, installeur normal"
+        MAJ_SIMPLE=false
+    else
+        slog "mise à jour simple : $(printf '%s' "$MAJ_SELECTION" | tr '\n' ' ')"
+    fi
+fi
+
 # Langue de l'interface (Français / English) : demandée une seule fois, mémorisée dans ~/.config/dolphin-scripts/langue.txt
 # et reprise par l'assistant et par tous les outils. Sans Qt, tout reste en français.
 if [ -f "$SCRIPT_DIR/scripts/install_langue.py" ] && python3 -c "import PyQt6.QtWidgets" 2>/dev/null; then
@@ -3464,7 +3541,10 @@ if [ "$PERSIST_PENDING" = true ] && wizard_possible; then
     PERSIST_NOTICE=true
 fi
 
-if wizard_possible && command -v kdialog >/dev/null 2>&1 && run_wizard; then
+if $MAJ_SIMPLE; then
+    WIZ_ACTIVE=false
+    ACTION=install
+elif wizard_possible && command -v kdialog >/dev/null 2>&1 && run_wizard; then
     :
 else
     WIZ_ACTIVE=false

@@ -33,7 +33,7 @@ secs_j = secs + [("erreurs", "Erreurs", "\n".join("ligne %d" % i for i in range(
 corps = signalement.corps_mail("ça plante", secs_j)
 ok(len(corps) <= 6000 and "ligne 1999" in corps and "ligne 3\n" not in corps and "Python :" in corps, "corps du mail : infos compactes + fin du journal, borné")
 # mise à jour
-ok(miseajour.plus_recente("0.14.0", "0.13.188") and not miseajour.plus_recente("0.13.188", "0.13.188") and not miseajour.plus_recente("", "1"), "comparaison de versions")
+ok(miseajour.plus_recente("0.14.0", "0.13.189") and not miseajour.plus_recente("0.13.189", "0.13.189") and not miseajour.plus_recente("", "1"), "comparaison de versions")
 miseajour.interroger = lambda *a, **k: None          # le test ne doit jamais interroger GitHub pour de vrai
 ok(miseajour.verifier("0.1") is None and (bool(projet.DEPOT_GITHUB) or not miseajour.actif()), "sans dépôt configuré : aucune requête, aucune mise à jour")
 # configuration : adresses seulement dans projet.py
