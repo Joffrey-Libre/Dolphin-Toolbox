@@ -1127,6 +1127,8 @@ CATALOGUE = {
     'Oui, fermer': 'Yes, close',
     'Non, continuer': 'No, keep working',
     'Recherche de la police': 'Searching for the font',
+    'Matériel détecté': 'Detected hardware',
+    'Menus installés': 'Installed menus',
     'Atténue le verso qui se voit à travers la feuille. Les traits droits longs (tableaux, cadres) et le texte sont protégés. 0 = aucun effet.': 'Fades the back side showing through the sheet. Long straight lines (tables, frames) and the text are protected. 0 = no effect.',
     "<b>Conserver</b> : la couleur du papier n'est pas touchée.<br><b>Uniformiser</b> : le papier de toutes les pages prend la couleur de la page choisie à côté (utile quand quelques feuilles ont une autre teinte).<br><b>Blanc</b> : le papier devient blanc sur toutes les pages (économise l'encre à l'impression).": '<b>Keep</b>: the paper colour is not touched.<br><b>Make uniform</b>: the paper of all pages takes the colour of the page chosen beside it (useful when a few sheets have another tint).<br><b>White</b>: the paper becomes white on all pages (saves ink when printing).',
     'Toutes les pages prennent la couleur de papier de la page choisie ici.': 'All pages take the paper colour of the page chosen here.',

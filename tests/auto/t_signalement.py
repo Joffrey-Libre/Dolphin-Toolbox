@@ -27,9 +27,13 @@ ok("ça plante" in txt and "Système" not in txt and "Python" not in txt, "seule
 ok("a@b.fr" in txt, "adresse de réponse facultative incluse si donnée")
 z = signalement.enregistrer_rapport(txt)
 ok(zipfile.ZipFile(z).namelist() == ["rapport.txt"], "zip du rapport créé")
-ok(len(signalement.corps_mail("x" * 5000, secs)) <= 1500, "corps du mail borné")
+ok(len(signalement.corps_mail("x" * 5000, secs)) <= 6000, "corps du mail borné")
+ok("materiel" in cles and "Mémoire :" in dict((c, x) for c, _t_, x, _d in secs)["materiel"], "section matériel présente")
+secs_j = secs + [("erreurs", "Erreurs", "\n".join("ligne %d" % i for i in range(2000)), True)]
+corps = signalement.corps_mail("ça plante", secs_j)
+ok(len(corps) <= 6000 and "ligne 1999" in corps and "ligne 3\n" not in corps and "Python :" in corps, "corps du mail : infos compactes + fin du journal, borné")
 # mise à jour
-ok(miseajour.plus_recente("0.14.0", "0.13.187") and not miseajour.plus_recente("0.13.187", "0.13.187") and not miseajour.plus_recente("", "1"), "comparaison de versions")
+ok(miseajour.plus_recente("0.14.0", "0.13.188") and not miseajour.plus_recente("0.13.188", "0.13.188") and not miseajour.plus_recente("", "1"), "comparaison de versions")
 miseajour.interroger = lambda *a, **k: None          # le test ne doit jamais interroger GitHub pour de vrai
 ok(miseajour.verifier("0.1") is None and (bool(projet.DEPOT_GITHUB) or not miseajour.actif()), "sans dépôt configuré : aucune requête, aucune mise à jour")
 # configuration : adresses seulement dans projet.py

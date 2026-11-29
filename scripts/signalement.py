@@ -136,6 +136,57 @@ def version_application():
         return "?"
 
 
+def _materiel():
+    """Mémoire, carte graphique et lecteur de disques détectés (de quoi comprendre un souci de lenteur ou d'IA locale)."""
+    lignes = []
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            m = re.search(r"^MemTotal:\s+(\d+)", fh.read(), re.M)
+            if m:
+                lignes.append("Mémoire : %.1f Go" % (int(m.group(1)) / 1048576.0))
+    except OSError:
+        pass
+    if shutil.which("lspci"):
+        try:
+            r = subprocess.run(["lspci"], capture_output=True, text=True, timeout=4)
+            for ligne in r.stdout.splitlines():
+                if re.search(r"VGA|3D controller|Display controller", ligne):
+                    lignes.append("Carte graphique : " + ligne.split(": ", 1)[-1].strip())
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        with open("/proc/sys/dev/cdrom/info", encoding="utf-8") as fh:
+            m = re.search(r"^drive name:\s*(\S.*)$", fh.read(), re.M)
+        lignes.append("Lecteur de disques : " + (m.group(1).strip() if m else "aucun"))
+    except OSError:
+        lignes.append("Lecteur de disques : aucun")
+    return "\n".join(lignes)
+
+
+def _modules_installes():
+    """Entrées de clic droit posées par l'installeur (celles dont la commande pointe vers ~/scripts/dolphin)."""
+    dossier = os.path.expanduser("~/.local/share/kio/servicemenus")
+    noms = []
+    try:
+        fichiers = sorted(os.listdir(dossier))
+    except OSError:
+        return ""
+    for f in fichiers:
+        if not f.endswith(".desktop"):
+            continue
+        try:
+            with open(os.path.join(dossier, f), encoding="utf-8", errors="replace") as fh:
+                contenu = fh.read()
+        except OSError:
+            continue
+        if "scripts/dolphin/" not in contenu and "dolphin-scripts" not in contenu:
+            continue
+        noms.append("- %s : %s" % (f[:-8], " / ".join(re.findall(r"^Name(?:\[\w+\])?=(.+)$", contenu, re.M)[:1]) or "?"))
+    if noms:
+        noms.insert(0, "%d entrée(s) de menu :" % len(noms))
+    return "\n".join(noms)
+
+
 def sections_diagnostic(contexte=""):
     """Liste de (clé, titre, contenu, coché par défaut). Les sections vides ne sont pas proposées."""
     out = []
@@ -167,7 +218,9 @@ def sections_diagnostic(contexte=""):
     outils = []
     for nom, cmd in (("qpdf", ["qpdf", "--version"]), ("Ghostscript", ["gs", "--version"]), ("Tesseract", ["tesseract", "--version"]),
                      ("ocrmypdf", ["ocrmypdf", "--version"]), ("ffmpeg", ["ffmpeg", "-version"]),
-                     ("pdftoppm", ["pdftoppm", "-v"]), ("ImageMagick", ["magick", "-version"]), ("Ollama", ["ollama", "--version"])):
+                     ("pdftoppm", ["pdftoppm", "-v"]), ("ImageMagick", ["magick", "-version"]), ("Ollama", ["ollama", "--version"]),
+                     ("SANE (scanimage)", ["scanimage", "--version"]), ("xorriso", ["xorriso", "-version"]),
+                     ("GnuPG", ["gpg", "--version"]), ("KRename", ["krename", "--version"])):
         if shutil.which(cmd[0]):
             outils.append("%s : %s" % (nom, _sortie(cmd) or "présent"))
         else:
@@ -178,6 +231,12 @@ def sections_diagnostic(contexte=""):
     except Exception:                                         # noqa: BLE001
         outils.append("PyMuPDF : absent")
     out.append(("outils", "Composants installés (versions)", "\n".join(outils), True))
+    materiel = _materiel()
+    if materiel:
+        out.append(("materiel", "Matériel détecté", materiel, True))
+    modules = _modules_installes()
+    if modules:
+        out.append(("modules", "Menus installés", modules, True))
     for cle, titre, chemin, n in (("erreurs", "Erreurs enregistrées par l'éditeur (fin du journal)", JOURNAL_ERREURS, 80),
                                   ("plantage", "Dernier arrêt brutal du programme", JOURNAL_PLANTAGE_PRECEDENT, 60),
                                   ("detail", "Journal détaillé (mode « Enregistrer plus de détails »)", JOURNAL_DETAIL, 200),
@@ -235,12 +294,30 @@ def enregistrer_rapport(texte, images=()):
     return chemin
 
 
-def corps_mail(description, sections, limite=1500):
-    """Texte court pour le corps du mail (les adresses mailto: ont une limite de taille) ; le détail est dans le zip."""
-    base = description.strip() + "\n\n--\n"
+_COMPACTES = ("version", "contexte", "systeme", "materiel", "outils", "modules")      # toujours dans le corps du mail
+_JOURNAUX = ("erreurs", "plantage", "installeur", "detail")                          # leur fin y est ajoutée, selon la place restante
+
+
+def corps_mail(description, sections, limite=6000):
+    """Corps du mail : la description, les informations compactes et la FIN des journaux, dans la limite de taille des adresses
+    mailto: ; le rapport complet reste dans le zip."""
+    base = description.strip()[:1500] + "\n\n--\n"
     for cle, _t_, contenu, _d in sections:
-        if cle in ("version", "systeme"):
-            base += contenu + "\n"
+        if cle in _COMPACTES:
+            base += contenu.strip() + "\n\n"
+    journaux = [(c, t, x) for c, t, x, _d in sections if c in _JOURNAUX and x.strip()]
+    reste = limite - len(base) - 40
+    for k, (_c, titre, contenu) in enumerate(journaux):
+        part = reste // (len(journaux) - k)
+        entete = "## %s\n" % titre
+        if part <= len(entete) + 60:
+            continue
+        morceau = contenu.strip()
+        if len(entete) + len(morceau) > part:
+            morceau = "…" + morceau[-(part - len(entete) - 1):]
+        bloc = entete + morceau + "\n\n"
+        base += bloc
+        reste -= len(bloc)
     return base[:limite]
 
 

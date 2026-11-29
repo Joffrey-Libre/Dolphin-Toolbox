@@ -2,6 +2,12 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.188
+
+- Signalement de problème : le rapport est beaucoup plus complet pour comprendre un souci à distance. Il ajoute le matériel détecté (mémoire, carte graphique, lecteur de disques), la liste des fonctions de clic droit installées, davantage de versions de composants (SANE, xorriso, GnuPG, KRename) et, dans le corps du message, la fin des journaux (erreurs de l'éditeur, arrêt brutal, dernière installation).
+- Le corps du message peut maintenant contenir jusqu'à 6 000 caractères (au lieu de 1 500) ; le rapport complet reste dans le fichier zip. Les chemins personnels et le nom d'utilisateur restent masqués.
+- Images du dépôt (dossier screenshots) et du mode d'emploi rafraîchies : la fenêtre « À propos » affichait encore une très ancienne version.
+
 ## 0.13.187
 
 - Préparation de la publication : adresse du dépôt GitHub renseignée (recherche de mise à jour et signalements), nom « Dolphin Toolbox » pour le dépôt.
