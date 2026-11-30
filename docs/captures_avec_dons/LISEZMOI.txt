@@ -1,0 +1,4 @@
+Captures du mode d'emploi réalisées quand le bouton ♥ « Soutenir le projet » était visible (version 0.13.190 et avant).
+Gardées pour être remises quand les dons seront réactivés (LIENS_DONS dans scripts/projet.py).
+Elles peuvent aussi être refaites : le bouton ♥ revient tout seul dans les captures dès que LIENS_DONS n'est plus vide
+(python3 docs/prendre_captures.py puis les autres scripts prendre_captures_*.py).

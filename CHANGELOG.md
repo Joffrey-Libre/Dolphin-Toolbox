@@ -2,6 +2,10 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.191
+
+- Mode d'emploi mis à jour (captures d'écran refaites).
+
 ## 0.13.190
 
 - Mise à jour : l'éditeur ouvert au moment de la mise à jour se ferme maintenant réellement (il restait affiché, et « Relancer l'éditeur » en ouvrait un second à côté).
