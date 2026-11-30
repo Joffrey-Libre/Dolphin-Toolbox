@@ -13,8 +13,8 @@ import signalement, miseajour, projet
 signalement.DOSSIER_RAPPORTS = os.path.join(tmp, "rapports")
 # anonymisation
 maison = os.path.expanduser("~")
-a = signalement.anonymiser("Fichier %s/Documents/x.pdf" % maison)
-ok(a == "Fichier ~/Documents/x.pdf", "le dossier personnel devient « ~ »")
+a = signalement.anonymiser("Fichier %s/.config/dolphin-scripts/x.json" % maison)
+ok(a == "Fichier ~/.config/dolphin-scripts/x.json", "le dossier personnel devient « ~ »")
 import getpass
 os.environ["USER"] = "jojo_test"
 ok("jojo_test" not in signalement.anonymiser("compte jojo_test ici") or getpass.getuser() != "jojo_test", "nom d'utilisateur masqué")
@@ -83,3 +83,54 @@ secs_c = [("version", "V", "v", True), ("erreurs", "E", "\n".join("ligne numéro
 corps_c = signalement.corps_mail("x", secs_c, limite=1500)
 lignes_c = [l for l in corps_c.split("\n") if l.startswith("ligne")]
 ok(lignes_c and all(l.startswith("ligne numéro ") and l[13:].isdigit() for l in lignes_c), "mail : le journal commence au début d'une ligne (pas de ligne coupée)")
+# noms de dossiers et de fichiers personnels masqués dans le rapport ; chemins du logiciel conservés
+_h = os.path.expanduser("~")
+_perso = signalement.anonymiser('Qt No node found: QUrl("file://%s/Famille/Impots 2025/avis.odt")\nErreur sur "%s/Famille/Scan.pdf" ici\nFichier %s/Documents/Perso/a b.pdf fin' % (_h, _h, _h))
+ok("Famille" not in _perso and "Impots" not in _perso and "Perso" not in _perso and "avis" not in _perso and "Scan" not in _perso, "rapport : noms de dossiers et de fichiers personnels masqués")
+ok(_perso.count("[chemin masqué]") == 3 and ".odt" in _perso and "ici" in _perso, "rapport : extension et texte voisin conservés")
+_log = signalement.anonymiser("lu %s/.config/dolphin-scripts/x.json et %s/Logiciels/dolphin-scripts/install.sh" % (_h, _h))
+ok("~/.config/dolphin-scripts/x.json" in _log and "~/Logiciels/dolphin-scripts/install.sh" in _log, "rapport : chemins du logiciel gardés lisibles")
+# gestionnaire de messages Qt du journal détaillé : ne doit rien renvoyer (sinon « invalid result type from PyQt message handler »)
+import tempfile
+_tmp = tempfile.mkdtemp()
+_msgs = []
+from PyQt6 import QtCore
+_ancien = QtCore.qInstallMessageHandler
+QtCore.qInstallMessageHandler = lambda f: _msgs.append(f)
+signalement.JOURNAL_DETAIL = os.path.join(_tmp, "detail.log"); signalement.JOURNAL_PLANTAGE = os.path.join(_tmp, "plantage.log")
+signalement.MODE_DETAILLE = os.path.join(_tmp, "mode.txt"); open(signalement.MODE_DETAILLE, "w").close()
+signalement.demarrer_surveillance()
+QtCore.qInstallMessageHandler = _ancien
+class _Ctx:
+    file = "/usr/src/qt/qfilesystemmodel.cpp"; line = 123; function = "QFileSystemModelPrivate::removeNode"
+ok(len(_msgs) == 1 and _msgs[0](QtCore.QtMsgType.QtWarningMsg, _Ctx(), "message de test") is None, "journal détaillé : le gestionnaire de messages Qt ne renvoie rien")
+ok(_msgs[0](None, None, "autre") is None, "journal détaillé : le gestionnaire ne plante jamais, même avec des arguments inattendus")
+_det = open(signalement.JOURNAL_DETAIL, encoding="utf-8").read()
+ok("Qt [avertissement] message de test (QFileSystemModelPrivate::removeNode qfilesystemmodel.cpp:123)" in _det, "journal détaillé : niveau, fonction, fichier et ligne notés")
+# piste des dernières actions et état de l'éditeur (mode détaillé)
+from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QDialog, QPushButton, QVBoxLayout
+from PyQt6.QtTest import QTest
+from PyQt6.QtCore import Qt
+_app = QApplication.instance() or QApplication([])
+signalement._PISTE.clear()
+signalement.pister_actions(_app)
+dlg = QDialog(); dlg.setWindowTitle("Compression"); lay = QVBoxLayout(dlg)
+b_ok = QPushButton("Créer le PDF"); b_fic = QPushButton("avis-impots.pdf"); c1 = QCheckBox("Normaliser en A4"); c1.setChecked(True)
+cb = QComboBox(); cb.addItems(["Faible", "Moyenne"]); cb.setCurrentIndex(1); cb.setAccessibleName("Compression")
+for w in (b_ok, b_fic, c1, cb):
+    lay.addWidget(w)
+dlg.show(); QTest.qWaitForWindowExposed(dlg)
+QTest.mouseClick(b_ok, Qt.MouseButton.LeftButton); QTest.mouseClick(b_fic, Qt.MouseButton.LeftButton); QTest.mouseClick(c1, Qt.MouseButton.LeftButton)
+QTest.keyClick(dlg, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier); QTest.keyClick(dlg, Qt.Key.Key_A)
+piste = "\n".join(signalement.dernieres_actions())
+ok("clic : « Créer le PDF »" in piste and "fenêtre ouverte : QDialog « Compression »" in piste, "piste : clics et fenêtres notés")
+ok("avis-impots" not in piste and "[texte masqué]" in piste, "piste : un nom de fichier n'est jamais noté")
+ok("Normaliser en A4 » [décoché]" in piste and "raccourci : Ctrl+S" in piste, "piste : état des cases et raccourcis notés")
+ok("Key_A" not in piste and "raccourci : A" not in piste and piste.count("raccourci") == 1, "piste : le texte tapé n'est jamais noté")
+etat = "\n".join(signalement.instantane_etat())
+ok("fenêtres ouvertes : QDialog « Compression »" in etat and "Normaliser en A4=non" in etat and "liste « Compression » = Moyenne" in etat, "état : fenêtres, cases et listes décrites")
+ok("mémoire VmRSS" in etat, "état : mémoire du programme indiquée")
+ok("Dernières actions" in signalement.contexte_erreur() and "État de l'éditeur" in signalement.contexte_erreur(), "erreur en mode détaillé : contexte ajouté")
+os.remove(signalement.MODE_DETAILLE)
+ok(signalement.contexte_erreur() == "", "hors mode détaillé : rien n'est ajouté")
+signalement.dernieres_actions()  # pas d'exception

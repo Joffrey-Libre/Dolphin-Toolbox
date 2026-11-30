@@ -3380,6 +3380,11 @@ def log_error(exc_type, exc, tb):
     text = "".join(traceback.format_exception(exc_type, exc, tb))
     sys.stderr.write(text)
     try:
+        import signalement
+        text += signalement.contexte_erreur()          # mode « Enregistrer plus de détails » : dernières actions et état de l'éditeur
+    except Exception:
+        pass
+    try:
         os.makedirs(os.path.dirname(ERROR_LOG), exist_ok=True)
         if os.path.exists(ERROR_LOG) and os.path.getsize(ERROR_LOG) > 200_000:
             os.remove(ERROR_LOG)                     # le fichier ne grossit pas indéfiniment

@@ -71,7 +71,35 @@ def anonymiser(texte):
         nom = ""
     if nom and len(nom) > 2:
         texte = re.sub(r"(?<![\w.-])" + re.escape(nom) + r"(?![\w.-])", "utilisateur", texte)
-    return texte
+    return _masquer_chemins_perso(texte)
+
+
+# Dossiers propres au logiciel : leurs chemins restent visibles (utiles au diagnostic), tout le reste du dossier personnel est masqué
+_CHEMINS_LOGICIEL = (".config/dolphin-scripts", ".cache/dolphin-scripts", ".local/share/dolphin-scripts", "Logiciels/dolphin-scripts",
+                     "scripts/dolphin", ".local/share/kio/servicemenus", ".local/share/applications", ".local/share/icons",
+                     ".local/state", ".config/kdeglobals", ".config/krename", ".config/publieur-dolphin")
+_PERSO_ENTRE_GUILLEMETS = re.compile(r"([\"'])(?:file://)?(~/[^\n]*?)\1")
+_PERSO_LIBRE = re.compile(r"(?<![\w.~/])(?:file://)?~/(?!\[chemin masqué\])[^\n]*")
+
+
+def _masquer_chemins_perso(texte):
+    """Les noms de dossiers et de fichiers personnels (ex. ~/Famille/Impots/avis.pdf) ne doivent jamais partir dans un rapport :
+    seule l'extension est gardée. Les chemins du logiciel lui-même restent lisibles."""
+    def logiciel(chemin):
+        return any(chemin[2:].startswith(c) for c in _CHEMINS_LOGICIEL)
+
+    def masque(chemin):
+        ext = os.path.splitext(chemin.rstrip("/"))[1]
+        return "~/[chemin masqué]" + (ext if 0 < len(ext) <= 6 and " " not in ext and "/" not in ext else "")
+
+    def entre_guillemets(m):
+        return m.group(0) if logiciel(m.group(2)) else m.group(1) + masque(m.group(2)) + m.group(1)
+
+    def libre(m):
+        chemin = m.group(0).replace("file://", "")
+        return m.group(0) if logiciel(chemin) else masque(chemin)
+    texte = _PERSO_ENTRE_GUILLEMETS.sub(entre_guillemets, texte)
+    return _PERSO_LIBRE.sub(libre, texte)
 
 
 _ENTETE_JOURNAL = re.compile(r"^--- (\d{4})-(\d\d)-(\d\d) [\d:]+ · version \S+ ---$", re.M)
@@ -258,7 +286,7 @@ def sections_diagnostic(contexte=""):
     modules = _modules_installes()
     if modules:
         out.append(("modules", "Menus installés", modules, True))
-    for cle, titre, chemin, n in (("erreurs", "Erreurs enregistrées par l'éditeur (fin du journal)", JOURNAL_ERREURS, 80),
+    for cle, titre, chemin, n in (("erreurs", "Erreurs enregistrées par l'éditeur (fin du journal)", JOURNAL_ERREURS, 120),
                                   ("plantage", "Dernier arrêt brutal du programme", JOURNAL_PLANTAGE_PRECEDENT, 60),
                                   ("detail", "Journal détaillé (mode « Enregistrer plus de détails »)", JOURNAL_DETAIL, 200),
                                   ("installeur", "Dernière installation (fin du journal)", _dernier_journal_installeur(), 60)):
@@ -376,6 +404,103 @@ def ouvrir_dossier(chemin):
         pass
 
 
+# ---------------------------------------------------------------- piste des dernières actions (mode détaillé seulement)
+import collections
+_PISTE = collections.deque(maxlen=80)                         # en mémoire seulement : écrite dans le rapport uniquement lors d'une erreur
+_EXT_FICHIER = re.compile(r"\.[A-Za-z]\w{1,4}\b")
+_espions = []
+
+
+def _propre(texte, n=50):
+    """Texte d'un bouton ou d'une fenêtre, sans retour à la ligne ; masqué s'il ressemble à un nom de fichier."""
+    t = " ".join(str(texte or "").split())[:n]
+    return "[texte masqué]" if _EXT_FICHIER.search(t) else t
+
+
+def noter_action(texte):
+    _PISTE.append("%s %s" % (datetime.datetime.now().strftime("%H:%M:%S"), texte))
+
+
+def dernieres_actions(n=25):
+    return list(_PISTE)[-n:]
+
+
+def pister_actions(app):
+    """Mode détaillé : garde en mémoire les derniers clics sur les boutons, les fenêtres ouvertes ou fermées et les raccourcis
+    clavier (jamais le texte tapé, jamais un nom de fichier). Cette piste n'est écrite nulle part tant qu'il n'y a pas d'erreur."""
+    if _espions:                                              # déjà en place : jamais deux fois (chaque action serait notée en double)
+        return
+    from PyQt6.QtCore import QEvent, QKeyCombination, QObject, Qt
+    from PyQt6.QtGui import QKeySequence
+    from PyQt6.QtWidgets import QAbstractButton, QDialog, QMainWindow, QRadioButton
+
+    class Espion(QObject):
+        def eventFilter(self, obj, ev):                       # noqa: N802
+            try:
+                t = ev.type()
+                if t == QEvent.Type.MouseButtonRelease and isinstance(obj, QAbstractButton):
+                    nom = obj.text() or obj.accessibleName() or obj.objectName() or obj.__class__.__name__
+                    etat = ""
+                    if obj.isCheckable():                       # le clic n'a pas encore changé l'état : on note celui d'après
+                        apres = True if isinstance(obj, QRadioButton) else not obj.isChecked()
+                        etat = " [coché]" if apres else " [décoché]"
+                    noter_action("clic : « %s »%s" % (_propre(nom), etat))
+                elif t == QEvent.Type.Show and isinstance(obj, (QDialog, QMainWindow)):
+                    noter_action("fenêtre ouverte : %s « %s »" % (obj.__class__.__name__, _propre(obj.windowTitle())))
+                elif t == QEvent.Type.Hide and isinstance(obj, QDialog) and not obj.isVisible():
+                    noter_action("fenêtre fermée : %s" % obj.__class__.__name__)
+                elif (t == QEvent.Type.KeyPress and ev.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
+                      and ev.key() not in (Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_Shift, Qt.Key.Key_Meta, Qt.Key.Key_AltGr)):
+                    noter_action("raccourci : %s" % QKeySequence(ev.keyCombination()).toString())
+            except Exception:                                 # noqa: BLE001
+                pass
+            return False
+    esp = Espion(app)
+    app.installEventFilter(esp)
+    _espions.append(esp)
+
+
+def instantane_etat():
+    """Photographie de l'éditeur au moment d'une erreur : mémoire, fenêtres ouvertes, cases cochées et choix des listes."""
+    lignes = []
+    try:
+        with open("/proc/self/status", encoding="utf-8") as fh:
+            for l in fh:
+                if l.startswith(("VmRSS", "VmPeak")):
+                    lignes.append("mémoire %s" % " ".join(l.split()))
+    except OSError:
+        pass
+    try:
+        from PyQt6.QtWidgets import QApplication, QCheckBox, QComboBox, QRadioButton
+        app = QApplication.instance()
+        if app is not None:
+            lignes.append("interface : %s, %d écran(s), échelle %s" % (app.platformName(), len(app.screens()),
+                                                                        ", ".join("%.2f" % e.devicePixelRatio() for e in app.screens())))
+            fenetres = [w for w in app.topLevelWidgets() if w.isVisible()]
+            lignes.append("fenêtres ouvertes : " + (", ".join("%s « %s »" % (w.__class__.__name__, _propre(w.windowTitle())) for w in fenetres) or "aucune"))
+            options = []
+            for w in fenetres:
+                for c in w.findChildren(QCheckBox) + w.findChildren(QRadioButton):
+                    if c.text():
+                        options.append("%s=%s" % (_propre(c.text(), 40), "oui" if c.isChecked() else "non"))
+                for c in w.findChildren(QComboBox):
+                    options.append("liste « %s » = %s" % (_propre(c.accessibleName() or c.toolTip(), 30), _propre(c.currentText(), 30)))
+            if options:
+                lignes.append("options : " + " ; ".join(options[:60]))
+    except Exception as e:                                    # noqa: BLE001
+        lignes.append("état de l'interface illisible : %s" % e.__class__.__name__)
+    return lignes
+
+
+def contexte_erreur():
+    """Texte ajouté à une erreur du journal en mode détaillé : dernières actions, puis état de l'éditeur."""
+    if not mode_detaille():
+        return ""
+    sortie = ["Dernières actions (la plus récente en bas) :"] + ["  " + l for l in dernieres_actions()] if _PISTE else ["Dernières actions : aucune enregistrée"]
+    sortie += ["État de l'éditeur :"] + ["  " + l for l in instantane_etat()]
+    return "\n".join(sortie) + "\n"
+
+
 # ---------------------------------------------------------------- journal des plantages et mode détaillé
 _fichiers_ouverts = []
 
@@ -404,10 +529,33 @@ def demarrer_surveillance():
             d.flush()
             import warnings
             warnings.simplefilter("always")
-            warnings.showwarning = lambda m, c, fn, ln, file=None, line=None: (d.write("AVERTISSEMENT %s:%s %s\n" % (fn, ln, m)), d.flush())
+
+            def _avertir(m, c, fn, ln, file=None, line=None):
+                d.write("AVERTISSEMENT %s:%s %s\n" % (fn, ln, m)); d.flush()
+            warnings.showwarning = _avertir
+
+            def _message_qt(mode, ctx, msg):                 # doit renvoyer None et ne jamais lever (sinon PyQt lève « invalid result type »)
+                try:
+                    try:
+                        niveau = {0: "info", 1: "avertissement", 2: "erreur", 3: "fatal", 4: "info"}.get(int(getattr(mode, "value", mode)), "?")
+                    except (TypeError, ValueError):
+                        niveau = "?"
+                    lieu = ""
+                    try:
+                        lieu = " (%s %s:%s)" % (ctx.function or "", os.path.basename(ctx.file or ""), ctx.line) if (ctx.file or ctx.function) else ""
+                    except Exception:                         # noqa: BLE001
+                        pass
+                    d.write("Qt [%s] %s%s\n" % (niveau, msg, lieu))
+                    if niveau in ("avertissement", "erreur", "fatal") and _PISTE:
+                        d.write("    dernières actions : %s\n" % " | ".join(dernieres_actions(6)))
+                    d.flush()
+                except Exception:                             # noqa: BLE001
+                    pass
             try:
-                from PyQt6.QtCore import qInstallMessageHandler
-                qInstallMessageHandler(lambda mode, ctx, msg: (d.write("Qt %s\n" % msg), d.flush()))
+                from PyQt6.QtCore import QCoreApplication, qInstallMessageHandler
+                if QCoreApplication.instance() is not None:
+                    pister_actions(QCoreApplication.instance())
+                qInstallMessageHandler(_message_qt)
             except Exception:                                 # noqa: BLE001
                 pass
     except Exception:                                         # noqa: BLE001

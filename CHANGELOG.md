@@ -2,6 +2,10 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.192
+
+- « Enregistrer plus de détails » : correction d'une erreur inutile, et le rapport indique maintenant les dernières actions et l'état de la fenêtre ; les noms de dossiers personnels sont masqués dans les rapports.
+
 ## 0.13.191
 
 - Mode d'emploi mis à jour (captures d'écran refaites).
