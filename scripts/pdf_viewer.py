@@ -281,7 +281,7 @@ class PageViewer(QDialog):
             "et <b>couleur du fond</b> : <b>Conserver</b>, <b>Uniformiser</b> (le papier prend la couleur d'une autre page, utile quand quelques feuilles "
             "ont une autre teinte) ou <b>Blanc</b>. Les changements se voient en direct ; « Appliquer à toutes les pages » les étend au document.", width=108)
         self.btn_flip = self._tb("Retourner", "flip", self.flip, "Retourne la page en miroir (gauche/droite).", width=70)
-        self.btn_trim = self._tb("Nettoyer\net rogner", "magic", self.clean_trim, "Ouvre une fenêtre à quatre choix combinables, avec un aperçu avant / après : <b>netteté</b> (papier blanc, texte net ; les couleurs sont gardées ou non automatiquement, réglable), <b>bords du scan</b> (bandes noires ou grises enlevées), <b>blanc</b> autour du contenu (marge de 6 mm gardée) et <b>marge fixe</b> (millimètres par côté). « Annuler » revient en arrière.", width=84)
+        self.btn_trim = self._tb("Nettoyer\net rogner", "magic", self.clean_trim, "Ouvre une fenêtre à cinq choix combinables, avec un aperçu avant / après : <b>netteté</b> (papier blanc, texte net ; les couleurs sont gardées ou non automatiquement, réglable), <b>bandes du scan</b> (repeintes, la taille de la page ne change pas), <b>bords du scan</b> (bandes noires ou grises enlevées et page rognée), <b>blanc</b> autour du contenu (marge de 6 mm gardée) et <b>marge fixe</b> (millimètres par côté). « Annuler » revient en arrière.", width=84)
         self.btn_capture = self._tb("Rogner", "crop", lambda c: self.set_tool("capture", c), "Trace un rectangle autour de ce qui doit rester : une fenêtre permet ensuite d'affiner le cadre (haut, bas, gauche, droite, en millimètres) avant de valider. Le reste de la page est supprimé.", checkable=True, width=66)
         self.btn_erase = self._tb("Gommer", "erase", lambda c: self.set_tool("erase", c), "Efface une zone en la remplissant de la <b>couleur du fond autour</b> (blanc sur une page blanche, rose sur un fond rose...), par exemple pour retirer un numéro ou un montant.<br>Par défaut en <b>rectangle</b> ; le panneau de droite propose aussi un <b>pinceau</b> de taille réglable, plus précis.", checkable=True, width=62)
         self.btn_copytext = self._tb("Copier\nle texte", "copytext", lambda c: self.set_tool("copytext", c), "Trace un rectangle autour d'un texte ou d'un numéro de la page : le texte lu s'affiche pour vérification, puis il est copié. Vous pouvez ensuite le <b>coller</b> avec l'outil Texte (onglet Texte), ou avec Ctrl+V dans n'importe quelle boîte de saisie. Texte du PDF lu tel quel ; sur un scan, lecture par OCR à vérifier.", checkable=True, width=70)
@@ -3312,7 +3312,7 @@ class PageViewer(QDialog):
         return pdf_page_dpi(entry["source_path"], entry["source_page"])
 
     def clean_trim(self):
-        """Bouton « Nettoyer et rogner » : fenêtre à quatre cases (netteté, bords du scan, blanc, marge fixe)
+        """Bouton « Nettoyer et rogner » : fenêtre à cinq cases (netteté, bandes du scan, bords du scan, blanc, marge fixe)
         avec aperçu avant / après, appliquée à la page affichée."""
         if self.base_pix is None:
             return

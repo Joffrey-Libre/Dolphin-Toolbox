@@ -2,5 +2,9 @@
  "↺ Original order",
  "Original order",
  "Language:",
- "Language of the windows. The change applies the next time the tool is opened."
+ "Language of the windows. The change applies the next time the tool is opened.",
+ "Erase the scan bands",
+ "Repaints the black or grey bands left by the scanner on the edges in the paper colour. The page keeps exactly the same size. Never touches the text. Crooked page: straighten it first.",
+ "Page size unchanged: the bands on the edges were repainted in the paper colour.",
+ "No band detected on this page: nothing to erase."
 ]

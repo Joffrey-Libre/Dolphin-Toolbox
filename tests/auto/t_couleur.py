@@ -100,7 +100,7 @@ dlg=D.CleanTrimDialog(None,img,150,1,d,single=True); dlg.show(); app.processEven
 o=dlg.options(); ok(o["sharp"] and o["color"]=="auto","par défaut : netteté, couleurs en automatique (case cochée)")
 ok(dlg.cmb_color.isEnabled(),"réglage « Couleurs » actif avec la netteté")
 def apercu():
-    o=dlg.options(); key=(o["sharp"], o["sharp"] and o["color"], o["keep_paper"], o["edges"], o["blank"], o["bite"], tuple(sorted((o["fixed"] or {}).items())))
+    o=dlg.options(); key=(o["sharp"], o["sharp"] and o["color"], o["keep_paper"], o["erase"], o["edges"], o["blank"], o["bite"], tuple(sorted((o["fixed"] or {}).items())))
     av=dlg._after_cache[key][0]      # (image, position dans la page) depuis la 0.13.159
     return sum(1 for x in range(0,av.width(),4) for y in range(0,av.height(),4) if px(av,x,y)[0]>150 and px(av,x,y)[1]<90)
 app.processEvents(); QTest.qWait(300)

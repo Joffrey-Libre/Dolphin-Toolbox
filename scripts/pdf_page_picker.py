@@ -547,8 +547,8 @@ class PdfPagePickerWindow(ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, 
             width=92))
         sharp_tip = (
             "<b>Nettoyer et rogner</b> : améliore d'un coup les pages <b>scannées</b> cochées. Une fenêtre vous laisse "
-            "combiner : la <b>netteté</b> (papier blanc, texte plus net, en niveaux de gris ou en couleur), le <b>nettoyage des bords "
-            "du scan</b> (bandes noires ou grises enlevées), le <b>rognage du blanc</b> autour du contenu et une "
+            "combiner : la <b>netteté</b> (papier blanc, texte plus net, en niveaux de gris ou en couleur), l'<b>effacement des bandes "
+            "du scan</b> (repeintes, taille inchangée), le <b>rognage des bords du scan</b>, le <b>rognage du blanc</b> autour du contenu et une "
             "<b>marge fixe</b> en millimètres, avec un aperçu avant / après.<br>"
             "Les pages numériques (vrai texte, tableaux, couleurs) sont "
             "<b>laissées intactes</b> : leur texte reste sélectionnable.<br>"
@@ -3459,6 +3459,9 @@ def main():
     # (via l'option "Raccourci sur le Bureau") - sinon, tant pis,
     # KDE affichera son icône générique par défaut sans que ça casse
     # quoi que ce soit.
+    # Identité de l'application pour KDE : sans elle, la barre des tâches range l'éditeur avec toute autre fenêtre
+    # Python (regroupement sous « python3 », icône du premier ouvert).
+    app.setDesktopFileName("editeur-pdf-avance")
     icon_path = os.path.expanduser("~/.local/share/icons/pdf-editor-icon.png")
     if os.path.isfile(icon_path):
         app.setWindowIcon(QIcon(icon_path))

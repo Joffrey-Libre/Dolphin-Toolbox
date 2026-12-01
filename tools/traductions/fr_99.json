@@ -2,5 +2,9 @@
  "↺ Ordre d'origine",
  "Ordre d'origine",
  "Langue :",
- "Langue des fenêtres. Le changement s'applique à la prochaine ouverture de l'outil."
+ "Langue des fenêtres. Le changement s'applique à la prochaine ouverture de l'outil.",
+ "Effacer les bandes du scan",
+ "Repeint en couleur du papier les bandes noires ou grises laissées par le scanner sur les bords. La page garde exactement la même taille. Ne touche jamais au texte. Page de travers : redressez-la d'abord.",
+ "Taille de la page inchangée : les bandes du bord ont été repeintes en couleur du papier.",
+ "Aucune bande détectée sur cette page : rien à effacer."
 ]

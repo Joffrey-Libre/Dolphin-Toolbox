@@ -498,11 +498,12 @@ Les pages traitées <b>deviennent des images</b> : leur texte n'est plus sélect
 (pas une photo ni un dessin). Pour un quart de tour, utilisez « Pivoter ».</p>
 
 <h2 id="nettoyer">Nettoyer et rogner</h2>
-{fig("08-nettoyer-rogner.png", "« Nettoyer et rogner » : quatre réglages combinables (dont la case « Couleurs : choix automatique »), avec aperçu avant / après.", 90)}
-<p>Une fenêtre à quatre cases combinables, avec un aperçu <b>avant / après</b> :</p>
+{fig("08-nettoyer-rogner.png", "« Nettoyer et rogner » : cinq réglages combinables (dont la case « Couleurs : choix automatique »), avec aperçu avant / après.", 90)}
+<p>Une fenêtre à cinq cases combinables, avec un aperçu <b>avant / après</b> :</p>
 <ul>
 <li><b>Netteté</b> : papier blanc, texte noir plus net ; en mode couleur, les cases ou bandeaux à fond coloré d'une facture gardent leur teinte, nettoyée. La case <b>« Couleurs : choix automatique »</b>, juste dessous, est cochée par défaut et décide <b>toute seule</b> : une page qui contient un logo, un tampon ou un texte en couleur <b>garde ses couleurs</b> ; une lettre en noir et blanc passe en niveaux de gris (fichier plus léger). Décochez-la pour passer toutes les pages en niveaux de gris. La case <b>« Garder la couleur du papier »</b> (décochée par défaut) rend au papier sa teinte d'origine, par exemple une feuille verte, au lieu de le blanchir : le texte reste net. Pour une vraie photo, décochez « Netteté ».</li>
-<li><b>Nettoyer les bords du scan</b> (fait aussi <b>automatiquement</b> à chaque page numérisée, case « Nettoyage automatique des bords des scans » dans les options ; « Restaurer » annule) : enlève les bandes noires ou grises laissées par le scanner (y compris un trait fin un peu en retrait du bord, et les petites marques noires isolées à moins de 5 mm du bord), puis rogne un peu plus à l'intérieur (réglable en millimètres). Ne coupe jamais dans le texte.</li>
+<li><b>Effacer les bandes du scan</b> (cochée par défaut) : repeint en couleur du papier les bandes noires ou grises laissées par le scanner. <b>La page garde exactement la même taille.</b> Ne touche jamais au texte.</li>
+<li><b>Rogner les bords du scan</b> (fait aussi <b>automatiquement</b> à chaque page numérisée, case « Nettoyage automatique des bords des scans » dans les options ; « Restaurer » annule) : enlève les mêmes bandes (y compris un trait fin un peu en retrait du bord, et les petites marques noires isolées à moins de 5 mm du bord), puis rogne un peu plus à l'intérieur (réglable en millimètres) : la page devient plus petite. Quand cette case est cochée, « Effacer les bandes » est inutile et se grise.</li>
 <li><b>Rogner le blanc autour du contenu</b> : supprime les marges vides (une marge de 6 mm est conservée).</li>
 <li><b>Couper une marge fixe</b> : un nombre de millimètres choisi sur chaque bord.</li>
 </ul>

@@ -46,7 +46,7 @@
  "Couleur du filigrane",
  "<br>{} page(s) numérique(s) (vrai texte) seront laissées intactes.",
  "Blanchit le papier (les cases à fond coloré gardent leur teinte en mode couleur) et rend le texte net. La case « Couleurs : choix automatique » décide seule : une page à logo ou tampon en couleur garde ses couleurs, une lettre en noir et blanc passe en gris. Décochez-la pour tout passer en gris.",
- "Enlève les bandes noires ou grises laissées par le scanner sur les bords, puis rogne un peu plus à l'intérieur. Ne coupe jamais dans le texte. Page de travers : redresse-la d'abord.",
+ "Enlève les bandes noires ou grises laissées par le scanner sur les bords, puis rogne un peu plus à l'intérieur : la page devient plus petite. Ne coupe jamais dans le texte. Page de travers : redressez-la d'abord.",
  "Supprime le blanc autour du contenu (marge de 6 mm gardée).",
  "Retire le nombre de millimètres choisi sur chaque bord, quel que soit le contenu.",
  "Après",

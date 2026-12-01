@@ -46,7 +46,7 @@
  "Watermark colour",
  "<br>{} digital page(s) (real text) will be left untouched.",
  "",
- "Removes the black or grey bands left by the scanner on the edges, then trims a little more inside. Never cuts into the text. Crooked page: straighten it first.",
+ "Removes the black or grey bands left by the scanner on the edges, then trims a little more inside: the page becomes smaller. Never cuts into the text. Crooked page: straighten it first.",
  "Removes the white around the content (6 mm margin kept).",
  "Removes the chosen number of millimetres on each edge, whatever the content.",
  "After",

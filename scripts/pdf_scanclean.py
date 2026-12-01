@@ -537,6 +537,86 @@ def clean_edge_marks(img, dpi=200, band_mm=8.0):
     return out, len(boxes)
 
 
+def erase_scan_bands(img, rect):
+    """Repeint aux couleurs du papier les bandes qui entourent `rect` (x0, y0, x1, y1, bornes comprises) : la taille de la page ne change pas."""
+    out = QImage(img)
+    paper = _paper_color(img)
+    x0, y0, x1, y1 = rect
+    p = QPainter(out)
+    for r in (QRect(0, 0, out.width(), y0), QRect(0, y1 + 1, out.width(), out.height() - y1 - 1),
+              QRect(0, 0, x0, out.height()), QRect(x1 + 1, 0, out.width() - x1 - 1, out.height())):
+        if r.width() > 0 and r.height() > 0:
+            p.fillRect(r, paper)
+    p.end()
+    return out
+
+
+def erase_dark_corners(img, max_side=700):
+    """Repeint aux couleurs du papier les zones sombres COLLÉES aux bords (coins en triangle d'un scan de travers, bande
+    en biseau) que le cadre rectangulaire n'a pas retirées. Seules les zones reliées au bord de l'image sont touchées : le
+    texte, lui, n'est jamais relié au bord. Prudent : une page sombre ou une zone énorme (> 30 % de la page) = rien."""
+    width, height = img.width(), img.height()
+    if width < 50 or height < 50:
+        return img
+    k = min(1.0, max_side / max(width, height))
+    sw, sh = max(16, round(width * k)), max(16, round(height * k))
+    small = img.scaled(sw, sh, Qt.AspectRatioMode.IgnoreAspectRatio,
+                       Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_Grayscale8)
+    bpl = small.bytesPerLine()
+    ptr = small.constBits()
+    ptr.setsize(bpl * sh)
+    data = bytes(ptr)
+    centre = sorted(data[y * bpl + x] for y in range(int(sh * 0.3), int(sh * 0.7)) for x in range(int(sw * 0.3), int(sw * 0.7)))
+    if not centre:
+        return img
+    paper = centre[int(len(centre) * 0.85)]
+    if paper < 110:
+        return img
+    limit = paper * 0.78
+    seen = bytearray(sw * sh)
+    stack = []
+    for x in range(sw):
+        stack += [x, (sh - 1) * sw + x]
+    for y in range(sh):
+        stack += [y * sw, y * sw + sw - 1]
+    count = 0
+    while stack:
+        i = stack.pop()
+        if seen[i]:
+            continue
+        y, x = divmod(i, sw)
+        if data[y * bpl + x] >= limit:
+            continue
+        seen[i] = 1
+        count += 1
+        if x > 0:
+            stack.append(i - 1)
+        if x < sw - 1:
+            stack.append(i + 1)
+        if y > 0:
+            stack.append(i - sw)
+        if y < sh - 1:
+            stack.append(i + sw)
+    if count == 0 or count > 0.30 * sw * sh:
+        return img
+    paper_c = _paper_color(img)
+    mask = QImage(sw, sh, QImage.Format.Format_ARGB32)
+    mask.fill(0)
+    solid = paper_c.rgba()
+    for i in range(sw * sh):
+        if seen[i]:
+            y, x = divmod(i, sw)
+            for dy in (-1, 0, 1):                    # on déborde d'un pixel (frange adoucie du bord)
+                for dx in (-1, 0, 1):
+                    if 0 <= x + dx < sw and 0 <= y + dy < sh:
+                        mask.setPixel(x + dx, y + dy, solid)
+    out = QImage(img)
+    p = QPainter(out)
+    p.drawImage(out.rect(), mask.scaled(width, height, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.FastTransformation))
+    p.end()
+    return out
+
+
 def _paper_color(img):
     """Couleur moyenne du papier (pixels clairs d'un échantillon de l'image)."""
     step_x, step_y = max(1, img.width() // 40), max(1, img.height() // 40)
@@ -1167,7 +1247,7 @@ def page_is_clean(img, max_haze=0.25):
 
 
 def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=None):
-    """Nettoyage d'une page (QImage) selon les options {sharp, color ("auto", True ou False), keep_paper (rend sa teinte au papier blanchi par la netteté), edges, blank, bite, fixed} : d'abord les
+    """Nettoyage d'une page (QImage) selon les options {sharp, color ("auto", True ou False), keep_paper (rend sa teinte au papier blanchi par la netteté), erase (bandes repeintes, taille gardée), edges (bandes retirées + rognage), blank, bite, fixed} : d'abord les
     bords (sinon les bandes faussent la netteté), puis la netteté, puis le blanc, puis la marge fixe
     (fixed = {top, bottom, left, right} en mm, ou None). Renvoie une QImage.
     `ref` : la page en pleine taille quand `img` n'en est qu'un aperçu réduit ; le filtre règle alors son
@@ -1177,6 +1257,17 @@ def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=
     montrer dans l'aperçu ce qui a été coupé)."""
     out = img
     ox = oy = 0
+    if opts.get("erase") and not opts.get("edges"):         # effacer les bandes sans changer la taille (le rognage les retire déjà)
+        r = scan_edge_rect(out, dpi, 0.0)
+        if info is not None:
+            info["erased"] = bool(r)
+        flooded = erase_dark_corners(out)                   # d'abord les zones sombres reliées au bord (coins en biseau), puis le cadre
+        if r:
+            out = erase_scan_bands(flooded, r)
+        else:
+            out = flooded
+        if info is not None and out is not img:
+            info["erased"] = True
     if opts.get("edges"):
         r = scan_edge_rect(out, dpi, opts.get("bite", 2.0))
         if r:

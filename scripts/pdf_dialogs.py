@@ -453,7 +453,7 @@ class AutoMaskDialog(QDialog):
 
 class CleanTrimDialog(QDialog):
     """Fenêtre unique « Nettoyer et rogner » (barre d'outils : scans cochés ; visionneuse : page affichée).
-    Quatre cases combinables : netteté, bords du scan, blanc autour du contenu, marge fixe. Un aperçu
+    Cinq cases combinables : netteté, effacement des bandes du scan, rognage des bords, blanc autour du contenu, marge fixe. Un aperçu
     avant / après de la première page montre l'effet des cases cochées."""
 
     def __init__(self, parent, preview_image, dpi, count, work_dir, skipped=0, single=False):
@@ -501,8 +501,9 @@ class CleanTrimDialog(QDialog):
         cl.setSpacing(2)
         cl.addWidget(self.cmb_color)
         cl.addWidget(self.cb_keep)
-        self.cb_edges = QCheckBox("Nettoyer les bords du scan")
-        self.cb_edges.setChecked(True)
+        self.cb_erase = QCheckBox("Effacer les bandes du scan")
+        self.cb_erase.setChecked(True)
+        self.cb_edges = QCheckBox("Rogner les bords du scan")
         self.cb_blank = QCheckBox("Rogner le blanc autour du contenu")
         self.cb_fixed = QCheckBox("Couper une marge fixe")
 
@@ -537,9 +538,12 @@ class CleanTrimDialog(QDialog):
                 (self.cb_sharp, "Blanchit le papier (les cases à fond coloré gardent leur teinte en mode couleur) et rend le texte net. La case « Couleurs : choix automatique » "
                                 "décide seule : une page à logo ou tampon en couleur garde ses couleurs, "
                                 "une lettre en noir et blanc passe en gris. Décochez-la pour tout passer en gris.", color_box),
+                (self.cb_erase, "Repeint en couleur du papier les bandes noires ou grises laissées par le scanner sur les bords. "
+                                "La page garde exactement la même taille. Ne touche jamais au texte. Page de travers : "
+                                "redressez-la d'abord.", None),
                 (self.cb_edges, "Enlève les bandes noires ou grises laissées par le scanner sur les bords, puis "
-                                "rogne un peu plus à l'intérieur. Ne coupe jamais dans le texte. Page de travers : "
-                                "redresse-la d'abord.", edges_box),
+                                "rogne un peu plus à l'intérieur : la page devient plus petite. Ne coupe jamais dans le texte. "
+                                "Page de travers : redressez-la d'abord.", edges_box),
                 (self.cb_blank, "Supprime le blanc autour du contenu (marge de 6 mm gardée).", None),
                 (self.cb_fixed, "Retire le nombre de millimètres choisi sur chaque bord, quel que soit le contenu.",
                  fixed_box)):
@@ -596,6 +600,7 @@ class CleanTrimDialog(QDialog):
     def options(self):
         fixed = ({key: sp.value() for key, sp in self.spins.items()} if self.cb_fixed.isChecked() else None)
         return {"sharp": self.cb_sharp.isChecked(), "color": "auto" if self.cmb_color.isChecked() else False, "edges": self.cb_edges.isChecked(),
+                "erase": self.cb_erase.isChecked() and not self.cb_edges.isChecked(),
                 "blank": self.cb_blank.isChecked(), "bite": self.bite.value() / 2.0, "fixed": fixed,
                 "keep_paper": self.cb_sharp.isChecked() and self.cb_keep.isChecked()}
 
@@ -604,21 +609,22 @@ class CleanTrimDialog(QDialog):
             return
         o = self.options()
         self.bite.setEnabled(o["edges"])
+        self.cb_erase.setEnabled(not self.cb_edges.isChecked())
         self.cmb_color.setEnabled(o["sharp"])
         self.cb_keep.setEnabled(o["sharp"])
         for sp in self.spins.values():
             sp.setEnabled(o["fixed"] is not None)
-        self.ok.setEnabled(o["sharp"] or o["edges"] or o["blank"] or o["fixed"] is not None)
-        key = (o["sharp"], o["sharp"] and o["color"], o["keep_paper"], o["edges"], o["blank"], o["bite"], tuple(sorted((o["fixed"] or {}).items())))
+        self.ok.setEnabled(o["sharp"] or o["erase"] or o["edges"] or o["blank"] or o["fixed"] is not None)
+        key = (o["sharp"], o["sharp"] and o["color"], o["keep_paper"], o["erase"], o["edges"], o["blank"], o["bite"], tuple(sorted((o["fixed"] or {}).items())))
         if key not in self._after_cache:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
                 inf = {}
                 res = clean_image(self.small, o, self.dpi_small, self.work_dir, "pv", ref=self.full_pix, info=inf)
-                self._after_cache[key] = (res, inf.get("offset", (0, 0)))
+                self._after_cache[key] = (res, inf.get("offset", (0, 0)), inf.get("erased", False))
             finally:
                 QApplication.restoreOverrideCursor()
-        out, (ox, oy) = self._after_cache[key]
+        out, (ox, oy), self._info_erased = self._after_cache[key]
         # « Après » est dessiné à la MÊME échelle que « Avant » et à sa place exacte dans la page : ce qui est coupé apparaît
         # comme une bande grise sur les bords (avant, la page réduite était simplement réagrandie pour remplir le cadre,
         # et on ne voyait pas combien était rogné ni de quel côté).
@@ -638,6 +644,9 @@ class CleanTrimDialog(QDialog):
         if (w1, h1) != (w0, h0):
             self.info.setText(f"Taille de la page : {w0} × {h0} px  →  {w1} × {h1} px. Sur l'aperçu « Après », "
                               "les bandes grises montrent ce qui est coupé.")
+        elif o["erase"] and not (o["edges"] or o["blank"] or o["fixed"] is not None):
+            self.info.setText("Taille de la page inchangée : les bandes du bord ont été repeintes en couleur du papier." if self._info_erased
+                              else "Aucune bande détectée sur cette page : rien à effacer.")
         elif o["edges"] or o["blank"] or o["fixed"] is not None:
             self.info.setText("Rien à rogner avec ces choix sur cette page (aucune bande détectée, pas de blanc à "
                               "retirer, ou page sombre).")

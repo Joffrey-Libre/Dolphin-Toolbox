@@ -2,6 +2,14 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.196
+
+- Barre des tâches : l'éditeur a de nouveau sa propre icône (il n'est plus regroupé avec d'autres fenêtres Python).
+
+## 0.13.195
+
+- « Nettoyer et rogner » : nouvelle case « Effacer les bandes du scan » (la taille de la page ne change pas), séparée de « Rogner les bords du scan ».
+
 ## 0.13.192
 
 - « Enregistrer plus de détails » : correction d'une erreur inutile, et le rapport indique maintenant les dernières actions et l'état de la fenêtre ; les noms de dossiers personnels sont masqués dans les rapports.
