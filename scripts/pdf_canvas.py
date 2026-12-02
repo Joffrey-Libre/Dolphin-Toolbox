@@ -400,6 +400,13 @@ class _DialogGuard(QObject):
         return True
 
 
+try:
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
+
+
 def install_dialog_guard(main):
     """Installe la garde (voir _DialogGuard) : exec() des fenêtres et boîtes de dialogue
     « statiques » (messages, saisie de texte, couleur) passent par une boucle non modale.
@@ -423,7 +430,7 @@ def install_dialog_guard(main):
                 self.finished.disconnect(loop.quit)
             except (TypeError, RuntimeError):
                 pass
-            return self.result()
+            return QDialog.result(self)          # pas self.result : certaines fenêtres ont un attribut « result »
         return exec_
 
     global _ORIG_EXEC
@@ -435,7 +442,7 @@ def install_dialog_guard(main):
         def box_static(icon, default_buttons):
             def f(parent, title, text, buttons=default_buttons,
                   defaultButton=QMessageBox.StandardButton.NoButton):
-                box = QMessageBox(icon, title, text, buttons, parent)
+                box = QMessageBox(icon, _tr(title), _tr(text), buttons, parent)
                 if defaultButton != QMessageBox.StandardButton.NoButton:
                     box.setDefaultButton(defaultButton)
                 return QMessageBox.StandardButton(box.exec())

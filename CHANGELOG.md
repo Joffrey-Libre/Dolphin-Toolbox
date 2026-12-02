@@ -2,6 +2,26 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.200
+
+- Rapport de problème : le lieu de l'erreur est indiqué en tête, avec les trois dernières erreurs.
+- Problem report: the location of the error comes first, with the last three errors.
+
+## 0.13.199
+
+- Assistant IA : résumés, réponses et avis rédigés en anglais quand le logiciel est en anglais.
+- AI assistant: summaries, answers and opinions are written in English when the software is in English.
+- Anglais : messages de confirmation et d'erreur traduits ; la fenêtre de traduction IA se ferme sans erreur.
+- English: confirmation and error messages translated; the AI translation window closes without error.
+
+## 0.13.198
+
+- Mode d'emploi : nouvelle version anglaise, dans le même PDF (liens Français / English sur la première page).
+
+## 0.13.197
+
+- Mises à jour : un bandeau en haut de l'éditeur annonce la nouvelle version (« Mettre à jour » ou « Plus tard »). Il revient après une semaine si la mise à jour n'est pas faite.
+
 ## 0.13.196
 
 - Barre des tâches : l'éditeur a de nouveau sa propre icône (il n'est plus regroupé avec d'autres fenêtres Python).

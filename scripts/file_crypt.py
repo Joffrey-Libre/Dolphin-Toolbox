@@ -25,6 +25,11 @@ EXT_GPG = (".gpg", ".pgp", ".asc")
 
 
 from outils_commun import info_bulle, logo_boite
+try:                                                       # textes composés à l'exécution : traduits avant d'être assemblés
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
 
 
 class ErreurGpg(Exception):
@@ -289,8 +294,8 @@ def texte_intro(kleopatra):
          "<li>L'original n'est jamais supprimé sans votre demande ; s'il l'est, il va à la corbeille, après vérification.</li>"
          "</ul>")
     if not kleopatra:
-        t += ("<p><b>Kleopatra n'est pas installée</b> : sans elle, vous ne pourrez pas créer de clé ici (le mot de passe seul "
-              "reste possible). Pour l'installer : <tt>%s</tt></p>" % commande_installer_kleopatra())
+        t += (_tr("<p><b>Kleopatra n'est pas installée</b> : sans elle, vous ne pourrez pas créer de clé ici (le mot de passe seul "
+                  "reste possible). Pour l'installer : <tt>%s</tt></p>") % commande_installer_kleopatra())
     return t
 
 
@@ -385,7 +390,7 @@ def main(argv):
         dlg.setMinimumWidth(560)
         lay = QVBoxLayout(dlg)
         noms = ", ".join(os.path.basename(e) for e in elements[:4]) + (" …" if len(elements) > 4 else "")
-        lay.addWidget(QLabel("<b>%s</b><br>%d élément(s) : %s" % (titre, len(elements), noms)))
+        lay.addWidget(QLabel("<b>%s</b><br>%s" % (_tr(titre), _tr("%d élément(s) : %s") % (len(elements), noms))))
         r_cle = QRadioButton("Avec une de mes clés GnuPG")
         r_mdp = QRadioButton("Avec un mot de passe seulement (pas de clé)")
         groupe = QButtonGroup(dlg)

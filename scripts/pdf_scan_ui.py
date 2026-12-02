@@ -82,6 +82,13 @@ from pdf_annot import params_are_default
 from pdf_dialogs import GhostReviewDialog
 
 
+try:
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
+
+
 def scan_log(text):
     """Journal des numérisations (~/.config/dolphin-scripts/scan.log) : une ligne par appel de scanimage, pour comprendre un
     échec. Sans conséquence si le fichier est illisible ; réduit au-delà de 300 Ko."""
@@ -104,7 +111,7 @@ class ScanMixin:
 
     def _scan_run(self, device_id, args_extra, out_pattern_check, label, busy_text, accept_nonzero=False):
         """Lance scanimage pour un appareil. Renvoie (statut, messages) ; statut : "ok", "annule", "absent" ou "echec"."""
-        progress = QProgressDialog(busy_text, "Annuler", 0, 0, self)
+        progress = QProgressDialog(busy_text, _tr("Annuler"), 0, 0, self)
         progress.setWindowTitle(f"Numériser - {label}" if label else "Numériser")
         progress.setWindowModality(Qt.WindowModality.NonModal)
         progress.setMinimumDuration(0)

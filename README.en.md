@@ -88,6 +88,10 @@ Window "Graver un CD audio" (application menu, or the "Faire une copie" checkbox
 ### GnuPG encryption
 Right-click → "Chiffrer avec GnuPG..." on a file or folder (a folder becomes a `.tar.gpg` archive), with one of your keys (read from GnuPG, so the ones from Kleopatra or KGpg) or a password only; "Déchiffrer avec GnuPG..." on a `.gpg`. A "test this key" button tells whether the password you typed is the right one, and "Gérer mes clés (Kleopatra)" opens Kleopatra to create one. The first time you encrypt, a window explains how it works and the precautions (data permanently unreadable without the key or password, save the password before creating the key, try on a copy first). The installer adds Kleopatra if it is missing. The original is never deleted unless you ask (trash, after verification) and no existing file is overwritten.
 
+## 📖 User guide
+
+An illustrated guide, [`Mode-d-emploi.pdf`](Mode-d-emploi.pdf), covers the whole toolbox and, in detail, the PDF editor (clickable table of contents). It is **in French and in English** in the same file (links on the first page). The installer copies it to `~/Logiciels/dolphin-scripts/`, and the “User guide” button of the editor’s “About” window (F1) opens it.
+
 ## 🚀 Installation
 
 **Easiest: double-click `install.sh`** in Dolphin (if Dolphin asks what to do with the file, choose to run it). This double-click worked on every distribution tested. If launching fails (the file opens in a text editor, or nothing happens): right-click `install.sh` → Properties → Permissions → tick “Allow executing file as program”, then double-click again. As a last resort only, use the command line:

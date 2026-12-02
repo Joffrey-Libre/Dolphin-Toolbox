@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QHBo
                              QSplitter, QTextBrowser, QTextEdit, QVBoxLayout, QWidget)
 
 import pdf_ai
+from pdf_ai import tr as _T
 
 SEG_PROP = int(QTextFormat.Property.UserProperty) + 1
 
@@ -291,13 +292,14 @@ class ReviewDialog(QDialog):
             self.detail.setText("")
             return
         pending = sum(1 for i in self.changes if self.segs[i]["check"] and self.segs[i]["state"] == "orig")
-        self.counter.setText(f"Correction {self.cur + 1} sur {n}   ·   {acc} acceptée(s)"
-                             + (f"   ·   {pending} chiffre(s) à vérifier" if pending else ""))
+        self.counter.setText(_T("Correction %d sur %d") % (self.cur + 1, n) + "   ·   " + _T("%d acceptée(s)") % acc
+                             + ("   ·   " + _T("%d chiffre(s) à vérifier") % pending if pending else ""))
         s = self.segs[self.changes[self.cur]]
-        etat = {"ai": "proposition de l'IA acceptée", "orig": "original gardé" + (" (chiffre à vérifier : accepte-le "
-                "vous-même par clic droit)" if s["check"] else ""), "hand": "modifié à la main"}[s["state"]]
-        self.detail.setText(f"<b>Original :</b> « {s['orig']} »  →  <b>Proposition :</b> « {s['new']} »"
-                            + (f"  →  <b>À la main :</b> « {s['hand']} »" if s["state"] == "hand" else "")
+        etat = {"ai": _T("proposition de l'IA acceptée"), "orig": _T("original gardé") + (" " + _T(
+                "(chiffre à vérifier : accepte-le vous-même par clic droit)") if s["check"] else ""),
+                "hand": _T("modifié à la main")}[s["state"]]
+        self.detail.setText(f"<b>{_T('Original :')}</b> « {s['orig']} »  →  <b>{_T('Proposition :')}</b> « {s['new']} »"
+                            + (f"  →  <b>{_T('À la main :')}</b> « {s['hand']} »" if s["state"] == "hand" else "")
                             + f"   —   {etat}")
 
     def _mark_current(self):
@@ -446,13 +448,13 @@ class TranslateDialog(QDialog):
         self.client, self.run = client, runner
         self.base_name, self.folder = base_name, folder
         self.result = [""] * len(paragraphs)
-        self.done = [False] * len(paragraphs)
+        self.para_faits = [False] * len(paragraphs)
         self._stop = False
         self._busy = False
         root = QVBoxLayout(self)
         top = QHBoxLayout()
-        src_txt = (f"Langue du document : <b>{source[1]}</b> (reconnue par l'IA)" if source[0]
-                   else "Langue du document : non reconnue")
+        src_txt = (_T("Langue du document : <b>%s</b> (reconnue par l'IA)") % _T(source[1]) if source[0]
+                   else _T("Langue du document : non reconnue"))
         top.addWidget(QLabel(src_txt))
         top.addStretch()
         top.addWidget(QLabel("Traduire vers :"))
@@ -529,7 +531,7 @@ class TranslateDialog(QDialog):
             self._syncing = False
 
     def _show_result(self):
-        self.edR.setPlainText("\n\n".join(t if d else "…" for t, d in zip(self.result, self.done, strict=False)))
+        self.edR.setPlainText("\n\n".join(t if d else "…" for t, d in zip(self.result, self.para_faits, strict=False)))
 
     def start(self):
         if self._busy:
@@ -543,7 +545,7 @@ class TranslateDialog(QDialog):
         careful = bool(self.combo_q.currentData())
         self.client.skipped = 0
         self.result = [""] * len(self.paragraphs)
-        self.done = [False] * len(self.paragraphs)
+        self.para_faits = [False] * len(self.paragraphs)
         target = self.combo.currentText()
         chunks = pdf_ai.translation_chunks(self.paragraphs)
         err = None
@@ -551,8 +553,8 @@ class TranslateDialog(QDialog):
             for n, idxs in enumerate(chunks):
                 if self._stop:
                     break
-                first = " Au premier passage, l'IA charge son modèle en mémoire : quelques secondes de plus." if n == 0 else ""
-                self.status.setText(f"Traduction vers : {target} — lot {n + 1} sur {len(chunks)}.{first}")
+                first = " " + _T("Au premier passage, l'IA charge son modèle en mémoire : quelques secondes de plus.") if n == 0 else ""
+                self.status.setText(_T("Traduction vers : %s — lot %d sur %d.") % (_T(target), n + 1, len(chunks)) + first)
                 try:
                     out = self.run(pdf_ai.ai_translate_chunk, [self.paragraphs[i] for i in idxs], self.client,
                                    target, self.source[1], careful=careful)
@@ -560,8 +562,8 @@ class TranslateDialog(QDialog):
                     err = str(e)
                     break
                 for i, t in zip(idxs, out, strict=False):
-                    self.result[i], self.done[i] = t, True
-                self.bar.setValue(sum(self.done))
+                    self.result[i], self.para_faits[i] = t, True
+                self.bar.setValue(sum(self.para_faits))
                 self._show_result()
                 QApplication.processEvents()
         finally:
@@ -569,7 +571,7 @@ class TranslateDialog(QDialog):
             self.btn_go.setText("Traduire")
             self.combo.setEnabled(True)
             self.combo_q.setEnabled(True)
-        ok = sum(self.done)
+        ok = sum(self.para_faits)
         if err:
             self.status.setText(f"La traduction s'est arrêtée : {err} ({ok} paragraphe(s) sur "
                                 f"{len(self.paragraphs)} traduits).")
@@ -579,7 +581,7 @@ class TranslateDialog(QDialog):
             skipped = getattr(self.client, "skipped", 0)
             note = (f" ⚠ {skipped} paragraphe(s) n'ont pas pu être traduits et sont restés dans la langue d'origine : à reprendre à la main."
                     if skipped else "")
-            self.status.setText(f"Terminé : {ok} paragraphe(s) traduits vers : {target}. Relisez, corrige si besoin, "
+            self.status.setText(f"Terminé : {ok} paragraphe(s) traduits vers : {_T(target)}. Relisez, corrige si besoin, "
                                 f"puis enregistrez.{note}")
         self.btn_save.setEnabled(ok > 0)
         self.btn_copy.setEnabled(ok > 0)
@@ -644,6 +646,7 @@ class SummaryOptionsDialog(QDialog):
         row.addWidget(cancel)
         row.addWidget(go)
         lay.addLayout(row)
+        self.adjustSize()                                   # l'avertissement (texte long en anglais) ne doit pas être coupé
 
     def _type_changed(self):
         perso = self.type_combo.currentData() == "perso"
@@ -670,6 +673,7 @@ class SummaryDialog(QDialog):
 
     WARNING_PRINT = ("Résumé automatique : à vérifier dans le document. Il peut manquer des éléments ou contenir des "
                      "erreurs ; les numéros de page indiquent où contrôler chaque passage.")
+    # (les deux textes sont traduits à l'affichage et à l'export : voir _T(self.WARNING_PRINT))
 
     def __init__(self, parent, pages, doc_type, length, client, runner, base_name, folder, goto=None, total=None,
                  rubriques=None):
@@ -769,21 +773,22 @@ class SummaryDialog(QDialog):
 
     def qa_html(self, block, link=True):
         esc = _html.escape
-        out = [f'<p><small>🧭 J\'ai compris : <i>{esc(block["comprise"])}</i></small></p>']
+        ct = _T("J'ai compris :")
+        out = [f'<p><small>🧭 {ct} <i>{esc(block["comprise"])}</i></small></p>']
         if block["trouve"]:
             out.append(f'<p><b>{esc(block["reponse"])}</b></p>')
         else:
-            out.append('<p><font color="#b7791f"><b>Non mentionné dans le document.</b></font><br>'
+            out.append('<p><font color="#b7791f"><b>' + _T("Non mentionné dans le document.") + '</b></font><br>'
                        f'{esc(block["reponse"])}</p>')
         if any(not c["verifie"] for c in block["citations"]):
-            out.append('<p><font color="#c53030">⚠️ <b>Réponse peu sûre</b> : au moins un extrait cité n\'existe pas tel quel dans la '
-                       'page indiquée. Contrôle sur la page avant de t\'y fier.</font></p>')
+            out.append('<p><font color="#c53030">⚠️ <b>' + _T("Réponse peu sûre") + '</b> : ' + _T(
+                "au moins un extrait cité n'existe pas tel quel dans la page indiquée. Contrôle sur la page avant de t'y fier.") + '</font></p>')
         if block.get("suspects"):
-            out.append('<p><font color="#c53030">⚠️ Chiffre(s) de la réponse introuvable(s) dans le texte : '
-                       f'<b>{esc(", ".join(block["suspects"]))}</b>. À vérifier sur la page avant de t\'y fier.</font></p>')
+            out.append('<p><font color="#c53030">⚠️ ' + _T("Chiffre(s) de la réponse introuvable(s) dans le texte :") + ' '
+                       f'<b>{esc(", ".join(block["suspects"]))}</b>. ' + _T("À vérifier sur la page avant de t'y fier.") + '</font></p>')
         for c in block["citations"]:
             pg = (f'<a href="page:{c["page"]}">p. {c["page"]}</a>' if link and c["page"] else f'p. {c["page"] or "?"}')
-            warn = "" if c["verifie"] else ' <font color="#c53030">⚠️ extrait non retrouvé tel quel : à vérifier</font>'
+            warn = "" if c["verifie"] else ' <font color="#c53030">⚠️ ' + _T("extrait non retrouvé tel quel : à vérifier") + '</font>'
             out.append(f'<table width="100%" cellpadding="4"><tr><td width="10%" valign="top"><small>{pg}</small></td>'
                        f'<td bgcolor="#eef1f4"><i>« {esc(c["extrait"])} »</i>{warn}</td></tr></table>')
         return "".join(out)
@@ -833,17 +838,17 @@ class SummaryDialog(QDialog):
                            f'<td bgcolor="{pale}">{esc(it["texte"])}</td></tr>' for it in items)
             return (f'<p><font color="{color}"><b>{title}</b></font></p><table width="100%" cellpadding="4">{rows}</table>')
 
-        out = ['<p><b>💬 Avis de l\'assistant</b></p>',
-               '<table width="100%" cellpadding="6"><tr><td bgcolor="#fff4d6"><small>⚠️ Un avis, pas un fait : il ne repose que sur le '
-               "texte de ce document, ne connaît pas les prix du marché et peut se tromper. Ce n'est pas un conseil "
-               "juridique ou financier.</small></td></tr></table>"]
-        out.append(part("👍 Plutôt favorable", "#2f855a", "#e6f5ec", op["favorable"]))
-        out.append(part("⚠️ Points de vigilance", "#c05621", "#fdeee3", op["vigilance"]))
+        out = ['<p><b>💬 ' + _T("Avis de l'assistant") + '</b></p>',
+               '<table width="100%" cellpadding="6"><tr><td bgcolor="#fff4d6"><small>⚠️ ' + _T(
+                   "Un avis, pas un fait : il ne repose que sur le texte de ce document, ne connaît pas les prix du marché "
+                   "et peut se tromper. Ce n'est pas un conseil juridique ou financier.") + '</small></td></tr></table>']
+        out.append(part("👍 " + _T("Plutôt favorable"), "#2f855a", "#e6f5ec", op["favorable"]))
+        out.append(part("⚠️ " + _T("Points de vigilance"), "#c05621", "#fdeee3", op["vigilance"]))
         if op["questions"]:
             qs = "".join(f"<li>{esc(q)}</li>" for q in op["questions"])
-            out.append(f'<p><font color="#2b6cb0"><b>❓ Questions à poser à l\'assureur ou à la banque</b></font></p><ul>{qs}</ul>')
+            out.append(f'<p><font color="#2b6cb0"><b>❓ ' + _T("Questions à poser à l'assureur ou à la banque") + f'</b></font></p><ul>{qs}</ul>')
         if not (op["favorable"] or op["vigilance"] or op["questions"]):
-            out.append("<p>L'assistant n'a rien de particulier à signaler d'après ce texte.</p>")
+            out.append("<p>" + _T("L'assistant n'a rien de particulier à signaler d'après ce texte.") + "</p>")
         return "".join(out)
 
     def _opinion_hints(self):
@@ -909,9 +914,9 @@ class SummaryDialog(QDialog):
             for n, ch in enumerate(chunks, 1):
                 if self._stop:
                     break
-                first = (" Au premier passage, l'IA charge son modèle en mémoire : quelques secondes de plus."
+                first = (" " + _T("Au premier passage, l'IA charge son modèle en mémoire : quelques secondes de plus.")
                          if n == 1 else "")
-                self.status.setText(f"Lecture par l'IA : partie {n} sur {len(chunks)}.{first}")
+                self.status.setText(_T("Lecture par l'IA : partie %d sur %d.") % (n, len(chunks)) + first)
                 QApplication.processEvents()
                 try:
                     parts.append(self.run(pdf_ai.ai_summarize_chunk, ch, self.client, self.doc_type, self.length,
@@ -1001,28 +1006,29 @@ class SummaryDialog(QDialog):
     def html(self, link=True, title=True):
         esc = _html.escape
         lay = pdf_ai.summary_layout(self.result or {}, self.risk, self.doc_type)
+        t_ess = _T("L'essentiel")
         out = []
         ic = (lambda e: e + " ") if link else (lambda e: "")      # pictogrammes à l'écran seulement : le PDF n'imprime pas les émojis en couleur
         if title:
-            out.append(f"<h2>Résumé : {esc(self.base_name)}</h2>")
-            out.append(f"<p><i>{esc(pdf_ai.DOC_TYPES.get(self.doc_type, ''))} · {self.total} page(s) · "
+            out.append(f"<h2>{esc(_T('Résumé :'))} {esc(self.base_name)}</h2>")
+            out.append(f"<p><i>{esc(_T(pdf_ai.DOC_TYPES.get(self.doc_type, '')))} · {_T('%d page(s)') % self.total} · "
                        f"{datetime.date.today().strftime('%d/%m/%Y')}</i></p>")
         if not link:                       # à l'écran, l'avertissement est déjà dans le bandeau du haut de la fenêtre
             out.append('<table width="100%" cellpadding="6" cellspacing="0"><tr><td bgcolor="#fff4d6">'
-                       f"<small>{esc(self.WARNING_PRINT)}</small></td></tr></table>")
-        out.append(f"<h3>{ic('📝')}L'essentiel</h3>")
+                       f"<small>{esc(_T(self.WARNING_PRINT))}</small></td></tr></table>")
+        out.append(f"<h3>{ic('📝')}{t_ess}</h3>")
         out.append('<table width="100%" cellpadding="9" cellspacing="0"><tr><td bgcolor="#e8f0fb">'
-                   f"{esc(lay['essentiel'] or '(rien de notable lu)')}</td></tr></table>")
+                   f"{esc(lay['essentiel'] or _T('(rien de notable lu)'))}</td></tr></table>")
         if lay["chiffres"]:
-            out.append(f"<h3>{ic('🔑')}Chiffres clés</h3>")
+            out.append(f"<h3>{ic('🔑')}{_T('Chiffres clés')}</h3>")
             out.append('<table width="100%" cellpadding="6" cellspacing="4"><tr>')
             for label, vals in lay["chiffres"]:
                 icon, strong, pale = pdf_ai.SUM_FIGURE_STYLE.get(label, pdf_ai.SUM_STYLE_DEFAULT)
                 body = "<br>".join(f"<b>{esc(v)}</b> <small>({self._tags(pg, link)})</small>" for v, pg in vals)
-                out.append(f'<td bgcolor="{pale}" valign="top"><font color="{strong}"><b>{ic(icon)}{esc(label)}</b></font><br>{body}</td>')
+                out.append(f'<td bgcolor="{pale}" valign="top"><font color="{strong}"><b>{ic(icon)}{esc(_T(label))}</b></font><br>{body}</td>')
             out.append("</tr></table>")
         if lay["anomalies"]:
-            out.append(f"<h3>{ic('⚠️')}À contrôler</h3>")
+            out.append(f"<h3>{ic('⚠️')}{_T('À contrôler')}</h3>")
             out.append('<table width="100%" cellpadding="6" cellspacing="0">')
             for it in lay["anomalies"]:
                 out.append(f'<tr><td width="12%" valign="top" bgcolor="#fde8e8"><small>{self._tags(it["pages"], link)}</small></td>'
@@ -1031,7 +1037,7 @@ class SummaryDialog(QDialog):
 
         def table(icon, name, strong, pale, items, extra=False):
             out.append('<br><table width="100%" cellpadding="5" cellspacing="0">')
-            out.append(f'<tr><td colspan="2" bgcolor="{strong}"><font color="#ffffff"><b>{ic(icon)}{esc(name)}</b></font></td></tr>')
+            out.append(f'<tr><td colspan="2" bgcolor="{strong}"><font color="#ffffff"><b>{ic(icon)}{esc(_T(name))}</b></font></td></tr>')
             for n, it in enumerate(items):
                 bg = pale if n % 2 == 0 else "#ffffff"
                 flag = ("⚠️ " if link else "(!) ") if it.get("alerte") else ""
@@ -1040,7 +1046,7 @@ class SummaryDialog(QDialog):
             out.append("</table>")
 
         if not lay["groupes"]:
-            out.append(f"<h3>{ic('📌')}Points importants</h3><p>(aucun)</p>")
+            out.append(f"<h3>{ic('📌')}{_T('Points importants')}</h3><p>{_T('(aucun)')}</p>")
         for name, items in lay["groupes"]:
             icon, strong, pale = pdf_ai.SUM_STYLE.get(name, pdf_ai.SUM_STYLE_DEFAULT)
             table(icon, name, strong, pale, items)
@@ -1048,19 +1054,19 @@ class SummaryDialog(QDialog):
         if lay["petites"]:
             table(s_icon, s_title, "#c53030", "#fdeaea", lay["petites"])
         else:
-            out.append(f"<h3>{ic(s_icon)}{esc(s_title)}</h3><p>{esc(s_none)}</p>")
+            out.append(f"<h3>{ic(s_icon)}{esc(_T(s_title))}</h3><p>{esc(_T(s_none))}</p>")
         if lay["lignes"]:
-            table("📋", "Lignes lues par le programme (à comparer avec la page)", "#2b6cb0", "#ebf4ff", lay["lignes"])
+            table("📋", _T("Lignes lues par le programme (à comparer avec la page)"), "#2b6cb0", "#ebf4ff", lay["lignes"])
         if lay["risque"]:
             items = [{"pages": [it["page"]], "texte": f"({it['mot']}) {it['texte']}"} for it in lay["risque"]]
-            table("🔍", "Passages repérés par mots-clés (sans IA, à relire)", "#718096", "#eef1f4", items)
+            table("🔍", _T("Passages repérés par mots-clés (sans IA, à relire)"), "#718096", "#eef1f4", items)
         return "".join(out)
 
     def render(self):
         self.view.setHtml(self.html(link=True, title=False))
 
     def text(self):
-        return pdf_ai.summary_to_text(self.result or {}, f"Résumé : {self.base_name}", self.doc_type,
+        return pdf_ai.summary_to_text(self.result or {}, f"{_T('Résumé :')} {self.base_name}", self.doc_type,
                                       self.total, self.risk)
 
     # --- export ---

@@ -1021,6 +1021,7 @@ class PdfPagePickerWindow(ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, 
         self._title_timer.timeout.connect(self.refresh_title)
         self._title_timer.start()
 
+        self._main_layout = layout
         self.setLayout(layout)
         self.refresh_tool_icons()
         self.update_status()
@@ -1280,6 +1281,7 @@ class PdfPagePickerWindow(ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, 
                 set_tooltip(btn, "Une version plus récente est publiée. Cliquez pour la voir ; rien n'est installé sans votre accord.")
                 btn.clicked.connect(self.offer_update)
                 self.pending_version = version
+                self.show_update_banner(version)
                 about = next((b for b in self.findChildren(QPushButton) if b.property("role") == "about"), None)
                 row = about.parentWidget().layout() if about is not None else None
                 if row is not None:
@@ -1288,6 +1290,44 @@ class PdfPagePickerWindow(ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, 
                     btn.deleteLater()
         threading.Thread(target=work, daemon=True).start()
         QTimer.singleShot(1500, poll)
+
+    def show_update_banner(self, version):
+        """Bandeau fin en haut de la fenêtre : annonce la mise à jour sans rien forcer. « Plus tard » le ferme ; il revient
+        après 7 jours (ou si une version plus récente sort), et la mise à jour reste accessible dans « À propos »."""
+        import miseajour
+        if getattr(self, "update_banner", None) is not None or not miseajour.bandeau_a_afficher(version):
+            return
+        bar = QFrame()
+        bar.setObjectName("updateBanner")
+        pal = self.palette()
+        bar.setStyleSheet("QFrame#updateBanner { background: %s; border: 1px solid %s; border-radius: 4px; } "
+                          "QFrame#updateBanner QLabel { color: %s; background: transparent; }"
+                          % (pal.color(QPalette.ColorRole.ToolTipBase).name(), pal.color(QPalette.ColorRole.Mid).name(),
+                             pal.color(QPalette.ColorRole.ToolTipText).name()))
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(10, 4, 8, 4)
+        row.setSpacing(8)
+        label = QLabel(f"Nouvelle version {version} disponible. Si vous choisissez « Plus tard », "
+                       "elle reste accessible dans « À propos » (F1), bouton « Rechercher une mise à jour ».")
+        label.setWordWrap(True)
+        set_tooltip(label, "Rien n'est installé sans votre accord. Ce message reviendra dans une semaine si la mise à jour n'est pas faite.")
+        row.addWidget(label, 1)
+        go = QPushButton("Mettre à jour")
+        set_tooltip(go, "Affiche les nouveautés puis, si vous acceptez, installe la nouvelle version. Vos réglages sont conservés.")
+        go.clicked.connect(self.offer_update)
+        later = QPushButton("Plus tard")
+        set_tooltip(later, "Ferme ce message. Vous pourrez toujours mettre à jour depuis « À propos » (F1).")
+
+        def close_banner():
+            miseajour.reporter_bandeau(version)
+            bar.hide()
+            bar.deleteLater()
+            self.update_banner = None
+        later.clicked.connect(close_banner)
+        row.addWidget(go)
+        row.addWidget(later)
+        self.update_banner = bar
+        self._main_layout.insertWidget(0, bar)
 
     def offer_update(self):
         proposer_mise_a_jour(self, getattr(self, 'pending_version', ''))

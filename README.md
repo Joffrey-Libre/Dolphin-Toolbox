@@ -20,7 +20,7 @@ Sélection de pages avec réordonnancement, import depuis d'autres PDF/images/do
 
 ## 📖 Mode d'emploi
 
-Un guide illustré, [`Mode-d-emploi.pdf`](Mode-d-emploi.pdf), décrit toute la boîte à outils et, en détail, l'éditeur de PDF (sommaire cliquable). L'installeur le copie dans `~/Logiciels/dolphin-scripts/`, et le bouton « Mode d'emploi » de la fenêtre « À propos » (F1) de l'éditeur l'ouvre.
+Un guide illustré, [`Mode-d-emploi.pdf`](Mode-d-emploi.pdf), décrit toute la boîte à outils et, en détail, l'éditeur de PDF (sommaire cliquable), **en français et en anglais** dans le même fichier (liens sur la première page). L'installeur le copie dans `~/Logiciels/dolphin-scripts/`, et le bouton « Mode d'emploi » de la fenêtre « À propos » (F1) de l'éditeur l'ouvre.
 
 ## ✨ Fonctionnalités
 

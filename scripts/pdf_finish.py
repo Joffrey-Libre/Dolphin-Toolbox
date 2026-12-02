@@ -131,7 +131,14 @@ def number_text(numbering, page_no, total):
         n, shown_total = page_no, total
     else:
         n, shown_total = page_no - first + 1, total - first + 1
-    return numbering.get("format", "{n}").format(n=n, total=shown_total)
+    fmt = numbering.get("format", "{n}")
+    try:
+        from i18n import langue
+        if langue() == "en":                                  # « Page 3 sur 12 » devient « Page 3 of 12 » en anglais
+            fmt = fmt.replace(" sur {total}", " of {total}")
+    except ImportError:
+        pass
+    return fmt.format(n=n, total=shown_total)
 
 
 def draw_marks(painter, width_pt, height_pt, page_no, total, numbering, watermark, wm_pages=None):

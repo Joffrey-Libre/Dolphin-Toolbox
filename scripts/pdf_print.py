@@ -16,6 +16,12 @@ import shutil
 import socket
 import subprocess
 
+try:
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
+
 CONFIG_FILE = os.path.expanduser("~/.config/dolphin-scripts/impression.json")
 ADDR_BACKUP_FILE = os.path.expanduser("~/.config/dolphin-scripts/imprimante-ancienne-adresse.json")
 
@@ -272,7 +278,7 @@ def friendly_name(name, uri=""):
     base = name.replace("_", " ").strip()
     kind = queue_kind(uri)
     base = re.sub(r"[\s-]+(HP|USB|NET|RESEAU|RÉSEAU|WIFI|WI-FI)$", "", base, flags=re.I).strip() or name
-    txt = _KIND_TEXT.get(kind, "")
+    txt = _tr(_KIND_TEXT.get(kind, ""))
     return f"{base} — {txt}" if txt else base
 
 
@@ -736,7 +742,7 @@ class PrintPanel(QDialog if HAS_QT else object):
         if self._queues and self.show_auto.isChecked():
             for n in names:
                 if n not in self._queues:
-                    self.printer_combo.addItem(f"{n.replace('_', ' ')} (détectée automatiquement)", n)
+                    self.printer_combo.addItem(n.replace('_', ' ') + " " + _tr("(détectée automatiquement)"), n)
         pick = keep if keep else QPrinterInfo.defaultPrinterName()
         i = self.printer_combo.findData(pick)
         self.printer_combo.setCurrentIndex(i if i >= 0 else 0)

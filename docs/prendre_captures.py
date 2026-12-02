@@ -32,6 +32,9 @@ TRADUCTIONS = {
         "I look forward to your reply and remain,\nYours faithfully,",
     "Camille Durand": "Camille Durand",
 }
+EN = os.environ.get("DOLPHIN_LANG") == "en"          # interface anglaise : l'IA répond en anglais (comme le vrai modèle)
+
+
 class FauxIA(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def _s(self, o):
@@ -39,7 +42,24 @@ class FauxIA(BaseHTTPRequestHandler):
     def do_GET(self): self._s({"version": "0.40.0"} if self.path == "/api/version" else {"models": [{"name": "gemma4:12b"}]})
     def do_POST(self):
         d = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); sysm, user = d["messages"][0]["content"], d["messages"][1]["content"]
-        if "Reformule" in sysm:
+        if EN and "Reformule" in sysm:
+            self._s({"message": {"content": json.dumps({"question": "On what date does the contract expire?", "cherche": "date", "mots_cles": ["expiry", "échéance", "contrat"]})}})
+        elif EN and "donnes ton AVIS" in sysm:
+            self._s({"message": {"content": json.dumps({"favorable": [{"page": 1, "texte": "The contract is clearly identified (reference HZ-2024-0587)."}],
+                "vigilance": [{"page": 1, "texte": "The expiry date is close: 31 December 2026 (fictional example)."}],
+                "questions": ["What are the renewal conditions?"]})}})
+        elif EN and "réponds en anglais à une question" in sysm:
+            self._s({"message": {"content": json.dumps({"trouve": True, "reponse": "The contract expires on 31 December 2026.",
+                "citations": [{"page": 1, "extrait": "Il arrive à échéance le 31 décembre 2026"}]})}})
+        elif EN and "synthèse d'un document" in sysm:
+            self._s({"message": {"content": json.dumps({"essentiel": "Letter from Camille Durand about a maintenance contract (reference HZ-2024-0587) that expires on 31 December 2026, followed by an invoice and a form to fill in (fictional example)."})}})
+        elif EN and "tu résumes un extrait" in sysm.lower():
+            pg = [int(x) for x in re.findall(r"\[Page (\d+)\]", user)] or [1]
+            self._s({"message": {"content": json.dumps({"essentiel": "Extract from the file.",
+                "points": [{"page": pg[0], "texte": "Maintenance contract HZ-2024-0587, expiring on 31 December 2026."},
+                           {"page": pg[-1], "texte": "An appointment is requested before the expiry date."}],
+                "petites_lignes": [{"page": pg[-1], "texte": "The renewal is to be discussed before the expiry date (fictional example)."}]})}})
+        elif "Reformule" in sysm:
             self._s({"message": {"content": json.dumps({"question": "À quelle date le contrat arrive-t-il à échéance ?", "cherche": "date", "mots_cles": ["échéance", "contrat"]})}})
         elif "réponds en français à une question" in sysm:
             self._s({"message": {"content": json.dumps({"trouve": True, "reponse": "Le contrat arrive à échéance le 31 décembre 2026.",
@@ -48,7 +68,7 @@ class FauxIA(BaseHTTPRequestHandler):
             self._s({"message": {"content": json.dumps({"favorable": [{"page": 1, "texte": "Le contrat est clairement identifié (référence HZ-2024-0587)."}],
                 "vigilance": [{"page": 1, "texte": "L'échéance est proche : le 31 décembre 2026 (exemple fictif)."}],
                 "questions": ["Quelles sont les conditions de renouvellement ?"]})}})
-        elif "relis" in sysm:
+        elif "relis" in sysm or "proofread" in sysm:
             self._s({"message": {"content": json.dumps({"corrections": [{"avant": a, "apres": b} for a, b in CORRECTIONS if a in user]})}})
         elif "langue principale" in sysm:
             self._s({"message": {"content": json.dumps({"code": "fr"})}})
@@ -62,7 +82,7 @@ class FauxIA(BaseHTTPRequestHandler):
                 "points": [{"page": pg[0], "texte": "Contrat de maintenance HZ-2024-0587, échéance le 31 décembre 2026."},
                            {"page": pg[-1], "texte": "Une demande de rendez-vous est formulée avant l'échéance."}],
                 "petites_lignes": [{"page": pg[-1], "texte": "Le renouvellement est à discuter avant la date d'échéance (exemple fictif)."}]})}})
-        elif "données personnelles" in sysm:
+        elif "données personnelles" in sysm or "personal data" in sysm:
             noms = [t for t in ("Camille Durand",) if t in user]
             adr = [t for t in ("8 rue des Lilas", "12 avenue de la République") if t in user]
             items = [{"text": t, "kind": "nom"} for t in noms] + [{"text": t, "kind": "adresse"} for t in adr]
@@ -206,7 +226,7 @@ for _ in range(80):
     if d is not None and d.result is not None and not d._busy: break
 if getattr(vi, "_summary_dlg", None) is not None:
     dd = vi._summary_dlg; dd.resize(900, 820); attendre(400)
-    dd.ask_edit.setText("Quand le contrat arrive-t-il à échéance ?"); dd.ask(); attendre(500)
+    dd.ask_edit.setText("When does the contract expire?" if EN else "Quand le contrat arrive-t-il à échéance ?"); dd.ask(); attendre(500)
     dd.give_opinion(); attendre(500)
     photo(dd, "21-resume-ia"); dd.close()
 QDialog.exec = exec_espion
@@ -273,4 +293,6 @@ PRISES["QMessageBox"] = ("18-demarrage", lambda d: attendre(200))
 w2 = m.PdfPagePickerWindow(None, []); w2._ask_start_choice(); attendre(200)
 print("messages :", msgs, flush=True)
 print("TERMINÉ :", sorted(os.listdir(SORTIE)), flush=True)
+import i18n as _i
+getattr(_i, "_ecrire_manques", lambda: None)()          # liste des textes non traduits (mise au point)
 os._exit(0)

@@ -15,6 +15,30 @@ import re
 import urllib.error
 import urllib.request
 
+try:                                                       # textes affichés : traduits avant d'être assemblés
+    from i18n import tr, langue as _langue
+except ImportError:
+    def tr(x):
+        return x
+
+    def _langue():
+        return "fr"
+
+
+def _en():
+    """Vrai quand le logiciel est utilisé en anglais : l'IA doit alors répondre en anglais."""
+    return _langue() == "en"
+
+
+_CONSIGNE_EN = (" IMPORTANT: the software is used in English. Write every sentence of your answer (summary, points, "
+                "answers, opinions, questions) in ENGLISH, even if the document is in another language. Keep the JSON keys "
+                "exactly as given above. Quotations copied from the document stay word for word in the document's language.")
+
+
+def _sortie(system):
+    """Consigne envoyée au modèle : en anglais, on lui demande de répondre en anglais."""
+    return system.replace("en français", "en anglais") + _CONSIGNE_EN if _en() else system
+
 MODEL_DEFAULT = "gemma4:12b"            # modèle fixe de l'assistant (vision + français)
 OLLAMA_URL = "http://127.0.0.1:11434"
 
@@ -253,6 +277,18 @@ _SYS_PERSONAL = (
 )
 
 
+_SYS_PERSONAL_EN = (
+    "You spot personal data in a text taken from a document (in any language). "
+    "Answer ONLY in JSON: {\"items\": [{\"text\": \"...\", \"kind\": \"nom\" or \"adresse\"}]}. "
+    "\"nom\" = first and last name of a person (not the name of a company, a city or a product). "
+    "\"adresse\" = postal address (number, street, possibly postcode and city). "
+    "Copy each passage EXACTLY as in the text, without changing or completing it. "
+    "Invent nothing: if you are not sure, leave it out. If nothing, answer {\"items\": []}. "
+    "An address is often written on several lines (number and street, then postcode and city): report each address line, "
+    "including the sender's address at the top of a letter, as a separate \"adresse\" passage."
+)
+
+
 def ai_find_personal(text, client, chunk=3500):
     """Noms et adresses vus par l'IA : liste de (début, fin, type). Chaque passage est vérifié :
     s'il n'apparaît pas tel quel dans le texte, il est écarté (aucune invention possible)."""
@@ -262,7 +298,7 @@ def ai_find_personal(text, client, chunk=3500):
         # coupe au dernier retour à la ligne pour ne pas casser un nom
         if i + chunk < len(text) and "\n" in part:
             part = part[:part.rindex("\n")]
-        r = client.generate_json(_SYS_PERSONAL, part)
+        r = client.generate_json(_SYS_PERSONAL_EN if _en() else _SYS_PERSONAL, part)
         items = r.get("items", []) if isinstance(r, dict) else []
         for it in items:
             if not isinstance(it, dict):
@@ -614,6 +650,23 @@ _SYS_OCR = (
 )
 
 
+_SYS_OCR_EN = (
+    "You proofread text coming out of OCR (text recognition of a scan), in the language of the document. "
+    "Spot ONLY recognition errors: confused letters (rn/m, l/I/1, O/0, c/e), words wrongly split or glued together, "
+    "missing accents or apostrophes, stray marks. "
+    "Do NOT improve the style, do not reword, do not complete anything, do not correct the original spelling of a proper noun. "
+    "Answer ONLY in JSON: {\"corrections\": [{\"avant\": \"...\", \"apres\": \"...\"}]}. "
+    "\"avant\" is copied EXACTLY as in the text (a few words at most), \"apres\" is its corrected version. "
+    "If you are not sure, propose nothing. If the text is fine, answer {\"corrections\": []}. "
+    "Check EVERY word: a common word written wrongly because of a misread character (for example \"tbe\" for \"the\", "
+    "\"rnoney\" for \"money\", \"0ffice\" for \"office\") is an error to correct."
+)
+
+
+def _sys_ocr():
+    return _SYS_OCR_EN if _en() else _SYS_OCR
+
+
 def _has_digit(s):
     return any(c.isdigit() for c in s)
 
@@ -632,7 +685,7 @@ def _retry_halves(part, client):
         if not sub.strip():
             continue
         try:
-            r = client.generate_json(_SYS_OCR, sub, retries=0)
+            r = client.generate_json(_sys_ocr(), sub, retries=0)
         except OllamaError as e:
             if "illisible" not in str(e):
                 raise
@@ -665,7 +718,7 @@ def ai_ocr_corrections(text, client, chunk=1800, progress=None):
             progress(n, len(pieces))
         part = text[a:b]
         try:
-            r = client.generate_json(_SYS_OCR, part)
+            r = client.generate_json(_sys_ocr(), part)
         except OllamaError as e:
             if "illisible" not in str(e):
                 raise
@@ -799,6 +852,19 @@ RISK_SCAN_TYPES = ("contrat", "courrier", "facture", "medical", "autre")
 SUMMARY_LENGTHS = {"court": "Court (l'essentiel)", "normal": "Normal", "detaille": "Détaillé"}
 _SUMMARY_MAX_POINTS = {"court": 6, "normal": 12, "detaille": 24}
 
+_TYPE_KEYWORDS_EN = {
+    "contrat": ["contract", "insurance", "policy", "deductible", "excess", "cancellation", "policyholder", "terms and conditions",
+                "premium", "claim", "lease", "landlord", "tenant", "subscription"],
+    "facture": ["invoice", "quote", "estimate", "total due", "subtotal", "vat", "amount due", "payment", "purchase order",
+                "quantity", "unit price"],
+    "medical": ["prescription", "patient", "doctor", "physician", "clinic", "pharmacy", "treatment", "consultation", "diagnosis"],
+    "manuel": ["user manual", "instructions", "manual", "warning", "precautions", "maintenance", "troubleshooting", "indicator",
+               "installation", "specifications", "never", "do not use", "safety instructions", "in case of"],
+    "comptes": ["grand total", "net worth", "income and expenses", "income & expenses", "total assets", "total liabilities",
+                "total income", "total expenses", "balance"],
+    "courrier": ["dear sir", "dear madam", "subject:", "sincerely", "yours faithfully", "yours sincerely", "registered",
+                 "reference:", "we inform you", "further to your"],
+}
 _TYPE_KEYWORDS = {
     "contrat": ["contrat", "assurance", "garantie", "franchise", "résiliation", "souscripteur", "conditions générales",
                 "prime", "sinistre", "échéance", "cotisation", "adhérent", "exclusion", "bailleur", "locataire"],
@@ -856,6 +922,10 @@ _RISK_WORDS = [
     ("à l'exception", "exception"), ("ne sont pas couvert", "exclusion"), ("non couvert", "exclusion"),
     ("plafond", "plafond"), ("délai de rétractation", "rétractation"), ("rétractation", "rétractation"),
     ("à peine de", "sanction"), ("dans un délai", "délai"),
+    ("cancellation", "cancellation"), ("notice period", "notice"), ("auto-renew", "renewal"), ("automatic renewal", "renewal"),
+    ("deductible", "deductible"), ("excluded", "exclusion"), ("exclusion", "exclusion"), ("waiting period", "waiting period"),
+    ("penalty", "penalty"), ("termination fee", "fee"), ("withdrawal period", "withdrawal"), ("subject to", "condition"),
+    ("except", "exception"), ("within a period", "deadline"), ("not covered", "exclusion"), ("limit of", "limit"),
 ]
 
 
@@ -864,7 +934,7 @@ def guess_doc_type(text):
     low = (text or "").lower()
     best, best_score = "autre", 0
     for key, words in _TYPE_KEYWORDS.items():
-        score = sum(low.count(w) for w in words)
+        score = sum(low.count(w) for w in words + _TYPE_KEYWORDS_EN.get(key, []))
         if score > best_score:
             best, best_score = key, score
     return best, best_score
@@ -1014,7 +1084,7 @@ def ai_summarize_chunk(chunk, client, doc_type="autre", length="normal", rubriqu
         "sont recopiés exactement. Si le texte concerne PLUSIEURS personnes ou PLUSIEURS contrats, dis-le dans "
         "l'essentiel, nomme chacun, et rattache chaque montant, âge ou date à la bonne personne dans les points "
         "(écris le nom dans la phrase). S'il n'y a rien à signaler pour une clé, mets une liste vide [].")
-    r = client.generate_json(system, chunk["text"])
+    r = client.generate_json(_sortie(system), chunk["text"])
     if not isinstance(r, dict):
         r = {}
     pages = set(chunk["pages"])
@@ -1066,7 +1136,7 @@ def _synth_essentials(texts, client):
               "Tu n'inventes rien. Réponds UNIQUEMENT en JSON : {\"essentiel\": \"3 à 5 phrases : de quoi parle "
               "le document, qui est concerné (nomme CHAQUE personne ou contrat s'il y en a plusieurs, avec ses montants et dates), principaux montants et dates\"}.")
     try:
-        r = client.generate_json(system, "\n\n".join(f"Partie {i + 1} : {e}" for i, e in enumerate(texts)))
+        r = client.generate_json(_sortie(system), "\n\n".join(f"Partie {i + 1} : {e}" for i, e in enumerate(texts)))
         return re.sub(r"\s+", " ", str(r.get("essentiel") or "")).strip() if isinstance(r, dict) else ""
     except OllamaError:
         return ""
@@ -1140,8 +1210,34 @@ _THEMES_BY_TYPE = {
         ("Montants fixes", ("identique", "fixe", "chaque mois", "récurrent", "recurrent")),
     ),
 }
+# Mêmes thèmes, mots-clés anglais (résumé rédigé en anglais quand le logiciel est en anglais).
+_THEME_KEYS_EN = {
+    "Parties, contrat et références": ("policyholder", "policy", "contract is", "insured", "beneficiary", "number", "address",
+                                        "holder", "borrower", "subscriber"),
+    "Montants, taux et coûts": ("$", "£", "usd", "gbp", "eur", "rate", "apr", "cost", "fee", "premium", "price", "amount", "charge"),
+    "Dates et échéances": ("takes effect", "effective", "starts", "begins", "payment date", "due", "deadline", "term",
+                           "duration", "from ", "until", "expires", "expiry"),
+    "Garanties et risques couverts": ("cover", "benefit", "death", "disability", "incapacity", "risk", "claim", "insured event",
+                                       "indemn", "illness"),
+    "Révisions, conditions et résiliation": ("revis", "chang", "cancel", "terminat", "condition", "variable", "renew",
+                                              "notice", "obligation", "exclusion", "excluded"),
+    "Sécurité et avertissements": ("danger", "warning", "caution", "never", "do not", "prohibited", "injury", "safety",
+                                    "child", "fire"),
+    "Utilisation et réglages": ("setting", "use ", "using", "button", "control", "mode ", "activate", "deactivate",
+                                "function", "start", "display", "screen", "connect", "program"),
+    "Entretien et pièces": ("maintenance", "oil", "filter", "tyre", "tire", "pressure", "bulb", "fuse", "battery", "clean",
+                            "replace", "interval", "liquid", "level"),
+    "Pannes et urgences": ("breakdown", "fault", "indicator", "alert", "emergency", "error", "what to do", "tow", "garage"),
+    "Caractéristiques techniques": ("capacity", "dimension", "weight", "engine", "litre", "liter", "power", "torque",
+                                     "specification", "volume"),
+    "Vue d'ensemble": ("total", "balance", "net worth", "income", "expenses", "assets", "liabilities"),
+    "Plus gros postes": ("item", "represents", "largest", "share of"),
+    "Évolution": ("month", "trend", "change", "variation", "deficit", "surplus"),
+    "Montants fixes": ("identical", "fixed", "every month", "recurring"),
+}
 _SUM_STOP = {"le", "la", "les", "de", "des", "du", "un", "une", "et", "en", "au", "aux", "est", "sont", "que", "qui", "pour",
-             "par", "sur", "dans", "ou", "son", "sa", "ses", "ce", "cette", "d", "l", "à", "a"}
+             "par", "sur", "dans", "ou", "son", "sa", "ses", "ce", "cette", "d", "l", "à", "a",
+             "the", "of", "and", "is", "are", "to", "in", "for", "on", "or", "an", "be", "by", "with", "that", "this", "it"}
 
 
 def _sum_stem(w):
@@ -1220,12 +1316,12 @@ def summary_layout(result, risk=None, doc_type=None):
                 rest = [p for p in rest if p not in got]
     else:
         for title, keys in _THEMES_BY_TYPE.get(doc_type, _SUM_THEMES):
-            got = [p for p in rest if any(k in p["texte"].lower() for k in keys)]
+            got = [p for p in rest if any(k in p["texte"].lower() for k in keys + _THEME_KEYS_EN.get(title, ()))]
             if got:
                 groupes.append((title, got))
                 rest = [p for p in rest if p not in got]
     if rest:
-        groupes.append(("Autres points" if groupes else "Points importants", rest))
+        groupes.append((tr("Autres points" if groupes else "Points importants"), rest))
     # chiffres clés : relevés dans tous les points (valeur → pages)
     found = {"Montants": {}, "Taux": {}, "Dates": {}, "Références": {}}
     no_keys = doc_type in ("manuel", "comptes")             # pas de « chiffres clés » : ni dates ni références utiles ici
@@ -1245,8 +1341,8 @@ def summary_layout(result, risk=None, doc_type=None):
     for i, (a, pa) in enumerate(refs):
         for b, pb in refs[i + 1:]:
             if len(a) == len(b) and 1 <= sum(x != y for x, y in zip(a, b)) <= 2:
-                anomalies.append({"texte": f"Deux numéros presque identiques : {a} et {b}. Ils peuvent être justes (deux "
-                                           "contrats) ou l'un peut être mal lu par l'OCR : à vérifier sur la page.",
+                anomalies.append({"texte": tr("Deux numéros presque identiques : %s et %s. Ils peuvent être justes (deux "
+                                           "contrats) ou l'un peut être mal lu par l'OCR : à vérifier sur la page.") % (a, b),
                                   "pages": sorted(set(pa) | set(pb))})
                 for p in points + petites:
                     if a in p["texte"] or b in p["texte"]:
@@ -1397,7 +1493,7 @@ def ask_document(question, pages, client):
     if not text:
         return {"comprise": comprise, "reponse": "", "trouve": False, "citations": []}
     r = client.generate_json(
-        "Tu réponds en français à une question sur un document, UNIQUEMENT d'après le texte fourni, découpé en pages "
+        _sortie("Tu réponds en français à une question sur un document, UNIQUEMENT d'après le texte fourni, découpé en pages "
         "repérées par « [Page n] ». Tu n'inventes rien et tu ne complètes pas avec ce que tu supposes. Chiffres, dates "
         "et montants sont recopiés exactement. Si la question concerne plusieurs personnes ou plusieurs contrats, "
         "réponds pour chacun, mais ne rattache une information à une personne que si le texte le fait explicitement "
@@ -1408,7 +1504,7 @@ def ask_document(question, pages, client):
         "(par exemple les garanties ou clauses qui existent). Ne conclus jamais qu'une chose n'existe pas dans le "
         "contrat entier : tu ne vois que ce texte. Réponds UNIQUEMENT en "
         "JSON : {\"trouve\": true ou false, \"reponse\": réponse courte et claire, \"citations\": [{\"page\": numéro, "
-        "\"extrait\": phrase recopiée MOT POUR MOT depuis le texte}]} avec 0 à 3 citations.",
+        "\"extrait\": phrase recopiée MOT POUR MOT depuis le texte}]} avec 0 à 3 citations."),
         f"Question : {comprise}\n\nTexte du document :\n{text}")
     if not isinstance(r, dict):
         r = {}
@@ -1430,7 +1526,7 @@ def ask_document(question, pages, client):
     rep = re.sub(r"\s+", " ", str(r.get("reponse") or "")).strip()
     trouve = bool(r.get("trouve", True)) and bool(rep)
     if not trouve and not rep:
-        rep = "Le document ne mentionne pas ce point."
+        rep = tr("Le document ne mentionne pas ce point.")
     # chiffres de la réponse (nombre + unité) absents du texte : on le signale (ex. « 8 ans » alors que le texte dit 156 mois)
     known = set(_qa_unit_numbers("\n".join(t for _n, t in pages)))
     suspects = sorted({f"{a} {b}" for a, b in _qa_unit_numbers(rep) if (a, b) not in known})
@@ -1444,7 +1540,7 @@ def ai_opinion(pages, client, doc_type="autre", hints=""):
     fav, vig, qs = [], [], []
     for ch in chunks:
         r = client.generate_json(
-            "Tu donnes ton AVIS, prudent et honnête, sur un extrait de document, en français, d'après son SEUL contenu "
+            _sortie("Tu donnes ton AVIS, prudent et honnête, sur un extrait de document, en français, d'après son SEUL contenu "
             f"(type : {DOC_TYPES.get(doc_type, DOC_TYPES['autre'])}). Tu ne connais PAS les prix du marché : ne dis jamais "
             "qu'un taux ou un prix est bon ou mauvais par comparaison, dis seulement ce que le texte permet de constater. "
             "Tu n'inventes rien et tu ne donnes pas de conseil juridique ou financier. Le texte est découpé en pages "
@@ -1455,7 +1551,7 @@ def ai_opinion(pages, client, doc_type="autre", hints=""):
             "\"questions\": au plus 4 questions utiles à poser à l'assureur ou à la banque (des phrases, pas des objets)}. "
             "Si plusieurs personnes ou contrats sont concernés, compare-les (taux, montants, âges, garanties) et "
             "signale ce qui diffère ; signale aussi les protections courantes qui ne sont PAS mentionnées dans ce texte "
-            "(par exemple perte d'emploi) en précisant que c'est « non mentionné dans ce document ». Si une liste est vide, mets [].",
+            "(par exemple perte d'emploi) en précisant que c'est « non mentionné dans ce document ». Si une liste est vide, mets []."),
             (("Éléments déjà relevés automatiquement dans tout le document (à prendre en compte) :\n" + hints + "\n\n") if hints else "")
             + ch["text"])
         if not isinstance(r, dict):
@@ -1488,7 +1584,7 @@ SUM_FIGURE_STYLE = {"Montants": ("💶", "#2f855a", "#e6f5ec"), "Taux": ("📊",
 
 def pages_label(pages):
     """« p. 2 », « p. 2, 6 » ou « p. ? »."""
-    return "p. " + ", ".join(str(g) for g in pages) if pages else "p. ?"
+    return tr("p. ") + ", ".join(str(g) for g in pages) if pages else tr("p. ") + "?"
 
 
 def summary_to_text(result, title="", doc_type="", pages_total=0, risk=None):
@@ -1498,47 +1594,47 @@ def summary_to_text(result, title="", doc_type="", pages_total=0, risk=None):
     if title:
         lines.append(title)
         lines.append("=" * len(title))
-    lines.append("Résumé automatique par l'IA : à vérifier dans le document, il peut manquer des éléments "
-                 "ou contenir des erreurs.")
+    lines.append(tr("Résumé automatique par l'IA : à vérifier dans le document, il peut manquer des éléments "
+                     "ou contenir des erreurs."))
     meta = []
     if doc_type:
-        meta.append(f"Type : {DOC_TYPES.get(doc_type, doc_type)}")
+        meta.append(tr("Type : %s") % tr(DOC_TYPES.get(doc_type, doc_type)))
     if pages_total:
-        meta.append(f"{pages_total} page(s)")
+        meta.append(tr("%d page(s)") % pages_total)
     if meta:
         lines.append(" · ".join(meta))
-    lines += ["", "L'ESSENTIEL", lay["essentiel"] or "(rien de notable)", ""]
+    lines += ["", tr("L'ESSENTIEL"), lay["essentiel"] or tr("(rien de notable)"), ""]
     if lay["chiffres"]:
-        lines.append("CHIFFRES CLÉS")
+        lines.append(tr("CHIFFRES CLÉS"))
         for label, vals in lay["chiffres"]:
-            lines.append(f"  {label} : " + " ; ".join(f"{v} ({pages_label(pg)})" for v, pg in vals))
+            lines.append(f"  {tr(label)} : " + " ; ".join(f"{v} ({pages_label(pg)})" for v, pg in vals))
         lines.append("")
     if not lay["groupes"]:
-        lines += ["POINTS IMPORTANTS", "  (aucun)", ""]
+        lines += [tr("POINTS IMPORTANTS"), "  " + tr("(aucun)"), ""]
     for title_g, items in lay["groupes"]:
-        lines.append(title_g.upper())
+        lines.append(tr(title_g).upper())
         for it in items:
             lines.append(f"  • [{pages_label(it['pages'])}] {it['texte']}" + (" ⚠" if it.get("alerte") else ""))
         lines.append("")
     if lay["anomalies"]:
-        lines.append("⚠ À CONTRÔLER")
+        lines.append(tr("⚠ À CONTRÔLER"))
         for it in lay["anomalies"]:
             lines.append(f"  • [{pages_label(it['pages'])}] {it['texte']}")
         lines.append("")
     _ic, small_title, small_none = _SMALL_TITLES.get(doc_type, _SMALL_TITLE_DEFAULT)
-    lines.append(small_title.upper())
+    lines.append(tr(small_title).upper())
     if not lay["petites"]:
-        lines.append("  " + small_none)
+        lines.append("  " + tr(small_none))
     for it in lay["petites"]:
         lines.append(f"  • [{pages_label(it['pages'])}] {it['texte']}")
     lines.append("")
     if lay["lignes"]:
-        lines.append("LIGNES LUES PAR LE PROGRAMME (à comparer avec la page)")
+        lines.append(tr("LIGNES LUES PAR LE PROGRAMME (à comparer avec la page)"))
         for it in lay["lignes"]:
             lines.append(f"  • [{pages_label(it['pages'])}] {it['texte']}")
         lines.append("")
     if lay["risque"]:
-        lines.append("PASSAGES REPÉRÉS PAR MOTS-CLÉS (sans IA, à relire)")
+        lines.append(tr("PASSAGES REPÉRÉS PAR MOTS-CLÉS (sans IA, à relire)"))
         for it in lay["risque"]:
             lines.append(f"  • [p. {it['page']}] ({it['mot']}) {it['texte']}")
         lines.append("")

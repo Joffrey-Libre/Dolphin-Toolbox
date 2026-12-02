@@ -88,6 +88,12 @@ from pdf_annot import (
 )
 
 
+try:
+    from i18n import tr
+except ImportError:
+    def tr(x):
+        return x
+
 class CropPreview(QLabel):
     """Aperçu de la page avec un cadre de rognage que l'on règle à la souris : glisser un bord ou un coin pour le
     déplacer, glisser l'intérieur pour déplacer tout le cadre. Le cadre est exprimé en pixels de la page entière."""
@@ -411,7 +417,7 @@ class AutoMaskDialog(QDialog):
             lay.addWidget(n)
         self.listw = QListWidget()
         for it in items:
-            label = f"Page {it['page']}  ·  {pdf_ai.KIND_LABELS.get(it['kind'], it['kind'])}  ·  {it['text']}"
+            label = f"Page {it['page']}  ·  {tr(pdf_ai.KIND_LABELS.get(it['kind'], it['kind']))}  ·  {it['text']}"
             li = QListWidgetItem(label)
             li.setFlags(li.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             li.setCheckState(Qt.CheckState.Checked if it.get("on", True) else Qt.CheckState.Unchecked)
@@ -1112,7 +1118,7 @@ SHORTCUT_SECTIONS = [
     ("Visionneuse (double-clic sur une page)", [
         ("← →", "Page précédente / suivante", ["Left", "Right"]),
         ("R", "Pivoter la page de 90°", ["R"]),
-        ("Ctrl + Z", "Annuler", ["Ctrl+Z"]),
+        ("Ctrl + Z", "Annuler la dernière action", ["Ctrl+Z"]),
         ("Ctrl + Maj + Z", "Rétablir", ["Ctrl+Shift+Z"]),
         ("Ctrl + + / Ctrl + −", "Zoom avant / arrière", ["Ctrl++", "Ctrl+=", "Ctrl+-"]),
         ("Ctrl + molette", "Zoom", []),
@@ -1121,7 +1127,7 @@ SHORTCUT_SECTIONS = [
         ("Échap", "Désélectionner l'annotation ; sinon fermer la visionneuse en gardant les retouches", ["Escape"]),
     ]),
     ("Formulaires (fenêtre « Formulaire »)", [
-        ("Ctrl + Z", "Annuler", ["Ctrl+Z"]),
+        ("Ctrl + Z", "Annuler la dernière action", ["Ctrl+Z"]),
         ("Ctrl + Maj + Z ou Ctrl + Y", "Rétablir", ["Ctrl+Shift+Z", "Ctrl+Y"]),
         ("Ctrl + + / Ctrl + −", "Zoom avant / arrière", []),
         ("Ctrl + 0", "Zoom à 100 %", []),
@@ -1133,15 +1139,16 @@ SHORTCUT_SECTIONS = [
 def shortcuts_html(for_print=False):
     """La liste des raccourcis en HTML (fenêtre, impression, PDF)."""
     import html as _h
+    from i18n import tr as _tr
     out = []
     if for_print:
-        out.append("<h2>Raccourcis de l'éditeur de PDF</h2>"
-                   f"<p><i>Boîte à outils Dolphin, version {APP_VERSION}</i></p>")
+        out.append("<h2>%s</h2><p><i>%s</i></p>" % (_tr("Raccourcis de l'éditeur de PDF"),
+                   _tr("Boîte à outils Dolphin, version %s") % APP_VERSION))
     for title, rows in SHORTCUT_SECTIONS:
-        out.append(f"<h3>{_h.escape(title)}</h3>")
+        out.append(f"<h3>{_h.escape(_tr(title))}</h3>")
         out.append('<table border="0" cellspacing="0" cellpadding="4" width="100%">')
         for keys, what, _q in rows:
-            out.append(f'<tr><td width="34%"><b>{_h.escape(keys)}</b></td><td>{_h.escape(what)}</td></tr>')
+            out.append(f'<tr><td width="34%"><b>{_h.escape(_tr(keys))}</b></td><td>{_h.escape(_tr(what))}</td></tr>')
         out.append("</table>")
     return "".join(out)
 

@@ -38,6 +38,13 @@ except ImportError:
 from outils_commun import TOOLTIP_QSS, info_bulle, logo_boite, couleur, encart
 
 
+try:
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
+
+
 def get_dynamic_thumb_cap():
     """Estime une limite de miniatures raisonnable selon la RAM
     disponible sur la machine. C'est une heuristique prudente, pas un
@@ -145,7 +152,7 @@ def pick_best_index(group):
 # ============================================================
 class ScanProgress(QProgressDialog):
     def __init__(self, folder):
-        super().__init__("Analyse en cours...", "Annuler", 0, 100)
+        super().__init__("Analyse en cours...", _tr("Annuler"), 0, 100)
         self.setWindowTitle("Détection de doublons")
         self.setMinimumWidth(420)
         self.setWindowModality(Qt.WindowModality.WindowModal)

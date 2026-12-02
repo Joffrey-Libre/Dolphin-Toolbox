@@ -21,6 +21,16 @@ _regex = []          # [(motif compilé, modèle anglais avec \1, \2…)]
 _cache = {}
 _installed = False
 _manques = set() if os.environ.get("DOLPHIN_I18N_MANQUES") else None   # mise au point : textes sans traduction
+if _manques is not None and os.environ["DOLPHIN_I18N_MANQUES"] not in ("", "1"):
+    import atexit      # DOLPHIN_I18N_MANQUES=/chemin/fichier : la liste des textes sans traduction y est ajoutée à la sortie
+
+    def _ecrire_manques():
+        try:
+            with open(os.environ["DOLPHIN_I18N_MANQUES"], "a", encoding="utf-8") as f:
+                f.write("".join(t.replace("\n", "\\n") + "\n" for t in sorted(_manques)))
+        except OSError:
+            pass
+    atexit.register(_ecrire_manques)
 
 
 def langue():
@@ -70,7 +80,7 @@ def _charger():
             continue
         if _PH.search(fr):
             morceaux = _PH.split(fr)
-            motif = "^" + "(.+?)".join(re.escape(m) for m in morceaux) + "$"
+            motif = "^" + "(.*?)".join(re.escape(m) for m in morceaux) + "$"
             n = [0]
 
             def rempl(_m):

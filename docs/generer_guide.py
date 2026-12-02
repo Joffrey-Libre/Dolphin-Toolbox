@@ -2,6 +2,9 @@
 # -*- coding: utf-8 -*-
 """Génère Mode-d-emploi.pdf (à la racine du projet) (HTML -> PDF avec Chromium/Playwright), sommaire cliquable et signets.
 
+Un seul PDF, bilingue : page de garde avec deux liens (Français / English), puis le guide français, puis le guide anglais
+(chacun avec son sommaire et ses signets). Les captures anglaises sont dans docs/captures_en/ (docs/prendre_captures*.py avec DOLPHIN_LANG=en).
+
 Usage : python3 docs/generer_guide.py [fichier_sortie.pdf]
 Nécessite : playwright (Chromium), PyMuPDF (fitz). Les captures sont dans docs/captures/
 (refaites-les avec docs/prendre_captures.py).
@@ -10,6 +13,7 @@ import os, re, sys, html
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
 from contenu_guide import corps
+from contenu_guide_en import corps as corps_en
 
 RACINE = os.path.dirname(ICI)
 def version():
@@ -41,24 +45,26 @@ table.liste tr { page-break-inside: avoid; } table.liste tr:nth-child(even) td {
 .note, .warn { padding: 3mm 4mm; margin: 3mm 0 4mm; border-left: 4px solid var(--bleu); background: #eaf3fc; border-radius: 0 4px 4px 0; page-break-inside: avoid; }
 .warn { border-left-color: #d98a00; background: #fff4de; }
 .retour { text-align:right; font-size: 9pt; margin-top: 5mm; } a { color: var(--bleu); text-decoration: none; }
-.couv { page-break-after: always; text-align:center; padding-top: 38mm; }
+.couv { page-break-after: always; text-align:center; padding-top: 30mm; }
 .couv img.logo { width: 38mm; } .couv h1 { border:none; font-size: 34pt; margin-top: 10mm; }
-.couv .sous { font-size: 15pt; color: var(--gris); margin-bottom: 20mm; } .couv .ver { font-size: 11pt; color: var(--gris); margin-top: 28mm; }
-#sommaire { page-break-after: always; } #sommaire ul { list-style:none; margin:0; padding:0; }
-#sommaire li.n1 { margin-top: 3.2mm; font-weight: 700; font-size: 11.5pt; } #sommaire li.n2 { margin-left: 7mm; font-size: 10pt; margin-bottom: 0; }
-#sommaire a { display:flex; color:#1c1c1c; } #sommaire a span.t { flex:1; border-bottom: 1px dotted #aaa; margin: 0 2mm 1.2mm; } #sommaire a span.p { color: var(--gris); }
+.couv .sous { font-size: 15pt; color: var(--gris); margin-bottom: 8mm; } .couv .ver { font-size: 11pt; color: var(--gris); margin-top: 22mm; }
+.couv .langues { margin-top: 18mm; } .couv .langues a { display:inline-block; margin: 0 6mm; padding: 4mm 10mm; border: 2px solid var(--bleu); border-radius: 3mm; font-size: 16pt; font-weight: 700; color: var(--bleu); }
+.autre { text-align:right; font-size: 10pt; margin: -2mm 0 4mm; }
+#sommaire, #sommaire-en { page-break-before: always; page-break-after: always; } #sommaire ul, #sommaire-en ul { list-style:none; margin:0; padding:0; }
+#sommaire li.n1, #sommaire-en li.n1 { margin-top: 3.2mm; font-weight: 700; font-size: 11.5pt; } #sommaire li.n2, #sommaire-en li.n2 { margin-left: 7mm; font-size: 10pt; margin-bottom: 0; }
+#sommaire a, #sommaire-en a { display:flex; color:#1c1c1c; } #sommaire a span.t, #sommaire-en a span.t { flex:1; border-bottom: 1px dotted #aaa; margin: 0 2mm 1.2mm; } #sommaire a span.p, #sommaire-en a span.p { color: var(--gris); }
 """
 
 def slug(txt):
     return re.sub(r"[^a-z0-9]+", "-", re.sub(r"[àâä]","a",re.sub(r"[éèêë]","e",re.sub(r"[îï]","i",re.sub(r"[ôö]","o",re.sub(r"[ùûü]","u",txt.lower())))))).strip("-")
 
-def preparer(corps_html):
+def preparer(corps_html, prefixe=""):
     """Donne un id à chaque h1/h2 (si absent) et renvoie (html, liste [(niveau, id, titre)])."""
     entrees, deja = [], set()
     def rempl(m):
         niv, attrs, titre = m.group(1), m.group(2) or "", m.group(3)
         mid = re.search(r'id="([^"]+)"', attrs)
-        ident = mid.group(1) if mid else slug(re.sub("<.*?>", "", titre))
+        ident = mid.group(1) if mid else prefixe + slug(re.sub("<.*?>", "", titre))
         base, k = ident, 2
         while ident in deja: ident = f"{base}-{k}"; k += 1
         deja.add(ident)
@@ -68,21 +74,30 @@ def preparer(corps_html):
     out = re.sub(r"<h([12])([^>]*)>(.*?)</h\1>", rempl, corps_html, flags=re.S)
     return out, entrees
 
-def sommaire(entrees, pages):
+def sommaire(entrees, pages, titre="Sommaire", sid="sommaire", autre=""):
     li = []
-    for niv, ident, titre in entrees:
+    for niv, ident, t in entrees:
         p = pages.get(ident, "")
-        li.append(f'<li class="n{niv}"><a href="#{ident}"><span class="t0">{html.escape(titre)}</span>'
+        li.append(f'<li class="n{niv}"><a href="#{ident}"><span class="t0">{html.escape(t)}</span>'
                   f'<span class="t"></span><span class="p">{p}</span></a></li>')
-    return '<section id="sommaire"><h1>Sommaire</h1><ul>' + "".join(li) + "</ul></section>"
+    return f'<section id="{sid}"><h1>{titre}</h1>{autre}<ul>' + "".join(li) + "</ul></section>"
 
-def page_html(ver, corps_html, entrees, pages):
+def page_html(ver, fr, en, pages):
+    """fr, en : (corps_html, entrees)."""
     logo = os.path.join(RACINE, "scripts", "pdf-editor-icon.png")
-    couv = (f'<div class="couv"><img class="logo" src="file://{logo}"><h1>Boîte à outils Dolphin</h1>'
-            f'<div class="sous">Mode d\'emploi</div><div class="sous" style="font-size:12pt">Menus clic droit pour KDE / Dolphin<br>et éditeur de PDF avancé</div>'
+    couv = (f'<div class="couv"><img class="logo" src="file://{logo}"><h1>Boîte à outils Dolphin<br><span style="font-size:24pt">Dolphin Toolbox</span></h1>'
+            f'<div class="sous">Mode d\'emploi · User guide</div>'
+            f'<div class="sous" style="font-size:12pt">Menus clic droit pour KDE / Dolphin et éditeur de PDF avancé<br>'
+            f'Right-click menus for KDE / Dolphin and advanced PDF editor</div>'
+            f'<div class="langues"><a href="#sommaire">Français&nbsp;→</a><a href="#sommaire-en">English&nbsp;→</a></div>'
             f'<div class="ver">Version {ver}</div></div>')
-    return (f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Boîte à outils Dolphin — Mode d\'emploi</title>'
-            f'<base href="file://{ICI}/"><style>{CSS}</style></head><body>{couv}{sommaire(entrees, pages)}{corps_html}</body></html>')
+    fr_som = sommaire(fr[1], pages, "Sommaire", "sommaire",
+                      '<p class="autre"><a href="#sommaire-en">English version →</a></p>')
+    en_som = sommaire(en[1], pages, "Contents", "sommaire-en",
+                      '<p class="autre"><a href="#sommaire">← Version française</a></p>')
+    return (f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Boîte à outils Dolphin / Dolphin Toolbox — Mode d\'emploi / User guide</title>'
+            f'<base href="file://{ICI}/"><style>{CSS}</style></head><body>{couv}'
+            f'<div lang="fr">{fr_som}{fr[0]}</div><div lang="en">{en_som}{en[0]}</div></body></html>')
 
 def rendre(html_txt, sortie):
     from playwright.sync_api import sync_playwright
@@ -98,35 +113,34 @@ def rendre(html_txt, sortie):
                    margin={"top": "20mm", "bottom": "20mm", "left": "18mm", "right": "18mm"},
                    display_header_footer=True, header_template="<span></span>",
                    footer_template='<div style="width:100%;font-size:8px;color:#777;text-align:center;font-family:sans-serif">'
-                                   'Boîte à outils Dolphin — Mode d\'emploi — page <span class="pageNumber"></span> / <span class="totalPages"></span></div>')
+                                   'Boîte à outils Dolphin / Dolphin Toolbox — Mode d\'emploi / User guide — page <span class="pageNumber"></span> / <span class="totalPages"></span></div>')
             nav.close()
     finally:
         if os.path.exists(tmp): os.remove(tmp)
 
 def pages_des_titres(pdf, entrees):
+    """Numéro de page de chaque titre, lu dans les signets du PDF (dans l'ordre : français puis anglais)."""
     import pymupdf as fitz
     doc = fitz.open(pdf); res = {}
-    textes = [doc[i].get_text() for i in range(len(doc))]
-    debut = 2   # couverture + sommaire (peut faire plus d'une page : on cherche après le sommaire)
-    for i, t in enumerate(textes):
-        if "Sommaire" in t.split("\n")[0:3] or t.strip().startswith("Sommaire"): debut = i + 1
-    cur = debut
-    for niv, ident, titre in entrees:
-        for i in range(cur, len(textes)):
-            if titre in textes[i]:
-                res[ident] = i + 1; cur = i; break
+    norm = lambda t: re.sub(r"\s+", "", t)   # les titres coupés sur deux lignes perdent leur espace dans les signets
+    j = 0
+    for _niv, titre, page in doc.get_toc():
+        if j < len(entrees) and norm(titre) == norm(entrees[j][2]):
+            res[entrees[j][1]] = page; j += 1
     return res, len(doc)
 
 def main():
     sortie = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RACINE, "Mode-d-emploi.pdf")
     ver = version()
-    corps_html, entrees = preparer(corps(ver))
-    rendre(page_html(ver, corps_html, entrees, {}), sortie)       # 1re passe : trouver les pages
+    fr = preparer(corps(ver))
+    en = preparer(corps_en(ver), "en-")
+    entrees = fr[1] + en[1]
+    rendre(page_html(ver, fr, en, {}), sortie)                    # 1re passe : trouver les pages
     for _ in range(2):                                             # 2e/3e passe : sommaire avec numéros
         pages, n = pages_des_titres(sortie, entrees)
-        rendre(page_html(ver, corps_html, entrees, pages), sortie)
+        rendre(page_html(ver, fr, en, pages), sortie)
     pages, n = pages_des_titres(sortie, entrees)
-    print(f"{sortie} : {n} pages, {len(entrees)} titres, {len(pages)} retrouvés")
+    print(f"{sortie} : {n} pages, {len(entrees)} titres ({len(fr[1])} fr + {len(en[1])} en), {len(pages)} retrouvés")
 
 if __name__ == "__main__":
     main()

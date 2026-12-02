@@ -77,6 +77,12 @@ try:
 except ImportError:      # icônes alors prises dans le thème d'icônes du système
     HAS_SVG = False
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
+try:
+    from i18n import tr
+except ImportError:
+    def tr(x):
+        return x
+
 from pdf_ui import set_tooltip, ask_text, ask_edit_text, bg_call, Busy, theme_colors, _CURRENT, tool_icon, APP_VERSION
 from pdf_render import pdf_page_dpi
 from pdf_fixtext import (
@@ -2141,8 +2147,8 @@ class PageViewer(QDialog):
             return
         names = pdf_ai.DOC_TYPES
         opt = pdf_ai_review.SummaryOptionsDialog(
-            self, kind, f"L'IA pense que ce document est : « {names.get(kind, names['autre'])} ». "
-                        "Si ce n'est pas le cas, choisissez le bon type ci-dessous.", len(eids))
+            self, kind, tr("L'IA pense que ce document est : « %s ». "
+                           "Si ce n'est pas le cas, choisissez le bon type ci-dessous.") % tr(names.get(kind, names['autre'])), len(eids))
         if opt.exec() != QDialog.DialogCode.Accepted:
             return
         doc_type, length = opt.choice()
@@ -3996,8 +4002,8 @@ class PageViewer(QDialog):
         """Ferme sans enregistrer les retouches de la page affichée."""
         if self.has_changes():
             reply = QMessageBox.question(
-                self, "Quitter sans enregistrer",
-                "Abandonner les retouches de cette page et fermer la visionneuse ?",
+                self, tr("Quitter sans enregistrer"),
+                tr("Abandonner les retouches de cette page et fermer la visionneuse ?"),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No)
             if reply != QMessageBox.StandardButton.Yes:

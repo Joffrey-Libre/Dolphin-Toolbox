@@ -27,6 +27,11 @@ ZONES_SYSTEME = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/opt", "/pr
 
 # --------------------------------------------------------------------------------------------- sans interface
 from outils_commun import info_bulle, logo_boite
+try:
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
 
 
 def controle_cible(chemin):
@@ -200,22 +205,22 @@ def demander_proprietaire(parent, proprietaire, dossier, peut_lire=True):
     """Question posée à « Appliquer » quand l'utilisateur ne pourrait plus modifier l'élément.
     Renvoie « moi » (devenir le propriétaire), « garder » ou « annuler »."""
     from PyQt6.QtWidgets import QMessageBox
-    chose = "ce dossier" if dossier else "ce fichier"
+    chose = _tr("ce dossier") if dossier else _tr("ce fichier")
     boite = QMessageBox(parent)
     boite.setIcon(QMessageBox.Icon.Question)
-    boite.setWindowTitle("Vous ne pourrez plus l'ouvrir" if not peut_lire else "Vous ne pourrez plus le modifier")
-    boite.setText("Le propriétaire de %s est <b>%s</b>." % (chose, proprietaire))
+    boite.setWindowTitle(_tr("Vous ne pourrez plus l'ouvrir") if not peut_lire else _tr("Vous ne pourrez plus le modifier"))
+    boite.setText(_tr("Le propriétaire de %s est <b>%s</b>.") % (chose, proprietaire))
     if peut_lire:
-        effet = "vous pourrez le lire mais <b>pas le modifier</b> avec votre compte (Dolphin affichera un cadenas dessus)"
+        effet = _tr("vous pourrez le lire mais <b>pas le modifier</b> avec votre compte (Dolphin affichera un cadenas dessus)")
     else:
-        effet = ("vous ne pourrez <b>ni l'ouvrir ni le modifier</b> avec votre compte (les autres programmes, comme "
-                 "Okular, afficheront « Impossible d'ouvrir »)")
-    boite.setInformativeText("Avec ces droits, %s.<br><br>Voulez-vous en devenir le propriétaire ?" % effet)
+        effet = _tr("vous ne pourrez <b>ni l'ouvrir ni le modifier</b> avec votre compte (les autres programmes, comme "
+                    "Okular, afficheront « Impossible d'ouvrir »)")
+    boite.setInformativeText(_tr("Avec ces droits, %s.<br><br>Voulez-vous en devenir le propriétaire ?") % effet)
     b_moi = boite.addButton("Oui, devenir le propriétaire", QMessageBox.ButtonRole.AcceptRole)
-    b_garder = boite.addButton("Non, laisser %s" % proprietaire, QMessageBox.ButtonRole.DestructiveRole)
+    b_garder = boite.addButton(_tr("Non, laisser %s") % proprietaire, QMessageBox.ButtonRole.DestructiveRole)
     b_annuler = boite.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
     info_bulle(b_moi, "Votre compte devient le propriétaire : vous pourrez modifier l'élément, et la fenêtre continue.")
-    info_bulle(b_garder, "Garde %s comme propriétaire, avec les droits tels que vous les avez choisis." % proprietaire)
+    info_bulle(b_garder, _tr("Garde %s comme propriétaire, avec les droits tels que vous les avez choisis.") % proprietaire)
     info_bulle(b_annuler, "Revient à la fenêtre sans rien appliquer.")
     boite.setDefaultButton(b_moi)
     boite.exec()
@@ -229,7 +234,7 @@ def confirmer_zone_systeme(parent, chemin):
     boite = QMessageBox(parent)
     boite.setIcon(QMessageBox.Icon.Warning)
     boite.setWindowTitle("Élément du système")
-    boite.setText("<b>%s</b> fait partie des fichiers du système." % chemin)
+    boite.setText(_tr("<b>%s</b> fait partie des fichiers du système.") % chemin)
     boite.setInformativeText("Changer ses droits ou son propriétaire peut empêcher l'ordinateur de démarrer, bloquer la "
                              "connexion des comptes, ou ouvrir une faille de sécurité.<br><br>Ne continuez que si vous "
                              "savez précisément pourquoi vous le faites.")
@@ -347,7 +352,7 @@ def main(argv):
 
     def maj():
         m = mode_choisi()
-        octal.setText("Droits choisis : <b>%s</b> (%o)" % (mode_texte(m), m))
+        octal.setText(_tr("Droits choisis : <b>%s</b> (%o)") % (mode_texte(m), m))
     for c in cases.values():
         c.toggled.connect(maj)
     poser(actuel["mode"] & 0o777)

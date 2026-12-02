@@ -279,7 +279,7 @@ def main():
 
     safe_title = "".join(c if c.isalnum() or c in " -_" else "_" for c in config["title"]).strip() or "planche-contact"
 
-    progress = QProgressDialog("Génération de la planche contact...", "Annuler", 0, len(pages))
+    progress = QProgressDialog("Génération de la planche contact...", _tr("Annuler"), 0, len(pages))
     progress.setWindowTitle("Planche contact")
     progress.setWindowModality(Qt.WindowModality.WindowModal)
     progress.show()

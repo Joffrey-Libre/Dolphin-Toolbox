@@ -49,7 +49,7 @@ w.scan_and_add(); attendre(300)
 QDialog.exec = orig_exec
 # 2. fenêtre de progression (passe 2)
 w._scan_pass = 2
-pr = QProgressDialog(w._scan_mode_line(True) + "\n\nNumérisation des feuilles du chargeur en cours...\nLa page suivante s'ajoutera d'elle-même.", "Annuler", 0, 0, w)
+pr = QProgressDialog(w._scan_mode_line(True) + "\n\nNumérisation des feuilles du chargeur en cours...\nLa page suivante s'ajoutera d'elle-même.", __import__("i18n").tr("Annuler"), 0, 0, w)
 pr.setWindowTitle("Numériser - HP Smart Tank 7300 series — réseau"); pr.setMinimumDuration(0)
 QProgressDialog.show(pr); pr.resize(460, 280); attendre(400); photo(pr, "28-scan-progression"); pr.close(); w._scan_pass = None
 # 3. message « retournez la pile » + grille intercalée

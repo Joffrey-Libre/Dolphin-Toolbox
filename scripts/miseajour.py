@@ -84,7 +84,7 @@ def verifier(version_locale, force=False):
     if force or time.time() - etat.get("derniere", 0) >= INTERVALLE:
         rep = interroger()
         if rep:
-            etat = {"derniere": time.time(), "version": rep[0], "url": rep[1], "notes": rep[2] if len(rep) > 2 else ""}
+            etat = dict(etat, derniere=time.time(), version=rep[0], url=rep[1], notes=rep[2] if len(rep) > 2 else "")
             _ecrire(etat)
         elif not force:
             etat["derniere"] = time.time()                    # hors ligne : on réessaiera dans une semaine, sans insister
@@ -92,6 +92,23 @@ def verifier(version_locale, force=False):
     if plus_recente(etat.get("version", ""), version_locale):
         return etat["version"], etat.get("url", "")
     return None
+
+
+def bandeau_a_afficher(version):
+    """Le bandeau d'annonce est montré une fois par version ; s'il a été fermé (« Plus tard »), il revient après 7 jours
+    tant que la mise à jour n'est pas faite, ou tout de suite si une version encore plus récente est publiée."""
+    etat = _etat()
+    if etat.get("bandeau_version") != version:
+        return True
+    return time.time() - etat.get("bandeau_ferme", 0) >= INTERVALLE
+
+
+def reporter_bandeau(version):
+    """Note que le bandeau a été fermé (« Plus tard ») pour cette version."""
+    etat = _etat()
+    etat["bandeau_version"] = version
+    etat["bandeau_ferme"] = time.time()
+    _ecrire(etat)
 
 
 def nouveautes():

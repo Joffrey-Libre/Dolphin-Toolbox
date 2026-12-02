@@ -71,6 +71,11 @@ except ImportError:      # icônes alors prises dans le thème d'icônes du syst
     HAS_SVG = False
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
 from pdf_ui import pump_events, Busy
+try:
+    from i18n import tr as _tr
+except ImportError:
+    def _tr(x):
+        return x
 
 
 class PrintMixin:
@@ -111,7 +116,7 @@ class PrintMixin:
         cfg = {"printer": "", "duplex": "none", "level": "none", "copies": 1, "first": 1, "last": total,
                "more": True, "test": False}
         if pdf_print is not None:
-            wait = QProgressDialog("Préparation de l'impression…\nRecherche des imprimantes, merci de patienter.", None, 0, 0, parent)
+            wait = QProgressDialog(_tr("Préparation de l'impression…\nRecherche des imprimantes, merci de patienter."), None, 0, 0, parent)
             wait.setWindowTitle(title)
             wait.setCancelButton(None)
             wait.setMinimumDuration(0)
@@ -143,8 +148,8 @@ class PrintMixin:
                 printer.setPageOrientation(orient)
                 cfg["lp_file"] = job
                 return printer, cfg
-        wait2 = QProgressDialog("Ouverture de la fenêtre d'impression du système…\nElle interroge l'imprimante : "
-                                "cela peut prendre quelques secondes.", None, 0, 0, parent)
+        wait2 = QProgressDialog(_tr("Ouverture de la fenêtre d'impression du système…\nElle interroge l'imprimante : "
+                                "cela peut prendre quelques secondes."), None, 0, 0, parent)
         wait2.setWindowTitle(title)
         wait2.setCancelButton(None)
         wait2.setMinimumDuration(0)

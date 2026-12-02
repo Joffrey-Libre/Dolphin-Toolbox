@@ -52,17 +52,17 @@ def faux_exec(self):
     etat["n"] += 1; titre = self.windowText = self.text()
     if etat["n"] == 1:
         photo(self, "36-etalonnage-mire-deja-numerisee")
-        [b for b in self.buttons() if b.text().startswith("J'ai déjà")][0].click()
+        [b for b in self.buttons() if b.text().startswith(("J'ai déjà", "I already"))][0].click()
     else:
         photo(self, "37-etalonnage-feuille-refusee")
-        [b for b in self.buttons() if b.text() == "Annuler"][0].click()
+        [b for b in self.buttons() if b.text() in ("Annuler", "Cancel")][0].click()
     return 0
 QMessageBox.exec = faux_exec
 m.QProgressDialog.show = lambda s: None
 w.run_calibration("Q", None, None)
 # fenêtres d'attente et de consigne du scan au chargeur
 def faux_exec2(self):
-    self.resize(1180, 200); attendre(300); photo(self, "38-chargeur-vide"); [b for b in self.buttons() if b.text() == "Annuler"][0].click(); return 0
+    self.resize(1180, 200); attendre(300); photo(self, "38-chargeur-vide"); [b for b in self.buttons() if b.text() in ("Annuler", "Cancel")][0].click(); return 0
 QMessageBox.exec = faux_exec2
 w._ask_reload_feeder()
 m.QProgressDialog.show = QProgressShow = m.QProgressDialog.show

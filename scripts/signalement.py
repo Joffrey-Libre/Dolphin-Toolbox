@@ -123,6 +123,39 @@ def _entrees_recentes(texte, jours=14):
     return "\n\n".join(gardees)
 
 
+_LIGNE_FICHIER = re.compile(r'^\s*File "([^"]+)", line (\d+), in (.+)$', re.M)
+
+
+def lieu_erreur(texte):
+    """« fichier.py, ligne 42, dans fonction — TypeError: message » d'après le dernier détail d'erreur du texte
+    (dernière ligne « File ... line ... in ... » avant le message), ou '' s'il n'y en a pas."""
+    trouves = list(_LIGNE_FICHIER.finditer(texte or ""))
+    if not trouves:
+        return ""
+    dernier = trouves[-1]
+    suite = [x.strip() for x in texte[dernier.end():].splitlines() if x.strip() and not x.strip().startswith(("~", "^"))]
+    # la ligne de code citée vient d'abord, puis le message de l'erreur (« TypeError: … »)
+    message = next((x for x in suite if re.match(r"^[A-Za-z_.]*(Error|Exception|Exit|Interrupt)\b", x)), "")
+    lieu = "%s, ligne %s, dans %s" % (os.path.basename(dernier.group(1)), dernier.group(2), dernier.group(3).strip())
+    return lieu + (" — " + message[:200] if message else "")
+
+
+def dernieres_entrees(texte, nombre=3, lignes_max=45):
+    """Les `nombre` dernières entrées d'un journal d'erreurs (en-têtes « --- date · version --- »), chacune entière jusqu'à
+    `lignes_max` lignes : on garde le DÉBUT de chaque entrée (le détail de l'erreur), pas la fin."""
+    morceaux = list(_ENTETE_JOURNAL.finditer(texte))
+    if not morceaux:
+        return "\n".join(texte.splitlines()[-lignes_max:])
+    entrees = []
+    for i, m in enumerate(morceaux):
+        fin = morceaux[i + 1].start() if i + 1 < len(morceaux) else len(texte)
+        lignes = texte[m.start():fin].strip().splitlines()
+        if len(lignes) > lignes_max:
+            lignes = lignes[:lignes_max] + ["… (suite de cette entrée omise : %d lignes)" % (len(lignes) - lignes_max)]
+        entrees.append("\n".join(lignes))
+    return "\n\n".join(entrees[-nombre:])
+
+
 def _fin_de_fichier(chemin, lignes):
     try:
         with open(chemin, encoding="utf-8", errors="replace") as fh:
@@ -292,7 +325,10 @@ def sections_diagnostic(contexte=""):
                                   ("installeur", "Dernière installation (fin du journal)", _dernier_journal_installeur(), 60)):
         texte = _fin_de_fichier(chemin, n * (6 if cle == "installeur" else 1)) if chemin else ""
         if cle == "erreurs" and texte:
-            texte = "\n".join(_entrees_recentes(_fin_de_fichier(chemin, 2000)).splitlines()[-n:])
+            texte = dernieres_entrees(_fin_de_fichier(chemin, 4000))
+            lieu = lieu_erreur(texte.split("\n\n--- ")[-1])
+            if lieu:
+                out.append(("lieu", "Lieu de la dernière erreur", lieu, True))
         if cle == "installeur" and texte:
             texte = "\n".join(nettoyer_journal_installeur(texte).splitlines()[-n:])
         if texte:
@@ -811,7 +847,8 @@ def proposer_apres_erreur(parent, texte_erreur):
     boite.exec()
     if boite.clickedButton() is b_oui:
         derniere = texte_erreur.strip().splitlines()[-1] if texte_erreur.strip() else ""
-        signaler(parent, contexte="Erreur : " + derniere[:300])
+        lieu = lieu_erreur(texte_erreur)
+        signaler(parent, contexte="Erreur : " + derniere[:300] + ("\nLieu : " + lieu if lieu else ""))
     elif boite.clickedButton() is b_non:
         try:
             os.makedirs(os.path.dirname(PAS_DE_PROPOSITION), exist_ok=True)
