@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Choix de la langue au lancement de l'installeur (drapeaux). Écrit ~/.config/dolphin-scripts/langue.txt et affiche
 « fr » ou « en » ; code de retour 1 si la fenêtre est fermée sans choix.
-Usage : install_langue.py [--si-absent]   (avec --si-absent : ne demande rien si une langue est déjà enregistrée)"""
+Usage : install_langue.py [--si-absent | --maj]
+  --si-absent : ne demande rien si une langue est déjà enregistrée
+  --maj       : mise à jour, ne demande jamais rien : langue enregistrée, sinon langue du système"""
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n
+
+if "--maj" in sys.argv:
+    print(i18n.langue())
+    sys.exit(0)
 
 if "--si-absent" in sys.argv and (os.path.isfile(i18n.LANG_FILE) or "DOLPHIN_LANG" in os.environ):
     print(i18n.langue())

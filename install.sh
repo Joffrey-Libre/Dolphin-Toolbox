@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.201
+# VERSION 0.13.202
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -3532,9 +3532,11 @@ if $MAJ_SIMPLE; then
 fi
 
 # Langue de l'interface (Français / English) : demandée une seule fois, mémorisée dans ~/.config/dolphin-scripts/langue.txt
-# et reprise par l'assistant et par tous les outils. Sans Qt, tout reste en français.
+# et reprise par l'assistant et par tous les outils. Lors d'une mise à jour, jamais de question : langue enregistrée, sinon
+# langue du système. Sans Qt, tout reste en français.
 if [ -f "$SCRIPT_DIR/scripts/install_langue.py" ] && python3 -c "import PyQt6.QtWidgets" 2>/dev/null; then
-    DOLPHIN_LANG_CHOICE=$(python3 "$SCRIPT_DIR/scripts/install_langue.py" 2>/dev/null) || DOLPHIN_LANG_CHOICE=""
+    _opt_langue="--si-absent"; $MAJ_SIMPLE && _opt_langue="--maj"
+    DOLPHIN_LANG_CHOICE=$(python3 "$SCRIPT_DIR/scripts/install_langue.py" "$_opt_langue" 2>/dev/null) || DOLPHIN_LANG_CHOICE=""
     [ -n "$DOLPHIN_LANG_CHOICE" ] && export DOLPHIN_LANG="$DOLPHIN_LANG_CHOICE"
     slog "langue : ${DOLPHIN_LANG:-fr}"
 fi

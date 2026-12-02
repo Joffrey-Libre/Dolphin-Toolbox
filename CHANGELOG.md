@@ -2,6 +2,11 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.202
+
+- Mise à jour : la langue déjà choisie est reprise automatiquement, sans question.
+- Update: the language you already chose is kept automatically, no question asked.
+
 ## 0.13.201
 
 - Bandeau de mise à jour en jaune, lisible avec tous les thèmes.
