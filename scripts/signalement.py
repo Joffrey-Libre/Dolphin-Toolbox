@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import urllib.parse
@@ -71,7 +72,37 @@ def anonymiser(texte):
         nom = ""
     if nom and len(nom) > 2:
         texte = re.sub(r"(?<![\w.-])" + re.escape(nom) + r"(?![\w.-])", "utilisateur", texte)
-    return _masquer_chemins_perso(texte)
+    try:
+        machine = socket.gethostname().split(".")[0]
+    except Exception:                                         # noqa: BLE001
+        machine = ""
+    if machine and len(machine) > 2:
+        texte = re.sub(r"(?<![\w.-])" + re.escape(machine) + r"(?![\w.-])", "ordinateur", texte)
+    return _masquer_divers(_masquer_chemins_perso(texte))
+
+
+# Ce qui n'est pas dans le dossier personnel mais reste personnel : disques de données, clés USB, partages réseau,
+# noms de documents isolés, adresses mail, adresses IP, IBAN. Les chemins du logiciel lui-même restent lisibles.
+_CHEMIN_HORS_MAISON = re.compile(r"(?<![\w.~/-])/(?:mnt|media|run/media|srv|data|net|home|tmp|var/tmp)/(?!dolphin|tmp-rapport)[^\s\"'«»<>|]*")
+_CHEMIN_HORS_MAISON_GUILLEMETS = re.compile(r"([\"'])(/(?:mnt|media|run/media|srv|data|net|home|tmp|var/tmp)/(?!dolphin|tmp-rapport)[^\n]*?)\1")
+_ADRESSE_RESEAU = re.compile(r"\b(?:smb|nfs|ftp|sftp|mtp|davs?|afp)://[^\s\"'«»<>]+", re.I)
+_NOM_DOCUMENT = re.compile(r"(?<![\w/~.-])[^\s\"'«»<>|/:;,()\[\]]+\.(?:pdf|odt|ods|odp|docx?|xlsx?|pptx?|jpe?g|png|tiff?|heic|webp|bmp|gif|txt|csv|epub|mp3|flac|ogg|wav|mp4|mkv|avi|iso|gpg)\b", re.I)
+_COURRIEL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_IP = re.compile(r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w.])")
+_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b")
+
+
+def _masquer_divers(texte):
+    def chemin(m):
+        ext = os.path.splitext(m.group(0).rstrip("/"))[1]
+        return "/[chemin masqué]" + (ext if 0 < len(ext) <= 6 and " " not in ext and "/" not in ext else "")
+    texte = _ADRESSE_RESEAU.sub("[adresse masquée]", texte)
+    texte = _CHEMIN_HORS_MAISON_GUILLEMETS.sub(lambda m: m.group(1) + chemin(re.match(".*", m.group(2))) + m.group(1), texte)
+    texte = _CHEMIN_HORS_MAISON.sub(chemin, texte)
+    texte = _COURRIEL.sub("[adresse mail masquée]", texte)
+    texte = _IBAN.sub("[numéro de compte masqué]", texte)
+    texte = _IP.sub("[adresse IP masquée]", texte)
+    return _NOM_DOCUMENT.sub(lambda m: "[fichier masqué]" + os.path.splitext(m.group(0))[1], texte)
 
 
 # Dossiers propres au logiciel : leurs chemins restent visibles (utiles au diagnostic), tout le reste du dossier personnel est masqué
@@ -337,7 +368,7 @@ def sections_diagnostic(contexte=""):
 
 
 def texte_rapport(sections, description, email=""):
-    """Rapport complet en texte, d'après les sections cochées (les autres n'y sont pas)."""
+    """Rapport complet en texte (toutes les sections)."""
     morceaux = ["# Rapport — %s" % projet.NOM_PROJET,
                 "Date : %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "",
                 "## Description du problème", description.strip() or "(aucune)", ""]
@@ -641,8 +672,10 @@ def creer_fenetre(parent=None, contexte="", description_initiale=""):
             self.dernier_zip = ""
             lay = W.QVBoxLayout(self)
             lay.setSpacing(8)
-            intro = W.QLabel("Rien n'est envoyé automatiquement. Décrivez le problème, vérifiez ce qui sera joint "
-                             "(vous pouvez tout décocher), puis envoyez le message avec votre messagerie.")
+            intro = W.QLabel("Ce rapport contient les informations techniques nécessaires pour comprendre le problème : "
+                             "sans elles, il ne pourra pas être corrigé. Rien n'est envoyé automatiquement et jamais le contenu "
+                             "de vos documents : décrivez le problème, vérifiez ci-dessous ce qui sera joint, puis envoyez "
+                             "le message avec votre messagerie.")
             intro.setWordWrap(True)
             lay.addWidget(intro)
             lay.addWidget(W.QLabel("<b>Décrivez le problème</b>"))
@@ -658,17 +691,15 @@ def creer_fenetre(parent=None, contexte="", description_initiale=""):
             info_bulle(self.email, "Facultatif. Sans adresse, on ne pourra pas vous poser de question ni vous prévenir quand le problème est réglé.")
             rep.addWidget(self.email, 1)
             lay.addLayout(rep)
-            lay.addWidget(W.QLabel("<b>Informations jointes</b> (cochez ce que vous acceptez d'envoyer ; cliquez sur une ligne pour voir son contenu)"))
+            lay.addWidget(W.QLabel("<b>Informations jointes au rapport</b> (cliquez sur une ligne pour voir son contenu exact)"))
             milieu = W.QHBoxLayout()
             self.liste = W.QListWidget()
             self.liste.setMaximumWidth(260)
             for cle, titre, _contenu, defaut in self.sections:
                 it = W.QListWidgetItem(_t(titre))
-                it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                it.setCheckState(Qt.CheckState.Checked if defaut else Qt.CheckState.Unchecked)
                 it.setData(Qt.ItemDataRole.UserRole, cle)
                 self.liste.addItem(it)
-            info_bulle(self.liste, "Cochez ce qui peut être joint au rapport. Rien d'autre n'est collecté : jamais le contenu de vos documents.")
+            info_bulle(self.liste, "Tout ce qui sera joint au rapport. Les noms de vos dossiers et fichiers sont masqués. Rien d'autre n'est collecté : jamais le contenu de vos documents.")
             self.apercu = W.QPlainTextEdit()
             self.apercu.setReadOnly(True)
             self.apercu.setLineWrapMode(W.QPlainTextEdit.LineWrapMode.NoWrap)
@@ -730,9 +761,8 @@ def creer_fenetre(parent=None, contexte="", description_initiale=""):
             self.apercu.setPlainText(self.sections[row][2] if 0 <= row < len(self.sections) else "")
 
         def choisies(self):
-            cochees = {self.liste.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.liste.count())
-                       if self.liste.item(i).checkState() == Qt.CheckState.Checked}
-            return [s for s in self.sections if s[0] in cochees]
+            """Le rapport est toujours complet : un rapport amputé ne permet pas de corriger le problème."""
+            return list(self.sections)
 
         def description_ok(self):
             return len(self.texte.toPlainText().strip()) >= MIN_DESCRIPTION

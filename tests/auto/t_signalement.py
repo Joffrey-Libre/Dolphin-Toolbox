@@ -42,6 +42,18 @@ src = {f: open(os.path.join(SCR, f), encoding="utf-8").read() for f in os.listdi
 ok(not any(re.search(r"[\w.-]+@[\w-]+\.(com|fr|net|org)", v) for f, v in src.items() if f not in ("projet.py",) and "test" not in f and f != "install_wizard.py"),
    "aucune adresse mail en dur hors projet.py")
 ok("smtplib" not in src["signalement.py"] and "password" not in src["signalement.py"].lower(), "aucun envoi serveur ni mot de passe")
+# données personnelles hors du dossier personnel
+a = signalement.anonymiser
+ok("Dupont" not in a("ouvrir /mnt/donnees/Famille/Dupont/avis-2025.pdf") and a("ouvrir /mnt/donnees/x/avis.pdf").endswith(".pdf"), "chemin d'un disque de données masqué")
+ok("Martin" not in a("Fichier : /run/media/toto/CLE/Contrat-Martin.pdf"), "chemin d'une clé USB masqué")
+ok("Vacances" not in a("'/mnt/usb/Photos Vacances/IMG_1.jpg'"), "chemin entre guillemets avec espaces masqué")
+ok("Martin" not in a("Titre : Éditeur de PDF - Contrat-Martin.pdf") and "[fichier masqué].pdf" in a("Contrat-Martin.pdf"), "nom de document isolé masqué")
+ok("gmail" not in a("mail jean.durand@gmail.com") and "192.168" not in a("sur 192.168.1.23"), "adresse mail et adresse IP masquées")
+ok("3000" not in a("IBAN FR76 3000 6000 0112 3456 7890 189"), "numéro de compte masqué")
+ok("nas.local" not in a("smb://nas.local/partage/compta.pdf"), "partage réseau masqué")
+ok("0.13.201" in a("version 0.13.201") and "Qt 6.8.1" in a("Qt 6.8.1") and "/usr/lib64/python3.13/x.py" in a("/usr/lib64/python3.13/x.py"),
+   "versions et chemins système conservés")
+ok("~/.cache/dolphin-scripts/rapports/rapport-1.zip" in a(os.path.expanduser("~/.cache/dolphin-scripts/rapports/rapport-1.zip")), "chemins du logiciel conservés")
 # fenêtre
 from PyQt6.QtWidgets import QApplication
 app = QApplication([])
@@ -51,8 +63,9 @@ ok(f.etat.text() != "", "ligne explicative affichée")
 f.texte.setPlainText("Le bouton ne répond pas")
 ok(f.b_fichier.isEnabled() and f.etat.text() == "", "boutons activés avec une description")
 ok(f.liste.count() == len(secs) - 0 or f.liste.count() >= 3, "une case par élément")
-f.liste.item(0).setCheckState(__import__("PyQt6.QtCore", fromlist=["Qt"]).Qt.CheckState.Unchecked)
-ok(all(s[0] != "version" for s in f.choisies()), "un élément décoché n'est pas joint")
+ok(all(f.liste.item(i).data(__import__("PyQt6.QtCore", fromlist=["Qt"]).Qt.ItemDataRole.CheckStateRole) is None for i in range(f.liste.count())),
+   "pas de case à cocher : le rapport est complet")
+ok(len(f.choisies()) == len(f.sections) and any(s[0] == "version" for s in f.choisies()), "tous les éléments sont joints")
 ok(f.b_mail.isVisibleTo(f) == bool(projet.EMAIL_SIGNALEMENT), "bouton mail visible seulement si une adresse est configurée")
 # installeur : modules copiés, page Soutien
 inst = open(os.path.join(RACINE, "install.sh"), encoding="utf-8").read()

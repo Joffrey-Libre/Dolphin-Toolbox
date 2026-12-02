@@ -2376,4 +2376,7 @@ CATALOGUE = {
     'USB': 'USB',
     '(détectée automatiquement)': '(detected automatically)',
     'Lieu de la dernière erreur': 'Location of the last error',
+    "Ce rapport contient les informations techniques nécessaires pour comprendre le problème : sans elles, il ne pourra pas être corrigé. Rien n'est envoyé automatiquement et jamais le contenu de vos documents : décrivez le problème, vérifiez ci-dessous ce qui sera joint, puis envoyez le message avec votre messagerie.": 'This report contains the technical information needed to understand the problem: without it, the problem cannot be fixed. Nothing is sent automatically and never the contents of your documents: describe the problem, check below what will be attached, then send the message with your mail program.',
+    '<b>Informations jointes au rapport</b> (cliquez sur une ligne pour voir son contenu exact)': '<b>Information attached to the report</b> (click a line to see its exact contents)',
+    "Tout ce qui sera joint au rapport. Les noms de vos dossiers et fichiers sont masqués. Rien d'autre n'est collecté : jamais le contenu de vos documents.": 'Everything that will be attached to the report. The names of your folders and files are hidden. Nothing else is collected: never the contents of your documents.',
 }

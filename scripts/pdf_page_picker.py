@@ -1299,11 +1299,9 @@ class PdfPagePickerWindow(ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, 
             return
         bar = QFrame()
         bar.setObjectName("updateBanner")
-        pal = self.palette()
-        bar.setStyleSheet("QFrame#updateBanner { background: %s; border: 1px solid %s; border-radius: 4px; } "
-                          "QFrame#updateBanner QLabel { color: %s; background: transparent; }"
-                          % (pal.color(QPalette.ColorRole.ToolTipBase).name(), pal.color(QPalette.ColorRole.Mid).name(),
-                             pal.color(QPalette.ColorRole.ToolTipText).name()))
+        # Jaune des info-bulles du logiciel, texte noir : lisible quel que soit le thème Plasma (clair ou sombre)
+        bar.setStyleSheet("QFrame#updateBanner { background: #fff9c4; border: 1px solid #d4c430; border-radius: 4px; } "
+                          "QFrame#updateBanner QLabel { color: #000000; background: transparent; }")
         row = QHBoxLayout(bar)
         row.setContentsMargins(10, 4, 8, 4)
         row.setSpacing(8)

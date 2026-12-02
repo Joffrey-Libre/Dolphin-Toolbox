@@ -2,6 +2,13 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.201
+
+- Bandeau de mise à jour en jaune, lisible avec tous les thèmes.
+- Update banner in yellow, readable with every theme.
+- Rapport de problème toujours complet (plus de cases à cocher), avec le contenu visible avant l'envoi et les noms de vos fichiers masqués.
+- Problem report always complete (no more tick boxes), with its contents visible before sending and your file names hidden.
+
 ## 0.13.200
 
 - Rapport de problème : le lieu de l'erreur est indiqué en tête, avec les trois dernières erreurs.

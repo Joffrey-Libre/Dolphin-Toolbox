@@ -36,8 +36,8 @@ This window also lets you <b>print it on an A4 page</b> or <b>save it as a PDF</
 {fig("53-bandeau-mise-a-jour.png", "The banner announcing a new version (example). “Later” closes it without installing anything.", 85)}
 <p>If you accept, a small “Update in progress” window replaces the functions <b>already installed</b> with their new version, without asking you anything else: no choices to make again, and the administrator password is only requested if the new version needs a missing component. Your settings and signatures are kept. At the end, a <b>Restart the editor</b> button reopens it straight away; <b>Later</b> simply closes the window. To add a function you did not have, run the full installer as usual.</p>
 <h2>Reporting a problem</h2>
-<p>The <b>Report a problem</b> button (“About” window) opens a form. <b>Nothing is sent automatically</b>: you describe the problem, you see the exact list of attached information (version, system, installed components) and you untick what you do not wish to share. You can add images, save the report in a compressed file, then send it yourself by e-mail, or attach it to a report on the project page.</p>
-{fig("51-signaler-probleme.png", "The “Report a problem” window: everything is visible and editable before sending.", 85)}
+<p>The <b>Report a problem</b> button (“About” window) opens a form. <b>Nothing is sent automatically</b>: you describe the problem, you see the exact list of attached information (version, system, installed components, error logs), with the names of your folders and files hidden. The report is always complete, because without this information the problem cannot be fixed; never the contents of your documents. You can add images, save the report in a compressed file, then send it yourself by e-mail, or attach it to a report on the project page.</p>
+{fig("51-signaler-probleme.png", "The “Report a problem” window: everything that will be attached is visible before sending.", 85)}
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')
 
     a(f'''<section class="chap" id="en-depannage"><h1>Troubleshooting</h1>

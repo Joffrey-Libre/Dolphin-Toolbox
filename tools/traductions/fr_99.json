@@ -133,5 +133,8 @@
  "Haute (plus lente, meilleur rendu)",
  "USB",
  "(détectée automatiquement)",
- "Lieu de la dernière erreur"
+ "Lieu de la dernière erreur",
+ "Ce rapport contient les informations techniques nécessaires pour comprendre le problème : sans elles, il ne pourra pas être corrigé. Rien n'est envoyé automatiquement et jamais le contenu de vos documents : décrivez le problème, vérifiez ci-dessous ce qui sera joint, puis envoyez le message avec votre messagerie.",
+ "<b>Informations jointes au rapport</b> (cliquez sur une ligne pour voir son contenu exact)",
+ "Tout ce qui sera joint au rapport. Les noms de vos dossiers et fichiers sont masqués. Rien d'autre n'est collecté : jamais le contenu de vos documents."
 ]
