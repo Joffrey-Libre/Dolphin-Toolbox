@@ -10,10 +10,10 @@ Installation > Terminé. Piloté par install.sh.
 
   RES_FIFO (assistant -> install.sh), une ligne par message, champs séparés par des tabulations :
       ACTION<TAB>install | uninstall      CHOICE<TAB>id1,id2,...
-      PASS<TAB>mot de passe en base64      CANCEL
+      PASS<TAB>mot de passe en base64, ou PKEXEC (autorisation demandée par le système)      CANCEL
       PKGSEL<TAB>paquet1,paquet2,...       (désinstallation : paquets système à retirer)
   CMD_FIFO (install.sh -> assistant) :
-      GOODPASS | BADPASS
+      GOODPASS | BADPASS | NOAGENT (pas de fenêtre d'autorisation du système : l'assistant demande le mot de passe)
       PKGS<TAB>nom§description|nom§description...   (désinstallation : paquets proposés)
       valeur<TAB>k<TAB>n<TAB>étape<TAB>texte<TAB>liste     (progression, voir install_ui.py)
       DONE<TAB>fichier.html                  CLOSE
@@ -60,9 +60,12 @@ def _version():
 APP_NAME = "Boîte à outils Dolphin"
 APP_TITLE = APP_NAME + (" " + _version() if _version() else "")
 PW_NAME = os.environ.get("DOLPHIN_PW_NAME", "administrateur")   # « root » sur Mageia (su)
+# « pkexec » : le mot de passe est demandé par la fenêtre d'autorisation du système, jamais par cet assistant.
+ROOT_AUTH = os.environ.get("DOLPHIN_ROOT_AUTH", "password")
 
-STEPS_INSTALL = ["Bienvenue", "Choix", "Mot de passe", "Installation", "Terminé"]
-STEPS_UNINSTALL = ["Bienvenue", "Choix", "Mot de passe", "Paquets", "Désinstallation", "Terminé"]
+_ETAPE_AUTH = "Autorisation" if ROOT_AUTH == "pkexec" else "Mot de passe"
+STEPS_INSTALL = ["Bienvenue", "Choix", _ETAPE_AUTH, "Installation", "Terminé"]
+STEPS_UNINSTALL = ["Bienvenue", "Choix", _ETAPE_AUTH, "Paquets", "Désinstallation", "Terminé"]
 # page de la pile -> position dans la colonne de gauche
 SIDE_INSTALL = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 6: 4}
 SIDE_UNINSTALL = {0: 0, 1: 1, 2: 2, 5: 3, 3: 4, 4: 5, 6: 5}
@@ -339,14 +342,12 @@ class Wizard(QDialog):
             row.setVisible(mode == "uninstall" or not it.get("only_uninstall"))
         self.update_count()
         if mode == "uninstall":
-            self.hero_pw.sub.setText("Le mot de passe " + PW_NAME + " est nécessaire pour retirer l'imprimante virtuelle et "
-                                     "vérifier les paquets système. Il n'est jamais enregistré.")
+            self.hero_pw.sub.setText(self.texte_autorisation("retirer l'imprimante virtuelle et vérifier les paquets système"))
             self.hero_prog.title.setText("<span style='font-size:21px;font-weight:600'>Désinstallation en cours…</span>")
             self.hero_done.title.setText("<span style='font-size:21px;font-weight:600'>Désinstallation terminée</span>")
             self.hero_done.sub.setText("Voici ce qui a été retiré.")
         else:
-            self.hero_pw.sub.setText("Le mot de passe " + PW_NAME + " est nécessaire pour installer les paquets "
-                                     "système. Il n'est jamais enregistré.")
+            self.hero_pw.sub.setText(self.texte_autorisation("installer les paquets système"))
             self.hero_prog.title.setText("<span style='font-size:21px;font-weight:600'>Installation en cours…</span>")
             self.hero_done.title.setText("<span style='font-size:21px;font-weight:600'>Installation terminée</span>")
             self.hero_done.sub.setText("Les nouvelles fonctions sont disponibles dans le clic droit de Dolphin.")
@@ -453,12 +454,17 @@ class Wizard(QDialog):
     def selected(self):
         return [cb.property("fid") for cb in self.active_boxes() if cb.isChecked()]
 
+    def texte_autorisation(self, action):
+        if ROOT_AUTH == "pkexec" and not getattr(self, "mdp_secours", False):
+            return ("Pour " + action + ", une fenêtre du système va vous demander votre mot de passe " + PW_NAME
+                    + ". Cet assistant ne le voit jamais et ne l'enregistre pas.")
+        return "Le mot de passe " + PW_NAME + " est nécessaire pour " + action + ". Il n'est jamais enregistré."
+
     def page_password(self):
         w = QWidget()
         l = QVBoxLayout(w)
         l.addStretch()
-        self.hero_pw = self.hero("shield", "Autorisation", "Le mot de passe " + PW_NAME + " est nécessaire pour installer les paquets "
-                                                            "système. Il n'est jamais enregistré.")
+        self.hero_pw = self.hero("shield", "Autorisation", self.texte_autorisation("installer les paquets système"))
         l.addWidget(self.hero_pw)
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.EchoMode.Password)
@@ -467,6 +473,10 @@ class Wizard(QDialog):
         self.pw.returnPressed.connect(self.next)
         self.pw_msg = QLabel("")
         self.pw_msg.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        if ROOT_AUTH == "pkexec":
+            self.pw.setVisible(False)
+            self.pw_msg.setText("<span style='color:%s'>Cliquez sur « Suivant » : la fenêtre d'autorisation du système s'ouvre.</span>"
+                                % self.t["muted"])
         row = QHBoxLayout()
         row.addStretch()
         row.addWidget(self.pw)
@@ -668,17 +678,19 @@ class Wizard(QDialog):
             if self.selected():
                 self.show_page(2)
         elif self.page == 2:
-            if not self.pw.text():
+            systeme = ROOT_AUTH == "pkexec" and not getattr(self, "mdp_secours", False)
+            if not systeme and not self.pw.text():
                 self.pw_msg.setText("<span style='color:#d33'>Saisissez le mot de passe.</span>")
                 return
             self.busy = True
             self.b_next.setEnabled(False)
             self.b_back.setEnabled(False)
             self.pw.setReadOnly(True)
-            self.pw_msg.setText("<span style='color:%s'>Vérification…</span>" % self.t["muted"])
+            self.pw_msg.setText("<span style='color:%s'>%s</span>" % (
+                self.t["muted"], "En attente de l'autorisation du système…" if systeme else "Vérification…"))
             self.send("ACTION", self.mode)
             self.send("CHOICE", ",".join(self.selected()))
-            self.send("PASS", base64.b64encode(self.pw.text().encode("utf-8")).decode("ascii"))
+            self.send("PASS", "PKEXEC" if systeme else base64.b64encode(self.pw.text().encode("utf-8")).decode("ascii"))
         elif self.page == 5:
             self.busy = True
             self.send("PKGSEL", ",".join(cb.property("pkg") for cb in self.pk_boxes if cb.isChecked()))
@@ -737,15 +749,31 @@ class Wizard(QDialog):
     def _handle(self, line):
         t = self.t
         key = line.split("\t", 1)[0].strip()
-        if key in ("BADPASS", "GOODPASS", "CLOSE", "DONE", "PKGS"):
+        if key in ("BADPASS", "NOAGENT", "GOODPASS", "CLOSE", "DONE", "PKGS"):
             dbg("reçu : " + key)
-        if key == "BADPASS":
+        if key == "NOAGENT":                             # pas de fenêtre d'autorisation du système : on saisit le mot de passe ici
+            self.mdp_secours = True
             self.busy = False
+            self.pw.setVisible(True)
             self.pw.setReadOnly(False)
             self.pw.clear()
             self.pw.setFocus()
             self.b_next.setEnabled(True)
             self.b_back.setEnabled(True)
+            self.hero_pw.sub.setText(self.texte_autorisation("installer les paquets système"
+                                                             if self.mode != "uninstall" else "retirer l'imprimante virtuelle et vérifier les paquets système"))
+            self.pw_msg.setText("<span style='color:#d33'>Le système ne peut pas afficher sa fenêtre d'autorisation : saisissez le mot de passe ici.</span>")
+            return
+        if key == "BADPASS":
+            self.busy = False
+            self.b_next.setEnabled(True)
+            self.b_back.setEnabled(True)
+            if ROOT_AUTH == "pkexec" and not getattr(self, "mdp_secours", False):
+                self.pw_msg.setText("<span style='color:#d33'>Autorisation refusée ou fermée. Cliquez sur « Suivant » pour réessayer.</span>")
+                return
+            self.pw.setReadOnly(False)
+            self.pw.clear()
+            self.pw.setFocus()
             self.pw_msg.setText("<span style='color:#d33'>Mot de passe incorrect. Réessayez.</span>")
             return
         if key == "GOODPASS":

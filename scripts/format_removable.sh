@@ -95,11 +95,25 @@ VOLUME_LABEL_FAT="${VOLUME_LABEL_FAT:0:11}"
 # sudo si l'utilisateur y a droit, sinon « su » (mot de passe de root : cas de Mageia)
 SU_HELPER="$SCRIPT_DIR/su_run.py"
 ROOT_MODE=""
+# Méthode préférée : autorisation demandée par le SYSTÈME (pkexec / polkit), ce script ne voit jamais le mot de passe.
+ROOT_SESSION_DIR="$SCRIPT_DIR"
+[ -f "$ROOT_SESSION_DIR/root_session.sh" ] && . "$ROOT_SESSION_DIR/root_session.sh"
+if type root_pkexec_possible >/dev/null 2>&1 && root_pkexec_possible; then
+    kdialog --passivepopup "Le système va vous demander votre mot de passe pour formater $DEVICE." 5 &>/dev/null &
+    root_pkexec_start; _rc=$?
+    if [ $_rc = 0 ]; then
+        ROOT_MODE=pkexec
+    elif [ $_rc = 1 ]; then
+        kdialog --msgbox "Formatage rapide annulé (autorisation refusée ou fermée)."
+        exit 0
+    fi        # 2 : pas de fenêtre d'autorisation du système, on retombe sur la saisie du mot de passe
+fi
 if [ -r /etc/os-release ] && grep -qiE '^ID=("?)mageia' /etc/os-release; then
     PW_NAME="root"; ORDER="su sudo"
 else
     PW_NAME="administrateur"; ORDER="sudo su"
 fi
+if [ "$ROOT_MODE" != pkexec ]; then
 SUDO_PASS=$(kdialog --password "Mot de passe $PW_NAME requis pour formater $DEVICE :")
 if [ -z "$SUDO_PASS" ]; then
     kdialog --msgbox "Formatage rapide annulé (aucun mot de passe saisi)."
@@ -117,11 +131,14 @@ if [ -z "$ROOT_MODE" ]; then
     kdialog --error "Mot de passe incorrect (ou aucun droit d'administration). Formatage rapide annulé."
     exit 1
 fi
+fi
 
-trap 'unset SUDO_PASS' EXIT
+trap 'unset SUDO_PASS; type root_pkexec_stop >/dev/null 2>&1 && root_pkexec_stop' EXIT
 
 run_sudo() {
-    if [ "$ROOT_MODE" = su ]; then
+    if [ "$ROOT_MODE" = pkexec ]; then
+        root_pkexec_run "$@"
+    elif [ "$ROOT_MODE" = su ]; then
         echo "$SUDO_PASS" | python3 "$SU_HELPER" "$@"
     else
         echo "$SUDO_PASS" | sudo -S "$@"

@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.202
+# VERSION 0.13.203
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -119,9 +119,24 @@ fi
 # ---- Droits d'administration : sudo si possible, sinon su (Mageia, Debian…) ----
 ROOT_MODE=""
 SU_HELPER="$SCRIPT_DIR/scripts/su_run.py"
+# Méthode préférée : l'autorisation est demandée par le SYSTÈME (pkexec / polkit), ce script ne voit jamais le mot de passe.
+# Ancienne méthode (mot de passe saisi, sudo ou su) en secours si pkexec ou sa fenêtre d'autorisation manquent.
+ROOT_SESSION_DIR="$SCRIPT_DIR/scripts"
+[ -f "$ROOT_SESSION_DIR/root_session.sh" ] && . "$ROOT_SESSION_DIR/root_session.sh"
+ROOT_AUTH_MODE=password
+type root_pkexec_possible >/dev/null 2>&1 && root_pkexec_possible && ROOT_AUTH_MODE=pkexec
 # Vérifie $SUDO_PASS ; fixe ROOT_MODE (sudo ou su). Sur Mageia, « su » (mot de
 # passe de root) est essayé en premier : sudo n'y est pas configuré par défaut.
 root_auth() {
+    if [ "$ROOT_AUTH_MODE" = pkexec ]; then
+        root_pkexec_start; ROOT_AUTH_RC=$?
+        case $ROOT_AUTH_RC in
+            0) ROOT_MODE=pkexec; return 0 ;;
+            2) slog "pkexec : aucune fenêtre d'autorisation disponible, retour à la saisie du mot de passe"
+               ROOT_AUTH_MODE=password; return 2 ;;
+            *) return 1 ;;
+        esac
+    fi
     local order="sudo su" m
     [ "$DIST_FAMILY" = "mageia" ] && order="su sudo"
     for m in $order; do
@@ -134,7 +149,9 @@ root_auth() {
     return 1
 }
 run_sudo() {
-    if [ "$ROOT_MODE" = su ]; then
+    if [ "$ROOT_MODE" = pkexec ]; then
+        root_pkexec_run "$@"
+    elif [ "$ROOT_MODE" = su ]; then
         echo "$SUDO_PASS" | python3 "$SU_HELPER" "$@"
     else
         echo "$SUDO_PASS" | sudo -S "$@"
@@ -258,6 +275,16 @@ find_qdbus() {
 # Demande le mot de passe administrateur (fenêtre kdialog) et le vérifie.
 # $1 = « l'installation » / « la désinstallation » ; $2 = « Installation » / « Désinstallation » (messages d'annulation).
 ask_admin_password() {
+    if [ "$ROOT_AUTH_MODE" = pkexec ]; then
+        kdialog --passivepopup "Le système va vous demander votre mot de passe pour $1." 5 &>/dev/null &
+        root_auth; local rc=$?
+        [ $rc = 0 ] && return 0
+        if [ $rc = 1 ]; then
+            kdialog --msgbox "$2 annulée (autorisation refusée ou fermée)."
+            exit 0
+        fi
+        # rc = 2 : pas de fenêtre d'autorisation du système, on continue avec la saisie du mot de passe ci-dessous
+    fi
     SUDO_PASS=$(kdialog --password "Mot de passe $(admin_pw_name) requis pour $1 :")
     if [ -z "$SUDO_PASS" ]; then
         kdialog --msgbox "$2 annulée (aucun mot de passe saisi)."
@@ -1274,6 +1301,8 @@ install_format_removable() {
 
     cp "$SCRIPT_DIR/scripts/format_dialog.py" "$INSTALL_HOME/scripts/dolphin/format_dialog.py"
     cp "$SCRIPT_DIR/scripts/su_run.py" "$INSTALL_HOME/scripts/dolphin/su_run.py"
+    cp "$SCRIPT_DIR/scripts/root_session.sh" "$SCRIPT_DIR/scripts/root_broker.py" "$SCRIPT_DIR/scripts/root_run.py" "$INSTALL_HOME/scripts/dolphin/"
+    chmod +x "$INSTALL_HOME/scripts/dolphin/root_broker.py" "$INSTALL_HOME/scripts/dolphin/root_run.py"
 
     chmod +x "$INSTALL_HOME/scripts/dolphin/format_removable.sh" "$INSTALL_HOME/scripts/dolphin/format_dialog.py"
 
@@ -2407,7 +2436,8 @@ uninstall_format_removable() {
     progress 45 "Suppression du formatage rapide..."
     rm -f "$INSTALL_HOME/scripts/dolphin/format_removable.sh"
     rm -f "$INSTALL_HOME/scripts/dolphin/format_dialog.py"
-    rm -f "$INSTALL_HOME/scripts/dolphin/su_run.py"
+    rm -f "$INSTALL_HOME/scripts/dolphin/su_run.py" "$INSTALL_HOME/scripts/dolphin/root_session.sh" \
+          "$INSTALL_HOME/scripts/dolphin/root_broker.py" "$INSTALL_HOME/scripts/dolphin/root_run.py"
     rm -f "$INSTALL_HOME/.local/share/kio/servicemenus/format-removable.desktop"
     REMOVED+="
 - Formatage rapide (scripts et menu)"
@@ -2980,7 +3010,7 @@ run_wizard() {
     fi
     cat_file="$WIZ_DIR/catalog.tsv"
     printf '%s\n' "$FEATURE_CATALOG" > "$cat_file"
-    DOLPHIN_VERSION="$(sed -n 's/^# VERSION \([0-9][0-9.]*[0-9]\).*/\1/p' "$SCRIPT_DIR/install.sh" 2>/dev/null | head -1)" DOLPHIN_PW_NAME="$(admin_pw_name)" python3 "$SCRIPT_DIR/scripts/install_wizard.py" "$cat_file" "$WIZ_DIR/cmd" "$WIZ_DIR/res" "$PLATFORM_TEXT" "$PLATFORM_WARN" >"$WIZ_DIR/wizard.log" 2>&1 </dev/null &
+    DOLPHIN_VERSION="$(sed -n 's/^# VERSION \([0-9][0-9.]*[0-9]\).*/\1/p' "$SCRIPT_DIR/install.sh" 2>/dev/null | head -1)" DOLPHIN_PW_NAME="$(admin_pw_name)" DOLPHIN_ROOT_AUTH="$ROOT_AUTH_MODE" python3 "$SCRIPT_DIR/scripts/install_wizard.py" "$cat_file" "$WIZ_DIR/cmd" "$WIZ_DIR/res" "$PLATFORM_TEXT" "$PLATFORM_WARN" >"$WIZ_DIR/wizard.log" 2>&1 </dev/null &
     WIZ_PID=$!
     exec 9<>"$WIZ_DIR/cmd"
     exec 8<>"$WIZ_DIR/res"
@@ -3010,16 +3040,25 @@ run_wizard() {
             wait "$WIZ_PID" 2>/dev/null
             wizard_cleanup; ACTION=quit; return 0
         fi
-        b64="$WIZ_ARG"
-        SUDO_PASS=$(printf '%s' "$b64" | base64 -d 2>/dev/null)
-        if root_auth; then
+        if [ "$WIZ_ARG" = "PKEXEC" ]; then
+            SUDO_PASS=""
+        else
+            b64="$WIZ_ARG"
+            SUDO_PASS=$(printf '%s' "$b64" | base64 -d 2>/dev/null)
+        fi
+        root_auth; _wiz_rc=$?
+        if [ $_wiz_rc = 0 ]; then
             slog "mot de passe accepté ; sélection : $(printf '%s' "$WIZ_SELECTION" | tr '\n' ' ')"
             printf 'GOODPASS\n' >&9
             WIZ_ACTIVE=true
             return 0
         fi
-        slog "mot de passe refusé"
-        printf 'BADPASS\n' >&9
+        if [ $_wiz_rc = 2 ]; then
+            printf 'NOAGENT\n' >&9                              # pas de fenêtre d'autorisation : l'assistant demande le mot de passe
+        else
+            slog "autorisation refusée"
+            printf 'BADPASS\n' >&9
+        fi
         # l'assistant renvoie ACTION/CHOICE/PASS : on les relit proprement
         wizard_read; ACTION="$WIZ_ARG"   # ACTION
         wizard_read   # CHOICE
@@ -3346,6 +3385,7 @@ keep_wizard_log() {
 on_exit() {
     local rc=$?
     unset SUDO_PASS
+    type root_pkexec_stop >/dev/null 2>&1 && root_pkexec_stop
     [ -n "${INSTALL_MARKER:-}" ] && rm -f "$INSTALL_MARKER"
     slog "fin du script (code $rc)"
     case "$SCRIPT_DIR" in */tmp.*/x/*-Dolphin-Toolbox-*) rm -rf "${SCRIPT_DIR%/x/*}" 2>/dev/null ;; esac
@@ -3476,11 +3516,19 @@ $pkgs
 Un mot de passe administrateur sera demandé. Sans cela, l'ancien menu (plus simple) sera utilisé.
 
 Les installer maintenant ?" || { slog "composants Qt refusés : ancien menu"; return 1; }
-    local askmsg
-    askmsg="Mot de passe $(admin_pw_name) (installation des composants Qt) :"
-    SUDO_PASS=$(kdialog --password "$askmsg")
-    [ -n "$SUDO_PASS" ] || return 1
-    if ! root_auth; then
+    local askmsg _qt_rc=1
+    if [ "$ROOT_AUTH_MODE" = pkexec ]; then
+        root_auth; _qt_rc=$?
+        [ $_qt_rc = 1 ] && { slog "composants Qt : autorisation refusée : ancien menu"; return 1; }
+    fi
+    if [ $_qt_rc != 0 ]; then
+        askmsg="Mot de passe $(admin_pw_name) (installation des composants Qt) :"
+        SUDO_PASS=$(kdialog --password "$askmsg")
+        [ -n "$SUDO_PASS" ] || return 1
+        root_auth
+        _qt_rc=$?
+    fi
+    if [ $_qt_rc != 0 ]; then
         slog "composants Qt : mot de passe refusé (sudo/su)"
         SUDO_PASS=""
         kdialog --error "Mot de passe refusé (ou aucun droit d'administration pour ce compte) : l'ancien menu sera utilisé."

@@ -678,6 +678,46 @@ def table_lines(a):
 
 
 IMAGE_HANDLES = ("tl", "t", "tr", "r", "br", "b", "bl", "l")
+ROTATABLE = ("sign", "image")          # éléments qu'on peut tourner d'un angle quelconque (signature, image collée)
+
+
+def rot_point(pt, center, deg):
+    """Le point pt tourné de deg degrés (sens des aiguilles d'une montre à l'écran) autour de center."""
+    if not deg:
+        return QPointF(pt)
+    r = math.radians(deg)
+    c, s = math.cos(r), math.sin(r)
+    dx, dy = pt.x() - center.x(), pt.y() - center.y()
+    return QPointF(center.x() + dx * c - dy * s, center.y() + dx * s + dy * c)
+
+
+def annot_local_point(a, ip):
+    """Le point ip ramené dans le repère « non tourné » de l'élément a (pour savoir si on a cliqué dessus)."""
+    deg = a.get("rot", 0.0) if a.get("type") in ROTATABLE else 0.0
+    return rot_point(ip, annot_bounds(a).center(), -deg) if deg else ip
+
+
+def rotation_handle(a):
+    """Poignée ronde de rotation : au-dessus du milieu du bord haut de l'élément (coordonnées de l'image)."""
+    b = annot_bounds(a)
+    pt = QPointF(b.center().x(), b.top() - 22.0 * a.get("u", 1.0))
+    return rot_point(pt, b.center(), a.get("rot", 0.0))
+
+
+def annot_rotate_to(a, ip, quart=False):
+    """Tourne l'élément pour que sa poignée de rotation pointe vers ip. Un angle proche d'un quart de tour (0°, 90°, 180°, 270°)
+    se cale tout seul (3° de tolérance) ; avec `quart` (touche Maj), toujours sur le quart de tour le plus proche."""
+    c = annot_bounds(a).center()
+    ang = math.degrees(math.atan2(ip.y() - c.y(), ip.x() - c.x())) + 90.0
+    ang = (ang + 180.0) % 360.0 - 180.0
+    nearest = round(ang / 90.0) * 90.0
+    if quart or abs(ang - nearest) <= 3.0:
+        ang = nearest
+    ang = (ang + 180.0) % 360.0 - 180.0
+    if abs(ang) < 1e-9 or abs(abs(ang) - 360.0) < 1e-9:
+        a.pop("rot", None)
+    else:
+        a["rot"] = ang
 
 
 def image_handles(a):
@@ -685,12 +725,27 @@ def image_handles(a):
     b = annot_bounds(a)
     xs = {"l": b.left(), "c": b.center().x(), "r": b.right()}
     ys = {"t": b.top(), "c": b.center().y(), "b": b.bottom()}
-    return {"tl": QPointF(xs["l"], ys["t"]), "t": QPointF(xs["c"], ys["t"]), "tr": QPointF(xs["r"], ys["t"]),
-            "r": QPointF(xs["r"], ys["c"]), "br": QPointF(xs["r"], ys["b"]), "b": QPointF(xs["c"], ys["b"]),
-            "bl": QPointF(xs["l"], ys["b"]), "l": QPointF(xs["l"], ys["c"])}
+    pts = {"tl": QPointF(xs["l"], ys["t"]), "t": QPointF(xs["c"], ys["t"]), "tr": QPointF(xs["r"], ys["t"]),
+           "r": QPointF(xs["r"], ys["c"]), "br": QPointF(xs["r"], ys["b"]), "b": QPointF(xs["c"], ys["b"]),
+           "bl": QPointF(xs["l"], ys["b"]), "l": QPointF(xs["l"], ys["c"])}
+    deg = a.get("rot", 0.0)
+    return {k: rot_point(v, b.center(), deg) for k, v in pts.items()} if deg else pts
 
 
 def image_resize(a, handle, ip, start):
+    """Comme _image_resize_axes, y compris pour une image tournée : le geste est calculé dans le repère de l'image, puis la
+    boîte est replacée pour que le côté (ou le coin) opposé reste exactement en place à l'écran."""
+    deg = a.get("rot", 0.0)
+    if not deg:
+        return _image_resize_axes(a, handle, ip, start)
+    c0 = start.center()
+    _image_resize_axes(a, handle, rot_point(ip, c0, -deg), start)
+    b = annot_bounds(a)
+    c1 = rot_point(b.center(), c0, deg)
+    a["pos"] = QPointF(c1.x() - b.width() / 2.0, c1.y() - b.height() / 2.0)
+
+
+def _image_resize_axes(a, handle, ip, start):
     """Tire la poignée `handle` jusqu'au point `ip`. `start` : rectangle de l'image au début du geste. Les coins gardent les
     proportions (la taille change) ; les milieux de côtés étirent l'image dans un seul sens. Le côté opposé reste en place."""
     u = a["u"]
@@ -861,7 +916,12 @@ def paint_annots(p, annots, scale=1.0, selected=None):
         elif t == "mark":
             draw_mark(p, annot_bounds(a), a.get("shape", "cross"), col)
         elif t in ("sign", "image"):
-            p.drawImage(annot_bounds(a), a["img"])
+            rb = annot_bounds(a)
+            if a.get("rot"):
+                p.translate(rb.center())
+                p.rotate(a["rot"])
+                p.translate(-rb.center())
+            p.drawImage(rb, a["img"])
         p.restore()
     p.restore()
     if selected is not None and selected in annots:
@@ -870,13 +930,29 @@ def paint_annots(p, annots, scale=1.0, selected=None):
         pen = QPen(QColor("#2a82da"), 1.5, Qt.PenStyle.DashLine)
         p.setPen(pen)
         p.setBrush(Qt.BrushStyle.NoBrush)
+        deg = selected.get("rot", 0.0) if selected["type"] in ROTATABLE else 0.0
+        if deg:
+            p.translate(b.center().x() * scale, b.center().y() * scale)
+            p.rotate(deg)
+            p.translate(-b.center().x() * scale, -b.center().y() * scale)
         p.drawRect(QRectF(b.x() * scale, b.y() * scale, b.width() * scale, b.height() * scale).adjusted(-3, -3, 3, 3))
-        if selected["type"] == "image":                      # poignées : coins et milieux des côtés
+        if selected["type"] in ROTATABLE:                    # trait et poignée ronde de rotation, au-dessus du bord haut
+            cx = b.center().x() * scale
+            top = b.top() * scale
+            hy = top - 22.0 * selected.get("u", 1.0) * scale
+            p.setPen(QPen(QColor("#2a82da"), 1.2))
+            p.drawLine(QPointF(cx, top - 3), QPointF(cx, hy))
+            p.setPen(QPen(QColor("#ffffff"), 1.5))
+            p.setBrush(QColor("#2a82da"))
+            p.drawEllipse(QPointF(cx, hy), 6.0, 6.0)
+        p.restore()
+        if selected["type"] == "image":                      # poignées : coins et milieux des côtés (à leur place à l'écran)
+            p.save()
             p.setPen(QPen(QColor("#ffffff"), 1.5))
             p.setBrush(QColor("#2a82da"))
             for pt in image_handles(selected).values():
                 p.drawRect(QRectF(pt.x() * scale - 5, pt.y() * scale - 5, 10, 10))
-        p.restore()
+            p.restore()
 
 
 def _sig_dir():

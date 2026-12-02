@@ -4,7 +4,7 @@
 
 def partie(a, fig, astuce, attention, version):
     a(f'''<h3>Permissions: step by step</h3>
-<p>Right-click a file or a folder, then “Permissions (administrator)...”. The window shows the owner, the group and the current permissions, and <b>only changes that item</b>. Nothing is applied until you click “Apply…”: the administrator password is only asked at that moment, after a summary of the change.</p>
+<p>Right-click a file or a folder, then “Permissions (administrator)...”. The window shows the owner, the group and the current permissions, and <b>only changes that item</b>. Nothing is applied until you click “Apply…”: the administrator authorization is only asked at that moment, after a summary of the change, through your system’s authentication window (the software does not see your password; without that window, it asks for it itself).</p>
 {fig("41-droits-fenetre.png", "The permissions window of a file (fictional accounts and file): owner, group, read, write and execute permissions, preset buttons.", 62)}
 <ul>
 <li><b>The boxes</b>: three rows (the owner, the group, others), three columns (read, write, execute; for a folder, “Enter”). Hover a button to see an explanation.</li>

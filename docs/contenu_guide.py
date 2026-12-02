@@ -178,7 +178,7 @@ une protection contre les conflits de noms et des modèles prêts à l'emploi.</
 <li><b>Formatage rapide</b> : formate une clé USB, un disque externe ou une carte SD, même non reconnus ou corrompus (FAT32, exFAT, ext4, NTFS). En ext4, la clé est directement utilisable par votre compte.</li>
 </ul>
 <h3>Droits d'accès : pas à pas</h3>
-<p>Un clic droit sur un fichier ou un dossier, puis « Droits d'accès (administrateur)... ». La fenêtre indique le propriétaire, le groupe et les droits actuels, et <b>ne modifie que cet élément</b>. Rien n'est appliqué tant que vous n'avez pas cliqué sur « Appliquer… » : le mot de passe d'administrateur n'est demandé qu'à ce moment-là, après un résumé du changement.</p>
+<p>Un clic droit sur un fichier ou un dossier, puis « Droits d'accès (administrateur)... ». La fenêtre indique le propriétaire, le groupe et les droits actuels, et <b>ne modifie que cet élément</b>. Rien n'est appliqué tant que vous n'avez pas cliqué sur « Appliquer… » : l'autorisation d'administrateur n'est demandée qu'à ce moment-là, après un résumé du changement, par la fenêtre d'authentification de votre système (le logiciel ne voit pas votre mot de passe ; sans cette fenêtre, il le demande lui-même).</p>
 {fig("41-droits-fenetre.png", "La fenêtre des droits d'un fichier (comptes et fichier fictifs) : propriétaire, groupe, droits en lecture, écriture et exécution, boutons de préréglages.", 62)}
 <ul>
 <li><b>Les cases</b> : trois lignes (le propriétaire, le groupe, les autres), trois colonnes (lire, écrire, exécuter ; pour un dossier, « Entrer »). Survolez un bouton pour voir une explication.</li>
@@ -548,6 +548,7 @@ Sur un scan, la détection dépend de la lecture du texte par l'OCR : un mot mal
 <li><b>Trait trop léger ?</b> Une signature numérisée a souvent un trait pâle. Dans « Mes signatures », le curseur <b>Épaisseur du trait</b> (de fin à épais) épaissit et fonce le tracé, avec l'aperçu en direct ; le fond reste transparent. Le réglage est gardé avec la signature, et « 0 » redonne le tracé d'origine, qui n'est jamais perdu. Trop haut, les boucles se remplissent : restez sur un niveau modéré.</li>
 <li>Choisissez votre signature dans la liste du panneau, puis cliquez à l'endroit voulu sur la page.</li>
 <li>Déplacez-la en la glissant ; le curseur « Taille » règle sa largeur.</li>
+<li><b>Pour la faire pivoter</b>, sélectionnez-la puis tirez la <b>poignée ronde</b> située au-dessus : l'angle est libre, et la signature se cale d'elle-même sur les quarts de tour (0°, 90°, 180°, 270°) ; avec Maj, elle se cale toujours. Cela vaut aussi pour une image collée.</li>
 </ol>
 <p class="retour"><a href="#sommaire">↑ Sommaire</a></p></section>''')
 

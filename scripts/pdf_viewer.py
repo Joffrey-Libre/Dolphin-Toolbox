@@ -94,7 +94,7 @@ from pdf_scanclean import clean_fold_region, clean_image
 from pdf_annot import (
     DEFAULT_PARAMS, FILTER_CHOICES, params_are_default, render_pipeline, paper_color, ALPHA_TYPES, LINE_STEP, ANNOT_COLORS, HIGHLIGHT_COLORS, HIGHLIGHT_SHAPES,
     ANNOT_DEFAULT_SIZE, ANNOT_DEFAULT_COLOR, image_handles, image_resize, MARK_SHAPES, stamp_items, stamp_text, annot_font, annot_baseline_offset,
-    annot_bounds, snap_line_end, annot_move, paint_annots, table_even, list_signatures, load_signature
+    annot_bounds, ROTATABLE, annot_local_point, rotation_handle, annot_rotate_to, snap_line_end, annot_move, paint_annots, table_even, list_signatures, load_signature
 )
 from pdf_canvas import ImageCanvas
 from pdf_dialogs import (
@@ -1457,7 +1457,7 @@ class PageViewer(QDialog):
         """Annotation sous le point ip (la plus récente d'abord), ou None."""
         margin = 8.0 / (self._scale() or 1.0)
         for a in reversed(self.annots):
-            if annot_bounds(a).adjusted(-margin, -margin, margin, margin).contains(ip):
+            if annot_bounds(a).adjusted(-margin, -margin, margin, margin).contains(annot_local_point(a, ip)):
                 return a
         return None
 
@@ -1470,7 +1470,7 @@ class PageViewer(QDialog):
             # Un texte est un rectangle serré autour des lettres : on tolère quelques pixels autour, sinon un
             # double-clic légèrement à côté posait un nouveau texte (la boîte « Texte à écrire » s'ouvrait vide).
             margin = (7.0 if a["type"] in ("text", "stamp") else 2.0) / sc
-            if annot_bounds(a).adjusted(-margin, -margin, margin, margin).contains(ip):
+            if annot_bounds(a).adjusted(-margin, -margin, margin, margin).contains(annot_local_point(a, ip)):
                 return a
         return None
 
@@ -1497,6 +1497,17 @@ class PageViewer(QDialog):
                 hit_placed = self._hit_placed(ip)
             self._tdrag = None
             self._idrag = None
+            self._rdrag = False
+            if (tool in ("select", "sign", "image") and self.sel is not None and self.sel in self.annots
+                    and self.sel["type"] in ROTATABLE):
+                rh, sc_ = rotation_handle(self.sel), self._scale() or 1.0
+                if math.hypot(rh.x() - ip.x(), rh.y() - ip.y()) <= 9.0 / sc_:      # poignée ronde : rotation libre
+                    self._rdrag = True
+                    self._rdrag_moved = False
+                    self._drag = None
+                    self._drag_hist = False
+                    self.push_history()
+                    return True
             if tool == "select" and self.sel is not None and self.sel in self.annots and self.sel["type"] == "image":
                 sc_ = self._scale() or 1.0
                 for name, pt in image_handles(self.sel).items():
@@ -1559,7 +1570,10 @@ class PageViewer(QDialog):
                 self._fix_finish()
                 return True
         if kind == "move":
-            if getattr(self, "_idrag", None) is not None:
+            if getattr(self, "_rdrag", False) and self.sel is not None:
+                annot_rotate_to(self.sel, ip, bool(mods & Qt.KeyboardModifier.ShiftModifier))
+                self._rdrag_moved = True
+            elif getattr(self, "_idrag", None) is not None:
                 name, start = self._idrag
                 image_resize(self.sel, name, ip, start)
                 self._idrag = (name, QRectF(annot_bounds(self.sel)))
@@ -1587,6 +1601,14 @@ class PageViewer(QDialog):
             return True
         if kind == "release":
             a = self._cur
+            if getattr(self, "_rdrag", False):
+                if not getattr(self, "_rdrag_moved", False) and self.history:
+                    self.history.pop()          # simple clic sur la poignée : rien à annuler
+                self._rdrag = False
+                self.sync_annot_panel()
+                self.update_buttons()
+                self.canvas.update()
+                return True
             if getattr(self, "_idrag", None) is not None:
                 if not getattr(self, "_idrag_moved", False) and self.history:
                     self.history.pop()          # simple clic sur une poignée : rien à annuler
@@ -1619,7 +1641,7 @@ class PageViewer(QDialog):
             self._drag_hist = False
             self._cur = None
             self._drag = None
-            if tool in ("text", "stamp", "sign", "image", "mark") and self.sel is not None:
+            if tool in ("text", "stamp", "sign", "image", "mark") and self.sel is not None and self.sel["type"] not in ROTATABLE:
                 self.sel = None             # outil de pose : le cadre bleu de sélection ne reste pas affiché
                 self.sync_annot_panel()
             self.update_buttons()
@@ -2759,7 +2781,9 @@ class PageViewer(QDialog):
         self.annots.append(a)
         self._last_placed = a   # le curseur de taille (et la couleur, la forme) agit sur lui jusqu'au clic suivant
         self._last_prop = None
-        self.sel = None         # l'outil reste actif et ses réglages valent pour les suivants (Sélection pour retoucher)
+        # l'outil reste actif et ses réglages valent pour les suivants (Sélection pour retoucher) ; une signature ou une image
+        # posée reste sélectionnée : sa poignée ronde de rotation est tout de suite visible
+        self.sel = a if tool in ROTATABLE else None
         self.sync_annot_panel()
         self.update_buttons()
 

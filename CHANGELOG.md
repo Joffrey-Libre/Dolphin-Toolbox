@@ -2,6 +2,13 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.203
+
+- Droits d'administrateur demandés par la fenêtre d'authentification du système : le logiciel ne manipule plus votre mot de passe.
+- Administrator rights are requested through your system's authentication window: the software no longer handles your password.
+- Signatures et images : rotation libre avec une poignée ronde.
+- Signatures and images: free rotation with a round handle.
+
 ## 0.13.202
 
 - Mise à jour : la langue déjà choisie est reprise automatiquement, sans question.

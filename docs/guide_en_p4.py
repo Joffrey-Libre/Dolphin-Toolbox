@@ -26,6 +26,7 @@ On a scan, detection depends on how the text is read by OCR: a badly read word m
 <li><b>Line too light?</b> A scanned signature often has a pale stroke. In “My signatures”, the <b>Stroke thickness</b> slider (from thin to thick) thickens and darkens the stroke, with a live preview; the background stays transparent. The setting is kept with the signature, and “0” gives back the original stroke, which is never lost. Too high, the loops fill in: stay at a moderate level.</li>
 <li>Choose your signature in the panel’s list, then click where you want it on the page.</li>
 <li>Move it by dragging; the “Size” slider sets its width.</li>
+<li><b>To rotate it</b>, select it then drag the <b>round handle</b> above it: the angle is free, and the signature snaps by itself to quarter turns (0°, 90°, 180°, 270°); with Shift it always snaps. This also works for a pasted image.</li>
 </ol>
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')
 
