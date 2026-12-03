@@ -30,7 +30,7 @@ o = selection()
 ok(o[0] == "false", "sans liste : retour à l'installeur normal")
 # --- téléchargement : étiquette transmise, installeur téléchargé lancé en mode simple, dossier temporaire supprimé
 w = tempfile.mkdtemp(); fb = w + "/bin"; os.makedirs(fb)
-open(fb + "/curl", "w").write('#!/bin/bash\necho "$@" >> %s/curl.log\nout=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\n[ -n "$out" ] && cp %s/maj.zip "$out"\nexit 0\n' % (w, w))
+open(fb + "/curl", "w").write('#!/bin/bash\necho "$@" >> %s/curl.log\ncase "$*" in *releases/download*) exit 22;; esac\nout=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\n[ -n "$out" ] && cp %s/maj.zip "$out"\nexit 0\n' % (w, w))
 open(fb + "/kdialog", "w").write("#!/bin/bash\nexit 0\n")
 for f in ("curl", "kdialog"): os.chmod(fb + "/" + f, 0o755)
 with zipfile.ZipFile(w + "/maj.zip", "w") as z:

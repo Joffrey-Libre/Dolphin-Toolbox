@@ -61,12 +61,13 @@ fi
 # Étape 2 - Fenêtre unique de sélection (Python/Qt)
 # ============================================================
 set +e
-DIALOG_OUTPUT=$(python3 "$DIALOG" "${DEVICE_ARGS[@]}" 2>${XDG_RUNTIME_DIR:-/tmp}/format-dialog-error.log)
+DIALOG_ERR=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/format-dialog-error.XXXXXX")
+DIALOG_OUTPUT=$(python3 "$DIALOG" "${DEVICE_ARGS[@]}" 2>"$DIALOG_ERR")
 DIALOG_EXIT=$?
 set -e
 
 if [ "$DIALOG_EXIT" -eq 2 ]; then
-    kdialog --error "Cette fonctionnalité nécessite le paquet python3-pyqt6.\n\nRelancez install.sh (il installe ce qui manque).\n\nDétail : ${XDG_RUNTIME_DIR:-/tmp}/format-dialog-error.log"
+    kdialog --error "Cette fonctionnalité nécessite le paquet python3-pyqt6.\n\nRelancez install.sh (il installe ce qui manque).\n\nDétail : $DIALOG_ERR"
     exit 1
 elif [ "$DIALOG_EXIT" -ne 0 ] || [ -z "$DIALOG_OUTPUT" ]; then
     exit 0
@@ -148,8 +149,7 @@ run_sudo() {
 # ============================================================
 # Étape 4 - Formatage (avec fenêtre de progression)
 # ============================================================
-LOG="/tmp/format-usb-$$.log"
-: > "$LOG"
+LOG=$(mktemp /tmp/format-usb-XXXXXX.log)
 
 DBUS_REF=$(kdialog --title "Formatage rapide en cours" --progressbar "Formatage rapide de $DEVICE en cours...\nMerci de patienter, ne débranche pas le périphérique." 100)
 DBUS_SERVICE=$(echo "$DBUS_REF" | cut -d' ' -f1)

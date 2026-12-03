@@ -14,7 +14,7 @@ if [ -z "$OUTPUT" ]; then
     exit 0
 fi
 
-ERROR_LOG="/tmp/export-pdf-error-$$.log"
+ERROR_LOG=$(mktemp /tmp/export-pdf-error-XXXXXX.log)
 
 if weasyprint "$HTML_FILE" "$OUTPUT" 2> "$ERROR_LOG"; then
     kdialog --title "Export réussi" --passivepopup "PDF créé :\n$OUTPUT" 5

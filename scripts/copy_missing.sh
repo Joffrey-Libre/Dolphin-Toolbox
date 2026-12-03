@@ -60,8 +60,8 @@ DBUS_REF=$(kdialog --title "Copie en cours" --progressbar "Copie de $COUNT fichi
 DBUS_SERVICE=$(echo "$DBUS_REF" | cut -d' ' -f1)
 DBUS_PATH=$(echo "$DBUS_REF" | cut -d' ' -f2)
 
-ERROR_LOG="/tmp/copy-missing-error-$$.log"
-SKIPPED_LOG="/tmp/copy-missing-skipped-$$.log"
+ERROR_LOG=$(mktemp /tmp/copy-missing-error-XXXXXX.log)
+SKIPPED_LOG=$(mktemp /tmp/copy-missing-skipped-XXXXXX.log)
 
 (
     while IFS= read -r f; do

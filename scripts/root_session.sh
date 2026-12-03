@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # Droits d'administration par le SYSTÈME (pkexec / polkit) : la fenêtre d'autorisation est celle de KDE, ce script ne voit
-# jamais le mot de passe. Un petit courtier (root_broker.py) est lancé une seule fois par pkexec ; run_sudo lui transmet ensuite
+# jamais le mot de passe. Un petit broker (root_broker.py) est lancé une seule fois par pkexec ; run_sudo lui transmet ensuite
 # les commandes (root_run.py). Si pkexec est absent, l'appelant retombe sur l'ancienne méthode (mot de passe saisi).
 #   root_pkexec_possible : pkexec et les deux programmes sont présents
 #   root_pkexec_start    : 0 = autorisé, 1 = refusé ou annulé, 2 = pas de fenêtre d'autorisation disponible
 #   root_pkexec_run ARGS : exécute la commande en administrateur
-#   root_pkexec_stop     : arrête le courtier (à appeler à la fin)
+#   root_pkexec_stop     : arrête le broker (à appeler à la fin)
 ROOT_BROKER_PID=""
 ROOT_BROKER_DIR=""
 
@@ -34,7 +34,7 @@ root_pkexec_start() {
             return 0
         fi
     fi
-    if kill -0 "$ROOT_BROKER_PID" 2>/dev/null; then      # courtier vivant mais injoignable : on l'arrête
+    if kill -0 "$ROOT_BROKER_PID" 2>/dev/null; then      # broker vivant mais injoignable : on l'arrête
         root_pkexec_stop; return 1
     fi
     wait "$ROOT_BROKER_PID" 2>/dev/null; rc=$?

@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.203
+# VERSION 0.13.205
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -80,6 +80,16 @@ Un raccourci simple : <b>$PERSIST_DIR/install.sh</b>" \
     PERSIST_PENDING=false
 }
 
+# Fichier journal à nom fixe dans /tmp, créé sans suivre un lien posé par quelqu'un d'autre : si le chemin existe et n'est pas
+# un fichier ordinaire à nous, on le retire (ou, à défaut, on prend un nom unique). Affiche le chemin retenu.
+safe_log_file() {
+    local p="$1"
+    if [ -L "$p" ] || { [ -e "$p" ] && { [ ! -O "$p" ] || [ ! -f "$p" ]; }; }; then rm -f "$p" 2>/dev/null; fi
+    if [ -e "$p" ]; then : > "$p" 2>/dev/null && { printf '%s' "$p"; return 0; }; fi
+    if ! ( set -o noclobber; : > "$p" ) 2>/dev/null; then p=$(mktemp "${p%.log}.XXXXXX.log"); fi
+    printf '%s' "$p"
+}
+
 # Mode « Mise à jour » (lancé par l'éditeur après accord de la personne) : télécharge la dernière version publiée
 # sur GitHub, puis relance l'installeur de cette version. Les réglages (~/.config) ne sont jamais touchés.
 if [ "${1:-}" = "--mise-a-jour" ]; then
@@ -88,10 +98,36 @@ if [ "${1:-}" = "--mise-a-jour" ]; then
     if [ -z "$_ref" ] && [ -n "$_depot" ]; then
         _ref=$(curl -fsSL --max-time 20 "https://api.github.com/repos/$_depot/releases/latest" 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('tag_name',''))" 2>/dev/null)
     fi
+    case "$_ref" in *[!A-Za-z0-9._-]*|"") _ref="" ;; esac       # étiquette de version : lettres, chiffres, point, tiret seulement
     _tmp=$(mktemp -d)
     command -v kdialog >/dev/null 2>&1 && kdialog --passivepopup "Téléchargement de la mise à jour en cours…" 6 >/dev/null 2>&1 &
-    if [ -n "$_depot" ] && curl -fsSL --max-time 180 "https://api.github.com/repos/$_depot/zipball/${_ref}" -o "$_tmp/maj.zip" \
-        && python3 -c "import zipfile,sys; zipfile.ZipFile('$_tmp/maj.zip').extractall('$_tmp/x')" 2>/dev/null \
+    _verifie=false
+    if [ -n "$_depot" ] && [ -n "$_ref" ]; then
+        # Archive de la version publiée + son empreinte SHA-256 (publiées ensemble) : si l'empreinte existe, elle doit correspondre.
+        _nomzip="Boite-a-outils-Dolphin-${_ref#v}.zip"
+        _base="https://github.com/$_depot/releases/download/$_ref"
+        if curl -fsSL --max-time 180 "$_base/$_nomzip" -o "$_tmp/maj.zip" 2>/dev/null; then
+            if curl -fsSL --max-time 30 "$_base/$_nomzip.sha256" -o "$_tmp/maj.sha256" 2>/dev/null; then
+                _attendu=$(awk 'NR==1{print $1}' "$_tmp/maj.sha256" | tr 'A-F' 'a-f')
+                _obtenu=$(sha256sum "$_tmp/maj.zip" | awk '{print $1}')
+                if [ -n "$_attendu" ] && [ "$_attendu" = "$_obtenu" ]; then
+                    _verifie=true
+                else
+                    rm -rf "$_tmp"
+                    kdialog --error "La mise à jour téléchargée ne correspond pas à son empreinte de contrôle : elle n'est pas installée.\n\nRéessayez plus tard, ou téléchargez la dernière version sur la page du projet." 2>/dev/null \
+                        || echo "Mise à jour refusée : empreinte SHA-256 différente." >&2
+                    exit 1
+                fi
+            fi                                           # pas d'empreinte publiée (anciennes versions) : on continue sans contrôle
+        else
+            rm -f "$_tmp/maj.zip"
+        fi
+    fi
+    if [ ! -s "$_tmp/maj.zip" ] && [ -n "$_depot" ]; then   # repli : archive automatique de GitHub (versions sans fichier joint)
+        curl -fsSL --max-time 180 "https://api.github.com/repos/$_depot/zipball/${_ref}" -o "$_tmp/maj.zip" 2>/dev/null
+    fi
+    if [ -s "$_tmp/maj.zip" ] \
+        && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$_tmp/maj.zip" "$_tmp/x" 2>/dev/null \
         && _nouveau=$(find "$_tmp/x" -maxdepth 2 -name install.sh | head -n1) && [ -n "$_nouveau" ]; then
         chmod +x "$_nouveau"
         DOLPHIN_MAJ_SIMPLE=1 bash "$_nouveau"; _rc=$?
@@ -2078,7 +2114,7 @@ if ! $UI_QT; then
 fi
 
 
-LOG="/tmp/install-dolphin-cups.log"
+LOG=$(safe_log_file /tmp/install-dolphin-cups.log)
 : > "$LOG"
 
 # Repère horaire : tout fichier écrit à partir d'ici est, par définition,
@@ -2860,7 +2896,7 @@ DBUS_SERVICE=$(echo "$DBUS_REF" | cut -d' ' -f1)
 DBUS_PATH=$(echo "$DBUS_REF" | cut -d' ' -f2)
 fi
 
-LOG="/tmp/uninstall-dolphin-cups.log"
+LOG=$(safe_log_file /tmp/uninstall-dolphin-cups.log)
 : > "$LOG"
 
 REMOVED=""
@@ -3017,9 +3053,10 @@ run_wizard() {
     sleep 1.5
     if ! kill -0 "$WIZ_PID" 2>/dev/null; then
         exec 9>&- 8>&-
-        cp -f "$WIZ_DIR/wizard.log" /tmp/install-wizard-last.log 2>/dev/null
+        WIZ_LAST_LOG=$(safe_log_file /tmp/install-wizard-last.log)
+        cp -f "$WIZ_DIR/wizard.log" "$WIZ_LAST_LOG" 2>/dev/null
         wait "$WIZ_PID" 2>/dev/null; WIZ_RC=$?
-        echo "code de sortie : $WIZ_RC" >> /tmp/install-wizard-last.log
+        echo "code de sortie : $WIZ_RC" >> "$WIZ_LAST_LOG"
         wizard_cleanup
         return 1
     fi
@@ -3505,7 +3542,7 @@ bootstrap_qt() {
         && [ -f "$SCRIPT_DIR/scripts/install_ui.py" ] || return 1
     command -v python3 >/dev/null 2>&1 && command -v kdialog >/dev/null 2>&1 || return 1
     python3 -c "import PyQt6.QtWidgets, PyQt6.QtSvg" 2>/dev/null && return 0
-    local pkgs bs_log="/tmp/install-qt-bootstrap.log"
+    local pkgs bs_log; bs_log=$(safe_log_file /tmp/install-qt-bootstrap.log)
     pkgs="$(map_pkg python3-pyqt6 | tr '\n' ' ')"
     [ -n "${pkgs// /}" ] || return 1
     slog "PyQt6 absent : proposition d'installer $pkgs"

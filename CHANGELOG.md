@@ -2,6 +2,26 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.205
+
+- Mise à jour vérifiée par une empreinte de contrôle (SHA-256).
+- Update checked against a checksum (SHA-256).
+- Journaux temporaires créés de façon plus sûre.
+- Temporary logs created more safely.
+- Fenêtre d'autorisation du système : textes traduits en anglais.
+- System authorization window: texts translated into English.
+- Fichier SECURITY.md : ce que fait le logiciel avec les droits administrateur et sur le réseau.
+- SECURITY.md file: what the software does with administrator rights and on the network.
+
+## 0.13.204
+
+- Mise à jour vérifiée par une empreinte de contrôle (SHA-256).
+- Update checked against a checksum (SHA-256).
+- Journaux temporaires créés de façon plus sûre.
+- Temporary logs created more safely.
+- Fenêtre d'autorisation du système : textes traduits en anglais.
+- System authorization window: texts translated into English.
+
 ## 0.13.203
 
 - Droits d'administrateur demandés par la fenêtre d'authentification du système : le logiciel ne manipule plus votre mot de passe.

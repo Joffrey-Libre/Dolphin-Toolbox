@@ -114,7 +114,7 @@ if [ "$RV" -eq 1 ]; then
     # Chaque page est rastérisée (définition ~3000 px sur le grand côté,
     # entre 150 et 600 ppp), puis combinée sur une seule feuille A4.
     for i in 1 2; do
-        eval "SRC=\${$i}"
+        SRC="${!i}"
         LONG=$(pdfinfo "$SRC" 2>>"$LOG" | awk '/^Page size:/{ if ($3+0>$5+0) print $3; else print $5 }')
         DPI=$(awk -v l="${LONG:-842}" 'BEGIN{ d=int(3000/(l/72)); if(d<150)d=150; if(d>600)d=600; print d }')
         pdftoppm -jpeg -jpegopt quality=95 -r "$DPI" -f 1 -l 1 -singlefile "$SRC" "$WORK/page$i" 2>>"$LOG" || fail

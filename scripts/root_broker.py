@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Courtier d'administration de la Boîte à outils Dolphin.
+"""Broker d'administration de la Boîte à outils Dolphin.
 
 Lancé UNE seule fois par pkexec (polkit) : c'est la fenêtre d'autorisation du SYSTÈME qui demande le mot de passe, ce
 programme et l'installeur ne le voient jamais. Il écoute ensuite sur un socket Unix privé (dossier en 700, fichier en 600)

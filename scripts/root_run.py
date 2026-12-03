@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exécute une commande en administrateur par l'intermédiaire de root_broker.py (voir ce fichier).
 Usage : root_run.py COMMANDE [ARGS…]   |   root_run.py --quit
-Le socket est donné par la variable DOLPHIN_ROOT_SOCK. Code de sortie : celui de la commande (125 = courtier injoignable)."""
+Le socket est donné par la variable DOLPHIN_ROOT_SOCK. Code de sortie : celui de la commande (125 = broker injoignable)."""
 import json
 import os
 import socket

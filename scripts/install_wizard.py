@@ -456,8 +456,11 @@ class Wizard(QDialog):
 
     def texte_autorisation(self, action):
         if ROOT_AUTH == "pkexec" and not getattr(self, "mdp_secours", False):
-            return ("Pour " + action + ", une fenêtre du système va vous demander votre mot de passe " + PW_NAME
-                    + ". Cet assistant ne le voit jamais et ne l'enregistre pas.")
+            if action.startswith("retirer"):
+                return ("Pour retirer l'imprimante virtuelle et vérifier les paquets système, une fenêtre du système va vous demander "
+                        "votre mot de passe d'administrateur. Cet assistant ne le voit jamais et ne l'enregistre pas.")
+            return ("Pour installer les paquets système, une fenêtre du système va vous demander votre mot de passe d'administrateur. "
+                    "Cet assistant ne le voit jamais et ne l'enregistre pas.")
         return "Le mot de passe " + PW_NAME + " est nécessaire pour " + action + ". Il n'est jamais enregistré."
 
     def page_password(self):
@@ -475,8 +478,8 @@ class Wizard(QDialog):
         self.pw_msg.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         if ROOT_AUTH == "pkexec":
             self.pw.setVisible(False)
-            self.pw_msg.setText("<span style='color:%s'>Cliquez sur « Suivant » : la fenêtre d'autorisation du système s'ouvre.</span>"
-                                % self.t["muted"])
+            self.pw_msg.setText("Cliquez sur « Suivant » : la fenêtre d'autorisation du système s'ouvre.")
+            self.pw_msg.setStyleSheet("color:%s" % self.t["muted"])
         row = QHBoxLayout()
         row.addStretch()
         row.addWidget(self.pw)
@@ -686,8 +689,8 @@ class Wizard(QDialog):
             self.b_next.setEnabled(False)
             self.b_back.setEnabled(False)
             self.pw.setReadOnly(True)
-            self.pw_msg.setText("<span style='color:%s'>%s</span>" % (
-                self.t["muted"], "En attente de l'autorisation du système…" if systeme else "Vérification…"))
+            self.pw_msg.setText("En attente de l'autorisation du système…" if systeme else "Vérification…")
+            self.pw_msg.setStyleSheet("color:%s" % self.t["muted"])
             self.send("ACTION", self.mode)
             self.send("CHOICE", ",".join(self.selected()))
             self.send("PASS", "PKEXEC" if systeme else base64.b64encode(self.pw.text().encode("utf-8")).decode("ascii"))
@@ -762,14 +765,16 @@ class Wizard(QDialog):
             self.b_back.setEnabled(True)
             self.hero_pw.sub.setText(self.texte_autorisation("installer les paquets système"
                                                              if self.mode != "uninstall" else "retirer l'imprimante virtuelle et vérifier les paquets système"))
-            self.pw_msg.setText("<span style='color:#d33'>Le système ne peut pas afficher sa fenêtre d'autorisation : saisissez le mot de passe ici.</span>")
+            self.pw_msg.setText("Le système ne peut pas afficher sa fenêtre d'autorisation : saisissez le mot de passe ici.")
+            self.pw_msg.setStyleSheet("color:#d33")
             return
         if key == "BADPASS":
             self.busy = False
             self.b_next.setEnabled(True)
             self.b_back.setEnabled(True)
             if ROOT_AUTH == "pkexec" and not getattr(self, "mdp_secours", False):
-                self.pw_msg.setText("<span style='color:#d33'>Autorisation refusée ou fermée. Cliquez sur « Suivant » pour réessayer.</span>")
+                self.pw_msg.setText("Autorisation refusée ou fermée. Cliquez sur « Suivant » pour réessayer.")
+                self.pw_msg.setStyleSheet("color:#d33")
                 return
             self.pw.setReadOnly(False)
             self.pw.clear()
