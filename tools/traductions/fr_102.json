@@ -14,5 +14,6 @@
  "Copie la commande dans le presse-papiers",
  "Copié ✓",
  "<b>Vous pouvez aussi continuer sans l'installer : cliquez sur « Suivant ».</b>",
- "Dans ce cas, l'assistant vous demandera votre mot de passe dans sa propre fenêtre. Il n'est ni enregistré ni envoyé ailleurs : il reste en mémoire le temps de l'installation, puis il est effacé. La seule différence est que c'est cet assistant, et non la fenêtre du système, qui le reçoit. Le risque est donc faible, mais la fenêtre du système reste la solution la plus propre."
+ "Dans ce cas, l'assistant vous demandera votre mot de passe dans sa propre fenêtre. Il n'est ni enregistré ni envoyé ailleurs : il reste en mémoire le temps de l'installation, puis il est effacé. La seule différence est que c'est cet assistant, et non la fenêtre du système, qui le reçoit. Le risque est donc faible, mais la fenêtre du système reste la solution la plus propre.",
+ "Droits d'accès (administrateur)..."
 ]

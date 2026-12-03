@@ -14,5 +14,6 @@
  "Copies the command to the clipboard",
  "Copied ✓",
  "<b>You can also continue without installing it: click \"Next\".</b>",
- "In that case, the wizard will ask for your password in its own window. It is neither saved nor sent anywhere: it stays in memory during the installation, then it is erased. The only difference is that this wizard, rather than the system window, receives it. The risk is therefore low, but the system window remains the cleanest solution."
+ "In that case, the wizard will ask for your password in its own window. It is neither saved nor sent anywhere: it stays in memory during the installation, then it is erased. The only difference is that this wizard, rather than the system window, receives it. The risk is therefore low, but the system window remains the cleanest solution.",
+ "Permissions (administrator)..."
 ]

@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.206
+# VERSION 0.13.207
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 

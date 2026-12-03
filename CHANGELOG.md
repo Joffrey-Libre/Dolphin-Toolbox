@@ -2,6 +2,11 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.207
+
+- Menu clic droit : « Droits d'accès (administrateur) » enfin traduit en anglais.
+- Right-click menu: "Permissions (administrator)" now fully translated into English.
+
 ## 0.13.206
 
 - Debian : page d'information si « pkexec » manque, avec la commande à copier. L'installation peut continuer avec le mot de passe saisi.
