@@ -7,5 +7,12 @@
  "Téléchargement de la mise à jour en cours…",
  "La mise à jour vers la version {} est terminée.\n\nVos réglages et vos signatures sont conservés.",
  "Aucun composant à ajouter...",
- "La mise à jour vers la version {} est terminée.\n\nVos réglages sont conservés."
+ "La mise à jour vers la version {} est terminée.\n\nVos réglages sont conservés.",
+ "<b style='font-size:17px'>Composant d'autorisation absent</b>",
+ "Sur ce système, le composant « pkexec » n'est pas installé. C'est lui qui permet d'ouvrir la fenêtre d'autorisation du système, sans que cet assistant ne voie votre mot de passe. Sous Debian, il s'installe en ligne de commande. Ouvrez un terminal, tapez la commande ci-dessous, puis relancez l'installation :",
+ "Copier",
+ "Copie la commande dans le presse-papiers",
+ "Copié ✓",
+ "<b>Vous pouvez aussi continuer sans l'installer : cliquez sur « Suivant ».</b>",
+ "Dans ce cas, l'assistant vous demandera votre mot de passe dans sa propre fenêtre. Il n'est ni enregistré ni envoyé ailleurs : il reste en mémoire le temps de l'installation, puis il est effacé. La seule différence est que c'est cet assistant, et non la fenêtre du système, qui le reçoit. Le risque est donc faible, mais la fenêtre du système reste la solution la plus propre."
 ]

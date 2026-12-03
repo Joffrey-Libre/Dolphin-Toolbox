@@ -2,6 +2,13 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.206
+
+- Debian : page d'information si « pkexec » manque, avec la commande à copier. L'installation peut continuer avec le mot de passe saisi.
+- Debian: information page when "pkexec" is missing, with the command to copy. The installation can continue with the typed password.
+- Documentation Debian 13 ajoutée.
+- Debian 13 documentation added.
+
 ## 0.13.205
 
 - Mise à jour vérifiée par une empreinte de contrôle (SHA-256).

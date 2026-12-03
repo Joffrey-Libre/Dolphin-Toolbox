@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.205
+# VERSION 0.13.206
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -3044,9 +3044,16 @@ run_wizard() {
         printf '[Desktop Entry]\nType=Application\nName=Boîte à outils Dolphin\nIcon=%s/.local/share/icons/dolphin-scripts-installer.png\nNoDisplay=true\nExec=true\n' "$HOME" \
             > "$HOME/.local/share/applications/dolphin-scripts-installer.desktop"
     fi
+    # Système sans pkexec (Debian 13…) : l'assistant affiche une page d'information avec la commande à copier
+    PKEXEC_HINT=""
+    if [ "$ROOT_AUTH_MODE" = password ] && [ "$PM" = apt ] && [ "${DOLPHIN_ROOT_AUTH:-}" != password ] \
+       && [ "$(id -u)" != 0 ] && ! command -v pkexec >/dev/null 2>&1; then
+        if apt-cache show pkexec >/dev/null 2>&1; then PKEXEC_HINT="sudo apt install pkexec"
+        else PKEXEC_HINT="sudo apt install policykit-1"; fi
+    fi
     cat_file="$WIZ_DIR/catalog.tsv"
     printf '%s\n' "$FEATURE_CATALOG" > "$cat_file"
-    DOLPHIN_VERSION="$(sed -n 's/^# VERSION \([0-9][0-9.]*[0-9]\).*/\1/p' "$SCRIPT_DIR/install.sh" 2>/dev/null | head -1)" DOLPHIN_PW_NAME="$(admin_pw_name)" DOLPHIN_ROOT_AUTH="$ROOT_AUTH_MODE" python3 "$SCRIPT_DIR/scripts/install_wizard.py" "$cat_file" "$WIZ_DIR/cmd" "$WIZ_DIR/res" "$PLATFORM_TEXT" "$PLATFORM_WARN" >"$WIZ_DIR/wizard.log" 2>&1 </dev/null &
+    DOLPHIN_VERSION="$(sed -n 's/^# VERSION \([0-9][0-9.]*[0-9]\).*/\1/p' "$SCRIPT_DIR/install.sh" 2>/dev/null | head -1)" DOLPHIN_PW_NAME="$(admin_pw_name)" DOLPHIN_ROOT_AUTH="$ROOT_AUTH_MODE" DOLPHIN_PKEXEC_HINT="$PKEXEC_HINT" python3 "$SCRIPT_DIR/scripts/install_wizard.py" "$cat_file" "$WIZ_DIR/cmd" "$WIZ_DIR/res" "$PLATFORM_TEXT" "$PLATFORM_WARN" >"$WIZ_DIR/wizard.log" 2>&1 </dev/null &
     WIZ_PID=$!
     exec 9<>"$WIZ_DIR/cmd"
     exec 8<>"$WIZ_DIR/res"

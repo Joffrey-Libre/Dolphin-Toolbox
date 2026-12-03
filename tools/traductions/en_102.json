@@ -7,5 +7,12 @@
  "Downloading the update…",
  "The update to version {} is complete.\n\nYour settings and signatures have been kept.",
  "No component to add...",
- "The update to version {} is complete.\n\nYour settings have been kept."
+ "The update to version {} is complete.\n\nYour settings have been kept.",
+ "<b style='font-size:17px'>Authorization component missing</b>",
+ "On this system, the \"pkexec\" component is not installed. It opens the system's authorization window, so that this wizard never sees your password. On Debian, it is installed from the command line. Open a terminal, type the command below, then start the installation again:",
+ "Copy",
+ "Copies the command to the clipboard",
+ "Copied ✓",
+ "<b>You can also continue without installing it: click \"Next\".</b>",
+ "In that case, the wizard will ask for your password in its own window. It is neither saved nor sent anywhere: it stays in memory during the installation, then it is erased. The only difference is that this wizard, rather than the system window, receives it. The risk is therefore low, but the system window remains the cleanest solution."
 ]

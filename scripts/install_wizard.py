@@ -59,6 +59,7 @@ def _version():
 
 APP_NAME = "Boîte à outils Dolphin"
 APP_TITLE = APP_NAME + (" " + _version() if _version() else "")
+PKEXEC_HINT = os.environ.get("DOLPHIN_PKEXEC_HINT", "")   # commande d'installation de pkexec (page d'information)
 PW_NAME = os.environ.get("DOLPHIN_PW_NAME", "administrateur")   # « root » sur Mageia (su)
 # « pkexec » : le mot de passe est demandé par la fenêtre d'autorisation du système, jamais par cet assistant.
 ROOT_AUTH = os.environ.get("DOLPHIN_ROOT_AUTH", "password")
@@ -67,8 +68,8 @@ _ETAPE_AUTH = "Autorisation" if ROOT_AUTH == "pkexec" else "Mot de passe"
 STEPS_INSTALL = ["Bienvenue", "Choix", _ETAPE_AUTH, "Installation", "Terminé"]
 STEPS_UNINSTALL = ["Bienvenue", "Choix", _ETAPE_AUTH, "Paquets", "Désinstallation", "Terminé"]
 # page de la pile -> position dans la colonne de gauche
-SIDE_INSTALL = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 6: 4}
-SIDE_UNINSTALL = {0: 0, 1: 1, 2: 2, 5: 3, 3: 4, 4: 5, 6: 5}
+SIDE_INSTALL = {0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 6: 4, 7: 2}
+SIDE_UNINSTALL = {0: 0, 1: 1, 2: 2, 5: 3, 3: 4, 4: 5, 6: 5, 7: 2}
 
 
 def dbg(msg):
@@ -185,6 +186,7 @@ class Wizard(QDialog):
         self.stack.addWidget(self.page_done())
         self.stack.addWidget(self.page_packages())
         self.stack.addWidget(self.page_support())
+        self.stack.addWidget(self.page_pkexec())
         right.addWidget(self.stack, 1)
         bar = QHBoxLayout()
         self.b_cancel = QPushButton("Annuler")
@@ -259,11 +261,11 @@ class Wizard(QDialog):
                 lab.setText("<b style='color:%s'>●&nbsp;&nbsp;%s</b>" % (t["accent"], steps[i]))
             else:
                 lab.setText("<span style='color:%s'>○&nbsp;&nbsp;%s</span>" % (t["muted"], steps[i]))
-        self.b_back.setVisible(n in (1, 2))
-        self.b_cancel.setVisible(n in (0, 1, 2))
+        self.b_back.setVisible(n in (1, 2, 7))
+        self.b_cancel.setVisible(n in (0, 1, 2, 7))
         un = self.mode == "uninstall"
         self.b_next.setText({0: "Continuer ›", 1: "Désinstaller ›" if un else "Installer ›", 2: "Suivant ›",
-                             3: "Patienter…", 4: "Terminer", 5: "Continuer ›", 6: "Suivant ›"}[n])
+                             3: "Patienter…", 4: "Terminer", 5: "Continuer ›", 6: "Suivant ›", 7: "Suivant ›"}[n])
         self.b_next.setEnabled(n != 3)
         if n == 1:
             self.update_count()
@@ -490,6 +492,54 @@ class Wizard(QDialog):
         l.addStretch()
         return w
 
+    def page_pkexec(self):
+        w = QWidget()
+        l = QVBoxLayout(w)
+        l.addStretch()
+        cadre = QFrame()
+        cadre.setObjectName("cadrepk")
+        cadre.setStyleSheet("QFrame#cadrepk{background:#fff4b8;border:2px solid #d9a400;border-radius:10px}"
+                            "QFrame#cadrepk QLabel{background:transparent;color:#000000}")
+        cl = QVBoxLayout(cadre)
+        cl.setContentsMargins(18, 14, 18, 14)
+        cl.setSpacing(8)
+        head = QHBoxLayout()
+        tri = QLabel("\u26a0")
+        tri.setStyleSheet("font-size:40px;color:#b37f00")
+        head.addWidget(tri)
+        titre = QLabel("<b style='font-size:17px'>Composant d'autorisation absent</b>")
+        titre.setWordWrap(True)
+        head.addWidget(titre, 1)
+        cl.addLayout(head)
+        txt = QLabel("Sur ce système, le composant « pkexec » n'est pas installé. C'est lui qui permet d'ouvrir la fenêtre d'autorisation "
+                     "du système, sans que cet assistant ne voie votre mot de passe. Sous Debian, il s'installe en ligne de commande. "
+                     "Ouvrez un terminal, tapez la commande ci-dessous, puis relancez l'installation :")
+        txt.setWordWrap(True)
+        cl.addWidget(txt)
+        ligne = QHBoxLayout()
+        code = QLineEdit(PKEXEC_HINT)
+        code.setReadOnly(True)
+        code.setStyleSheet("QLineEdit{background:#ffffff;color:#000000;border:1px solid #888;border-radius:6px;padding:8px;font-family:monospace;font-size:14px}")
+        ligne.addWidget(code, 1)
+        bc = QPushButton("Copier")
+        bc.setToolTip("Copie la commande dans le presse-papiers")
+        bc.setStyleSheet("QPushButton{padding:8px 14px}")
+        bc.clicked.connect(lambda: (QApplication.clipboard().setText(PKEXEC_HINT), bc.setText("Copié ✓")))
+        ligne.addWidget(bc)
+        cl.addLayout(ligne)
+        gras = QLabel("<b>Vous pouvez aussi continuer sans l'installer : cliquez sur « Suivant ».</b>")
+        gras.setWordWrap(True)
+        cl.addWidget(gras)
+        risque = QLabel("Dans ce cas, l'assistant vous demandera votre mot de passe dans sa propre fenêtre. Il n'est ni enregistré ni envoyé "
+                        "ailleurs : il reste en mémoire le temps de l'installation, puis il est effacé. La seule différence est que c'est cet "
+                        "assistant, et non la fenêtre du système, qui le reçoit. Le risque est donc faible, mais la fenêtre du système reste "
+                        "la solution la plus propre.")
+        risque.setWordWrap(True)
+        cl.addWidget(risque)
+        l.addWidget(cadre)
+        l.addStretch()
+        return w
+
     def page_progress(self):
         w = QWidget()
         l = QVBoxLayout(w)
@@ -668,8 +718,12 @@ class Wizard(QDialog):
         self.finish()
 
     def back(self):
-        if self.page in (1, 2):
+        if self.page == 2 and PKEXEC_HINT:
+            self.show_page(7)
+        elif self.page in (1, 2):
             self.show_page(self.page - 1)
+        elif self.page == 7:
+            self.show_page(1)
 
     def next(self):
         if self.busy:
@@ -679,7 +733,9 @@ class Wizard(QDialog):
             self.show_page(1)
         elif self.page == 1:
             if self.selected():
-                self.show_page(2)
+                self.show_page(7 if PKEXEC_HINT else 2)
+        elif self.page == 7:
+            self.show_page(2)
         elif self.page == 2:
             systeme = ROOT_AUTH == "pkexec" and not getattr(self, "mdp_secours", False)
             if not systeme and not self.pw.text():
@@ -704,7 +760,7 @@ class Wizard(QDialog):
             self.finish()
 
     def reject(self):
-        if self.page in (0, 1, 2) and not self.busy:
+        if self.page in (0, 1, 2, 7) and not self.busy:
             self.cancel()      # Échap / fermer = annuler
         elif self.page == 3 and self.busy:
             self.stop_running()  # pendant l'opération : confirmation, puis arrêt propre

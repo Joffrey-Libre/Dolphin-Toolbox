@@ -133,6 +133,8 @@ Relancez simplement l'installeur (`~/Logiciels/dolphin-scripts/install.sh`) et c
 - Dolphin comme gestionnaire de fichiers
 - Une connexion internet pour l'installation des paquets
 
+**Debian 13 :** le composant `pkexec` n'est pas installé par défaut. Avant l'installation, tapez `sudo apt install pkexec` : l'assistant utilisera alors la fenêtre d'autorisation du système. Sans lui, l'assistant vous le signale et peut continuer avec la saisie du mot de passe.
+
 ⚠️ **Fedora** est la distribution de référence (testée en conditions réelles). **Debian 13** (via `apt`) et **Mageia 10** (via `dnf` ; OCR indisponible, le paquet manque) ont été installés et essayés en machine virtuelle ; **Ubuntu, Kubuntu et dérivés** sont prévus mais non testés. Prise en charge **expérimentale** depuis la 0.10.0 : l'installeur détecte la distribution, adapte les noms de paquets et affiche un avertissement sous Plasma 5. Il faut KDE (Dolphin et kdialog) ; sans KDE, l'installation est refusée. Les autres distributions (openSUSE, Arch…) ne sont pas prises en charge.
 
 ## 🐧 Installation manuelle (autres distributions KDE)
