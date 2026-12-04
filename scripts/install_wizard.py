@@ -564,6 +564,14 @@ class Wizard(QDialog):
         l.addWidget(self.hero("shield", "Paquets système",
                               "Seuls sont proposés les paquets que l'installeur avait ajoutés lui-même, que plus rien n'utilise "
                               "et que le système peut retirer sans rien casser. Rien n'est coché : ne cochez que ce dont vous n'avez plus besoin."))
+        bar = QHBoxLayout()
+        pa, pn = QPushButton("☑  Tout sélectionner"), QPushButton("☐  Tout désélectionner")
+        pa.clicked.connect(lambda: [cb.setChecked(True) for cb in self.pk_boxes])
+        pn.clicked.connect(lambda: [cb.setChecked(False) for cb in self.pk_boxes])
+        bar.addWidget(pa)
+        bar.addWidget(pn)
+        bar.addStretch()
+        l.addLayout(bar)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)

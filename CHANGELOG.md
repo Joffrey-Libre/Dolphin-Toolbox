@@ -2,6 +2,11 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.209
+
+- Désinstallation : l'écran de fin s'affiche enfin à coup sûr ; boutons « Tout sélectionner / Tout désélectionner » pour les paquets.
+- Uninstall: the final screen now always appears; "Select all / Deselect all" buttons for packages.
+
 ## 0.13.208
 
 - Page GitHub : chapitre de l'éditeur de PDF réorganisé par thèmes, plus lisible.

@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.208
+# VERSION 0.13.209
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -1927,6 +1927,7 @@ SCRIPT_NOTIFY
 }
 
 run_install() {
+RUN_MODE=install
 
 INSTALL_HOME="$HOME"
 INSTALL_UID="$(id -u)"
@@ -2742,6 +2743,7 @@ uninstall_cups_pdf() {
 }
 
 run_uninstall() {
+RUN_MODE=uninstall
 
 INSTALL_HOME="$HOME"
 
@@ -2981,13 +2983,26 @@ if $WIZ_ACTIVE; then
     } > "$FINAL_HTML_FILE"
     INSTALL_DONE=true
     slog "désinstallation terminée, affichage du résumé"
-    printf 'DONE\t%s\n' "$FINAL_HTML_FILE" >&9 2>/dev/null || true
+    WIZ_LOST=false
+    { printf 'DONE\t%s\n' "$FINAL_HTML_FILE" >&9; } 2>/dev/null || WIZ_LOST=true
+    kill -0 "$WIZ_PID" 2>/dev/null || WIZ_LOST=true
     exec 9>&-
     [ -n "$WIZ_PID" ] && wait "$WIZ_PID" 2>/dev/null
     keep_wizard_log
     wizard_cleanup
     UI_QT=false
     rm -f "$FINAL_HTML_FILE"
+    # Filet de sécurité : si la fenêtre a disparu, le résumé s'affiche quand même (jamais de fin silencieuse)
+    if $WIZ_LOST; then
+        slog "assistant absent à la fin : résumé affiché par kdialog"
+        kdialog --title "Désinstallation terminée" --msgbox \
+"La désinstallation est terminée.
+
+Ce qui a été retiré :
+$REMOVED
+
+$LOG_LINE" 2>/dev/null || true
+    fi
 else
 kdialog --title "Désinstallation terminée" --msgbox \
 "La désinstallation est terminée.
