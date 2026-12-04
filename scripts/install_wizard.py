@@ -489,8 +489,60 @@ class Wizard(QDialog):
         l.addSpacing(10)
         l.addLayout(row)
         l.addWidget(self.pw_msg)
+        # Aide affichée si la fenêtre d'autorisation du système tarde (ou n'apparaît pas)
+        self.auth_help = QWidget()
+        ah = QVBoxLayout(self.auth_help)
+        ah.setContentsMargins(0, 6, 0, 0)
+        ah_lab = QLabel("La fenêtre du système n'apparaît pas ?")
+        ah_lab.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        ah.addWidget(ah_lab)
+        ah_row = QHBoxLayout()
+        ah_row.addStretch()
+        self.b_retry = QPushButton("Réessayer")
+        self.b_retry.setToolTip("Relance la demande d'autorisation du système")
+        self.b_retry.clicked.connect(self.auth_retry)
+        self.b_pwd = QPushButton("Saisir le mot de passe ici")
+        self.b_pwd.setToolTip("Abandonne la fenêtre du système et demande le mot de passe dans cet assistant")
+        self.b_pwd.clicked.connect(self.auth_password)
+        ah_row.addWidget(self.b_retry)
+        ah_row.addWidget(self.b_pwd)
+        ah_row.addStretch()
+        ah.addLayout(ah_row)
+        self.auth_help.setVisible(False)
+        l.addWidget(self.auth_help)
         l.addStretch()
         return w
+
+    def auth_help_arm(self):
+        """Arme l'affichage de l'aide : si l'attente dure encore dans 10 secondes, les boutons apparaissent."""
+        self.auth_token = getattr(self, "auth_token", 0) + 1
+        jeton = self.auth_token
+        QTimer.singleShot(10000, lambda: self.auth_help_show(jeton))
+
+    def auth_help_show(self, jeton):
+        if jeton == getattr(self, "auth_token", 0) and self.busy and getattr(self, "waiting_system", False):
+            self.auth_help.setVisible(True)
+            self.b_retry.setEnabled(True)
+            self.b_pwd.setEnabled(True)
+
+    def auth_help_hide(self):
+        self.waiting_system = False
+        self.auth_token = getattr(self, "auth_token", 0) + 1
+        if hasattr(self, "auth_help"):
+            self.auth_help.setVisible(False)
+
+    def auth_retry(self):
+        self.b_retry.setEnabled(False)
+        self.auth_help.setVisible(False)
+        self.pw_msg.setText("En attente de l'autorisation du système…")
+        self.send("AUTHRETRY")
+        self.auth_help_arm()
+
+    def auth_password(self):
+        self.b_retry.setEnabled(False)
+        self.b_pwd.setEnabled(False)
+        self.waiting_system = False
+        self.send("AUTHPASS")
 
     def page_pkexec(self):
         w = QWidget()
@@ -716,6 +768,10 @@ class Wizard(QDialog):
         self.finish()
 
     def cancel(self):
+        if self.busy and self.page == 2 and getattr(self, "waiting_system", False):
+            self.send("CANCEL")            # attente de la fenêtre du système : on abandonne
+            self.finish()
+            return
         if self.busy:          # pendant la vérification du mot de passe : on attend ; pendant l'opération : confirmation
             if self.page == 3 and not getattr(self, "verifying", False):
                 self.stop_running()
@@ -755,6 +811,9 @@ class Wizard(QDialog):
             self.pw.setReadOnly(True)
             self.pw_msg.setText("En attente de l'autorisation du système…" if systeme else "Vérification…")
             self.pw_msg.setStyleSheet("color:%s" % self.t["muted"])
+            self.waiting_system = systeme
+            if systeme:
+                self.auth_help_arm()
             self.send("ACTION", self.mode)
             self.send("CHOICE", ",".join(self.selected()))
             self.send("PASS", "PKEXEC" if systeme else base64.b64encode(self.pw.text().encode("utf-8")).decode("ascii"))
@@ -768,7 +827,9 @@ class Wizard(QDialog):
             self.finish()
 
     def reject(self):
-        if self.page in (0, 1, 2, 7) and not self.busy:
+        if self.page == 2 and self.busy and getattr(self, "waiting_system", False):
+            self.cancel()
+        elif self.page in (0, 1, 2, 7) and not self.busy:
             self.cancel()      # Échap / fermer = annuler
         elif self.page == 3 and self.busy:
             self.stop_running()  # pendant l'opération : confirmation, puis arrêt propre
@@ -818,6 +879,8 @@ class Wizard(QDialog):
         key = line.split("\t", 1)[0].strip()
         if key in ("BADPASS", "NOAGENT", "GOODPASS", "CLOSE", "DONE", "PKGS"):
             dbg("reçu : " + key)
+        if key in ("NOAGENT", "BADPASS", "GOODPASS"):
+            self.auth_help_hide()
         if key == "NOAGENT":                             # pas de fenêtre d'autorisation du système : on saisit le mot de passe ici
             self.mdp_secours = True
             self.busy = False

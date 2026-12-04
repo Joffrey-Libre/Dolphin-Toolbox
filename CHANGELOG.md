@@ -2,6 +2,11 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.210
+
+- Autorisation du système : Annuler fonctionne pendant l'attente ; boutons « Réessayer » et « Saisir le mot de passe ici » si la fenêtre n'apparaît pas.
+- System authorisation: Cancel works while waiting; "Try again" and "Enter the password here" buttons if the window does not appear.
+
 ## 0.13.209
 
 - Désinstallation : l'écran de fin s'affiche enfin à coup sûr ; boutons « Tout sélectionner / Tout désélectionner » pour les paquets.

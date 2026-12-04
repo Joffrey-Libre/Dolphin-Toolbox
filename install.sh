@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.209
+# VERSION 0.13.210
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -170,6 +170,10 @@ root_auth() {
             0) ROOT_MODE=pkexec; return 0 ;;
             2) slog "pkexec : aucune fenêtre d'autorisation disponible, retour à la saisie du mot de passe"
                ROOT_AUTH_MODE=password; return 2 ;;
+            3) return 3 ;;
+            4) return 4 ;;
+            5) slog "autorisation : saisie du mot de passe dans l'assistant demandée"
+               ROOT_AUTH_MODE=password; return 2 ;;
             *) return 1 ;;
         esac
     fi
@@ -183,6 +187,23 @@ root_auth() {
         fi
     done
     return 1
+}
+# Pendant l'attente de la fenêtre d'autorisation du système, l'assistant reste à l'écoute : Annuler, Réessayer,
+# « Saisir le mot de passe ici ». Appelée par root_pkexec_start ; 0 = continuer, 3 = abandon, 4 = réessayer, 5 = mot de passe.
+ROOT_WAIT_WIZARD=false
+root_wait_hook() {
+    $ROOT_WAIT_WIZARD || return 0
+    local k="" a=""
+    if IFS=$'\t' read -r -t 0.05 -u 8 k a; then
+        case "$k" in
+            CANCEL)    slog "autorisation : annulée dans l'assistant"; return 3 ;;
+            AUTHRETRY) slog "autorisation : nouvel essai demandé"; return 4 ;;
+            AUTHPASS)  return 5 ;;
+        esac
+        return 0
+    fi
+    kill -0 "$WIZ_PID" 2>/dev/null || { slog "autorisation : l'assistant a disparu pendant l'attente"; return 3; }
+    return 0
 }
 run_sudo() {
     if [ "$ROOT_MODE" = pkexec ]; then
@@ -3105,7 +3126,16 @@ run_wizard() {
             b64="$WIZ_ARG"
             SUDO_PASS=$(printf '%s' "$b64" | base64 -d 2>/dev/null)
         fi
+        slog "autorisation du système demandée (${ROOT_AUTH_MODE})"
+        ROOT_WAIT_WIZARD=true
         root_auth; _wiz_rc=$?
+        while [ $_wiz_rc = 4 ]; do root_auth; _wiz_rc=$?; done
+        ROOT_WAIT_WIZARD=false
+        if [ $_wiz_rc = 3 ]; then
+            printf 'CLOSE\n' >&9 2>/dev/null; exec 9>&- 8>&-
+            wait "$WIZ_PID" 2>/dev/null
+            keep_wizard_log; wizard_cleanup; ACTION=quit; return 0
+        fi
         if [ $_wiz_rc = 0 ]; then
             slog "mot de passe accepté ; sélection : $(printf '%s' "$WIZ_SELECTION" | tr '\n' ' ')"
             printf 'GOODPASS\n' >&9

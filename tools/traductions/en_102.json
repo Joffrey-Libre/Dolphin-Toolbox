@@ -15,5 +15,9 @@
  "Copied ✓",
  "<b>You can also continue without installing it: click \"Next\".</b>",
  "In that case, the wizard will ask for your password in its own window. It is neither saved nor sent anywhere: it stays in memory during the installation, then it is erased. The only difference is that this wizard, rather than the system window, receives it. The risk is therefore low, but the system window remains the cleanest solution.",
- "Permissions (administrator)..."
+ "Permissions (administrator)...",
+ "The system window does not appear?",
+ "Enter the password here",
+ "Sends the system authorisation request again",
+ "Gives up on the system window and asks for the password in this assistant"
 ]

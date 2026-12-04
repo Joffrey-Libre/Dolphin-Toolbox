@@ -3,7 +3,9 @@
 # jamais le mot de passe. Un petit broker (root_broker.py) est lancé une seule fois par pkexec ; run_sudo lui transmet ensuite
 # les commandes (root_run.py). Si pkexec est absent, l'appelant retombe sur l'ancienne méthode (mot de passe saisi).
 #   root_pkexec_possible : pkexec et les deux programmes sont présents
-#   root_pkexec_start    : 0 = autorisé, 1 = refusé ou annulé, 2 = pas de fenêtre d'autorisation disponible
+#   root_pkexec_start    : 0 = autorisé, 1 = refusé ou annulé, 2 = pas de fenêtre d'autorisation disponible,
+#                          3 = abandon demandé, 4 = nouvel essai demandé, 5 = saisie du mot de passe demandée
+#                          (3, 4 et 5 : seulement si l'appelant définit root_wait_hook, appelée pendant l'attente)
 #   root_pkexec_run ARGS : exécute la commande en administrateur
 #   root_pkexec_stop     : arrête le broker (à appeler à la fin)
 ROOT_BROKER_PID=""
@@ -26,6 +28,15 @@ root_pkexec_start() {
     for ((i = 0; i < 900; i++)); do                    # jusqu'à 3 minutes : le temps de saisir le mot de passe
         [ -S "$sock" ] && break
         kill -0 "$ROOT_BROKER_PID" 2>/dev/null || break
+        if type root_wait_hook >/dev/null 2>&1; then
+            root_wait_hook; rc=$?
+            if [ "$rc" != 0 ]; then                      # l'utilisateur abandonne, réessaie ou choisit le mot de passe
+                kill "$ROOT_BROKER_PID" 2>/dev/null
+                wait "$ROOT_BROKER_PID" 2>/dev/null
+                root_pkexec_stop
+                return "$rc"
+            fi
+        fi
         sleep 0.2
     done
     if [ -S "$sock" ]; then
