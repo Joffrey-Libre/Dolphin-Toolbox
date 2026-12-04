@@ -2,10 +2,15 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.208
+
+- Page GitHub : chapitre de l'éditeur de PDF réorganisé par thèmes, plus lisible.
+- GitHub page: PDF editor chapter reorganised by theme, easier to read.
+
 ## 0.13.207
 
-- Menu clic droit : « Droits d'accès (administrateur) » enfin traduit en anglais.
-- Right-click menu: "Permissions (administrator)" now fully translated into English.
+- Menu clic droit : « Droits d'accès (administrateur) » traduit en anglais.
+- Right-click menu: "Permissions (administrator)" translated into English.
 
 ## 0.13.206
 
