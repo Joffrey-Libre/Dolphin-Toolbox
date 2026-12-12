@@ -30,15 +30,18 @@ o = selection()
 ok(o[0] == "false", "sans liste : retour à l'installeur normal")
 # --- téléchargement : étiquette transmise, installeur téléchargé lancé en mode simple, dossier temporaire supprimé
 w = tempfile.mkdtemp(); fb = w + "/bin"; os.makedirs(fb)
-open(fb + "/curl", "w").write('#!/bin/bash\necho "$@" >> %s/curl.log\ncase "$*" in *releases/download*) exit 22;; esac\nout=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\n[ -n "$out" ] && cp %s/maj.zip "$out"\nexit 0\n' % (w, w))
+open(fb + "/curl", "w").write('#!/bin/bash\necho "$@" >> %s/curl.log\nout=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\ncase "$out" in *.sha256) cp %s/maj.sha256 "$out"; exit 0;; esac\n[ -n "$out" ] && cp %s/maj.zip "$out"\nexit 0\n' % (w, w, w))
 open(fb + "/kdialog", "w").write("#!/bin/bash\nexit 0\n")
 for f in ("curl", "kdialog"): os.chmod(fb + "/" + f, 0o755)
 with zipfile.ZipFile(w + "/maj.zip", "w") as z:
     z.writestr("Joffrey-Libre-Dolphin-Toolbox-abc/install.sh", '#!/bin/bash\necho "MAJ=$DOLPHIN_MAJ_SIMPLE" > %s/vu.txt\nexit 0\n' % w)
+import hashlib
+open(w + "/maj.sha256", "w").write(hashlib.sha256(open(w + "/maj.zip", "rb").read()).hexdigest() + "  Boite-a-outils-Dolphin-9.9.9.zip\n")
 tmp = tempfile.mkdtemp(); env = dict(os.environ, PATH=fb + ":" + os.environ["PATH"], TMPDIR=tmp, HOME=tempfile.mkdtemp())
 r = subprocess.run(["bash", os.path.join(RACINE, "install.sh"), "--mise-a-jour", "v9.9.9"], capture_output=True, text=True, env=env, timeout=60)
 log = open(w + "/curl.log").read() if os.path.exists(w + "/curl.log") else ""
-ok("zipball/v9.9.9" in log, "télécharge la version annoncée (étiquette) et non la branche principale")
+ok("releases/download/v9.9.9/Boite-a-outils-Dolphin-9.9.9.zip" in log, "télécharge la version annoncée (étiquette) et non la branche principale")
+ok("zipball" not in log, "aucun repli sur l'archive automatique de GitHub (non vérifiable)")
 ok(os.path.exists(w + "/vu.txt") and open(w + "/vu.txt").read().strip() == "MAJ=1", "l'installeur téléchargé est lancé en mise à jour simple")
 ok(os.listdir(tmp) == [], "dossier temporaire supprimé après la mise à jour")
 # --- fin : deux boutons, relance de l'éditeur seulement si choisi

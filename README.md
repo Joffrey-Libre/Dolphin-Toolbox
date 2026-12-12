@@ -2,7 +2,7 @@
 
 **[🇬🇧 English version](README.en.md)**
 
-> ⚠️ **Compatibilité : Fedora (testé en conditions réelles), Debian 13 et Mageia 10 (testés en machine virtuelle). Ubuntu/Kubuntu : prévu mais non testé.** Nécessite KDE Plasma 6 (Dolphin et kdialog). L'installeur détecte la distribution et adapte le gestionnaire de paquets (`dnf` ou `apt`). Voir [Prérequis](#️-prérequis).
+> ⚠️ **Compatibilité : Fedora (testé en conditions réelles), Debian 13, Kubuntu 26.04 et Mageia 10 (testés en machine virtuelle). Ubuntu 26.10 : retour d'un utilisateur.** Nécessite KDE Plasma 6 (Dolphin et kdialog). L'installeur détecte la distribution et adapte le gestionnaire de paquets (`dnf` ou `apt`). Voir [Prérequis](#️-prérequis).
 
 Une collection de 18 fonctionnalités pour le gestionnaire de fichiers **Dolphin** (KDE Plasma), ajoutées directement au menu clic droit. Installation en un clic, entièrement modulaire — chaque fonctionnalité s'installe indépendamment, avec uniquement les paquets système dont elle a besoin.
 
@@ -76,7 +76,7 @@ Bouton **Formulaire** (barre principale, visionneuse, ou clic droit sur une vign
 - le résultat est un nouveau fichier, figé (ou laissé modifiable au choix)
 
 #### 🔒 Finitions et sécurité
-- **Finitions** : numérotation des pages, filigrane sur toutes les pages ou seulement certaines (aperçu en direct), retrait d'un filigrane resté élément séparé du PDF
+- **Finitions** : numérotation des pages, filigrane sur toutes les pages ou seulement certaines (aperçu en direct), retrait d'un filigrane resté élément séparé du PDF (à utiliser sur vos propres documents ou avec l'accord de leur auteur)
 - **Sécurité** : mot de passe d'ouverture (AES 256 bits), interdiction d'imprimer / copier / modifier, nettoyage des informations cachées ; un PDF protégé se rouvre en demandant le mot de passe
 - **Compression** et **normalisation au format A4** du PDF final (utile quand une page importée a une taille physique très différente des autres)
 - **Réparation automatique** des PDF à la structure abîmée (5 méthodes de secours en cascade) ; si aucune n'aboutit, l'éditeur refuse d'ouvrir plutôt que de risquer un nombre de pages incorrect
@@ -206,7 +206,7 @@ Relancez simplement l'installeur (`~/Logiciels/dolphin-scripts/install.sh`) et c
 
 **Debian 13 :** le composant `pkexec` n'est pas installé par défaut. Avant l'installation, tapez `sudo apt install pkexec` : l'assistant utilisera alors la fenêtre d'autorisation du système. Sans lui, l'assistant vous le signale et peut continuer avec la saisie du mot de passe.
 
-⚠️ **Fedora** est la distribution de référence (testée en conditions réelles). **Debian 13** (via `apt`) et **Mageia 10** (via `dnf` ; OCR indisponible, le paquet manque) ont été installés et essayés en machine virtuelle ; **Ubuntu, Kubuntu et dérivés** sont prévus mais non testés. Prise en charge **expérimentale** depuis la 0.10.0 : l'installeur détecte la distribution, adapte les noms de paquets et affiche un avertissement sous Plasma 5. Il faut KDE (Dolphin et kdialog) ; sans KDE, l'installation est refusée. Les autres distributions (openSUSE, Arch…) ne sont pas prises en charge.
+⚠️ **Fedora** est la distribution de référence (testée en conditions réelles). **Debian 13** (via `apt`) et **Mageia 10** (via `dnf` ; OCR indisponible, le paquet manque) ont été installés et essayés en machine virtuelle, ainsi que **Kubuntu 26.04** ; **Ubuntu 26.10** a été signalé comme fonctionnel par un utilisateur ; les autres dérivés d'Ubuntu ne sont pas testés. Prise en charge **expérimentale** depuis la 0.10.0 : l'installeur détecte la distribution, adapte les noms de paquets et affiche un avertissement sous Plasma 5. Il faut KDE (Dolphin et kdialog) ; sans KDE, l'installation est refusée. Les autres distributions (openSUSE, Arch…) ne sont pas prises en charge.
 
 ## 🐧 Installation manuelle (autres distributions KDE)
 

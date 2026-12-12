@@ -70,8 +70,8 @@ You can then come back to the page you need using the clickable table of content
 only downloads the system packages it requires.</p>
 
 <h2>Supported distributions</h2>
-<p>Fedora (tested in real conditions), Debian 13 and Mageia 10 (tested in a virtual machine). Ubuntu and Kubuntu are planned
-but have not been tried. KDE Plasma 6 is required (Dolphin and kdialog). The installer recognises the distribution and adapts
+<p>Fedora (tested in real conditions), Debian 13, Kubuntu 26.04 and Mageia 10 (tested in a virtual machine). Ubuntu 26.10:
+installation was reported as working by a user. KDE Plasma 6 is required (Dolphin and kdialog). The installer recognises the distribution and adapts
 the package command (<code>dnf</code> or <code>apt</code>) and the package names: for example, for permissions, <code>polkit</code> on Fedora and Mageia, <code>pkexec</code> on Debian and Ubuntu; for encryption, <code>gnupg</code> on Debian and <code>pinentry-qt5</code> or <code>pinentry-qt6</code> on Mageia. Kleopatra is optional: if the distribution’s repository does not offer it, the installation goes on without it and password-only encryption remains possible.</p>
 <p>On Mageia, two components are missing from the repositories: <code>ocrmypdf</code> and <code>PyMuPDF</code>. The PDF editor works without them; only the “OCR” entry of the right-click menu and the profile suggestions in non-editable forms are not offered. For the Video, Audio and CD extraction functions, <code>ffmpeg</code> comes from the “Tainted” repository: enable it in the Mageia Control Center (“Manage software sources”) before installing.</p>
 </section>''')

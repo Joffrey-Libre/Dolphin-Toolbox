@@ -1,4 +1,4 @@
-"""0.13.204 : journaux sans lien piégé, mise à jour vérifiée par empreinte SHA-256, plus d'eval."""
+"""0.13.204 : journaux sans lien piégé, mise à jour vérifiée par empreinte SHA-256 (obligatoire depuis la 0.13.211), plus d'eval."""
 import hashlib, os, shutil, subprocess, sys, tempfile, zipfile
 ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.abspath(os.path.join(ICI, "..", ".."))
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
@@ -36,7 +36,7 @@ os.chmod(bin_ + "/curl", 0o755)
 def faire_zip(chemin, racine="Boite-a-outils-Dolphin-0.13.204"):
     with zipfile.ZipFile(chemin, "w") as z:
         z.writestr(racine + "/install.sh", '#!/bin/bash\necho "INSTALLEUR-NOUVEAU $DOLPHIN_MAJ_SIMPLE" >> "$TESTLOG"\n')
-def essai(avec_sha, sha_ok=True, avec_asset=True, ref="v0.13.204"):
+def essai(avec_sha, sha_ok=True, avec_asset=True, ref="v0.13.204", empreinte_texte=None):
     shutil.rmtree(srv); os.makedirs(srv)
     log = d + "/log.txt"; open(log, "w").close()
     z = d + "/asset.zip"; faire_zip(z)
@@ -46,7 +46,8 @@ def essai(avec_sha, sha_ok=True, avec_asset=True, ref="v0.13.204"):
         shutil.copy(z, srv + "/" + base + nom)
         if avec_sha:
             h = hashlib.sha256(open(z, "rb").read()).hexdigest()
-            open(srv + "/" + base + nom + ".sha256", "w").write((h if sha_ok else "0" * 64) + "  " + nom + "\n")
+            texte = empreinte_texte if empreinte_texte is not None else (h if sha_ok else "0" * 64)
+            open(srv + "/" + base + nom + ".sha256", "w").write(texte + "  " + nom + "\n")
     else:
         shutil.copy(z, srv + "/api.github.com_repos_Joffrey-Libre_Dolphin-Toolbox_zipball_v0.13.204")
     env = dict(os.environ, PATH=bin_ + ":" + os.environ["PATH"], TESTLOG=log, SRV=srv, HOME=d, DOLPHIN_LANG="fr")
@@ -54,6 +55,8 @@ def essai(avec_sha, sha_ok=True, avec_asset=True, ref="v0.13.204"):
     return r.returncode, open(log).read()
 rc, lg = essai(True, True); ok(rc == 0 and "INSTALLEUR-NOUVEAU 1" in lg, "mise à jour : empreinte correcte → installeur lancé")
 rc, lg = essai(True, False); ok(rc == 1 and "INSTALLEUR-NOUVEAU" not in lg and "empreinte" in lg, "mise à jour : empreinte fausse → refusée, rien n'est lancé")
-rc, lg = essai(False, True); ok(rc == 0 and "INSTALLEUR-NOUVEAU 1" in lg, "mise à jour : pas d'empreinte publiée (anciennes versions) → continue")
-rc, lg = essai(False, True, avec_asset=False); ok(rc == 0 and "INSTALLEUR-NOUVEAU 1" in lg and "zipball" in lg, "mise à jour : repli sur l'archive automatique")
+rc, lg = essai(False, True); ok(rc == 1 and "INSTALLEUR-NOUVEAU" not in lg and "empreinte" in lg, "mise à jour : pas d'empreinte publiée → refusée, rien n'est lancé (obligatoire depuis la 0.13.211)")
+rc, lg = essai(False, True, avec_asset=False); ok(rc == 1 and "INSTALLEUR-NOUVEAU" not in lg and "zipball" not in lg, "mise à jour : plus de repli sur l'archive automatique, rien n'est lancé")
+rc, lg = essai(True, True, empreinte_texte="pas-une-empreinte"); ok(rc == 1 and "INSTALLEUR-NOUVEAU" not in lg, "mise à jour : fichier d'empreinte illisible → refusée")
+rc, lg = essai(True, True, empreinte_texte=hashlib.sha256(b"x").hexdigest().upper()); ok(rc == 1 and "INSTALLEUR-NOUVEAU" not in lg, "mise à jour : empreinte en majuscules d'un autre fichier → refusée")
 rc, lg = essai(True, True, ref="v0.13.204;rm -rf x"); ok("INSTALLEUR-NOUVEAU" not in lg or "rm -rf" not in lg, "mise à jour : étiquette piégée jamais utilisée telle quelle")

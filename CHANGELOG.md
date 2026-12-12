@@ -2,6 +2,17 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.211
+
+- Mode d'emploi mis à jour ; message plus clair au numérisage recto-verso quand il manque un seul verso.
+- User guide updated; clearer message when scanning double-sided pages with one back side missing.
+- Installation : le terminal indique qu'une fenêtre attend une réponse.
+- Installation: the terminal tells you when a window is waiting for an answer.
+- Mise à jour : l'empreinte de contrôle est désormais obligatoire.
+- Update: the checksum is now mandatory.
+- Les fichiers devenus inutiles d'une ancienne version sont retirés.
+- Files no longer needed from an older version are removed.
+
 ## 0.13.210
 
 - Autorisation du système : Annuler fonctionne pendant l'attente ; boutons « Réessayer » et « Saisir le mot de passe ici » si la fenêtre n'apparaît pas.

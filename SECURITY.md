@@ -22,7 +22,7 @@ Si vous trouvez un problème de sécurité, merci de ne pas le publier tout de s
 
 ## Mises à jour
 
-La mise à jour télécharge la version publiée sur GitHub et la compare à son **empreinte SHA-256**, publiée à côté du zip (depuis la 0.13.204). Si elles diffèrent, rien n'est installé. L'empreinte protège d'un fichier abîmé ou remplacé en route ; elle ne remplace pas une signature (non encore en place).
+La mise à jour télécharge la version publiée sur GitHub et la compare à son **empreinte SHA-256**, publiée à côté du zip (depuis la 0.13.204). Si elles diffèrent, ou si l'empreinte est introuvable ou illisible, rien n'est installé (obligatoire depuis la 0.13.211 : plus de repli sur une archive non vérifiable). L'empreinte protège d'un fichier abîmé ou remplacé en route ; elle ne remplace pas une signature (non encore en place).
 
 ## Vérifications
 
@@ -61,7 +61,7 @@ If you find a security problem, please do not publish it right away: use **Secur
 
 ## Updates
 
-The update downloads the version published on GitHub and compares it with its **SHA-256 checksum**, published next to the zip (since 0.13.204). If they differ, nothing is installed. The checksum protects against a damaged or swapped file in transit; it does not replace a signature (not yet in place).
+The update downloads the version published on GitHub and compares it with its **SHA-256 checksum**, published next to the zip (since 0.13.204). If they differ, or if the checksum is missing or unreadable, nothing is installed (mandatory since 0.13.211: no more fallback to an unverifiable archive). The checksum protects against a damaged or swapped file in transit; it does not replace a signature (not yet in place).
 
 ## Checks
 

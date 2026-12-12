@@ -2,7 +2,7 @@
 
 **[🇫🇷 Version française](README.md)**
 
-> ⚠️ **Compatibility: Fedora (tested on real machines), Debian 13 and Mageia 10 (tested in virtual machines). Ubuntu/Kubuntu: planned but untested.** Requires KDE Plasma 6 (Dolphin and kdialog). The installer detects the distribution and adapts the package manager (`dnf` or `apt`). See [Requirements](#️-requirements).
+> ⚠️ **Compatibility: Fedora (tested on real machines), Debian 13, Kubuntu 26.04 and Mageia 10 (tested in virtual machines). Ubuntu 26.10: reported working by a user.** Requires KDE Plasma 6 (Dolphin and kdialog). The installer detects the distribution and adapts the package manager (`dnf` or `apt`). See [Requirements](#️-requirements).
 
 A collection of 18 features for the **Dolphin** file manager (KDE Plasma), added directly to the right-click context menu. One-click installer, fully modular — each feature installs independently, pulling in only the system packages it actually needs.
 
@@ -74,7 +74,7 @@ The **Formulaire** button (main bar, viewer, or right-click on a thumbnail: "Rem
 - the result is a new file, flattened (or left editable, your choice)
 
 #### 🔒 Finishing and security
-- **Finishing**: page numbers, watermark on all pages or only some (live preview), removal of an existing watermark when it is a separate element of the PDF
+- **Finishing**: page numbers, watermark on all pages or only some (live preview), removal of an existing watermark when it is a separate element of the PDF (for your own documents or with the author's consent)
 - **Security**: open password (AES-256), no-print / no-copy / no-edit locks, cleaning of hidden information; a protected PDF is reopened by asking for the password
 - **Compression** and **normalisation to A4** of the final PDF (useful when an imported page has a very different physical size from the rest)
 - **Automatic repair** of PDFs with a damaged structure (5 cascading fallback methods); if none succeeds, the editor refuses to open rather than risk an incorrect page count
@@ -206,7 +206,7 @@ Just re-run the installer (`~/Logiciels/dolphin-scripts/install.sh`) and choose 
 - Dolphin as the file manager
 - An internet connection for package installation
 
-⚠️ **Fedora** is the reference (tested) distribution. **Debian, Ubuntu, Kubuntu and derivatives** (via `apt`) and **Mageia 10** (via `dnf`, package names verified; OCR unavailable) have **experimental** support since 0.10.0: the installer detects the distribution, adapts package names and shows a warning on Plasma 5. KDE (Dolphin and kdialog) is required; without it the installation is refused. Other distributions (openSUSE, Arch…) are not supported.
+⚠️ **Fedora** is the reference (tested) distribution. **Debian, Kubuntu 26.04 and derivatives** (via `apt`; Ubuntu 26.10 reported working by a user) and **Mageia 10** (via `dnf`, package names verified; OCR unavailable) have **experimental** support since 0.10.0: the installer detects the distribution, adapts package names and shows a warning on Plasma 5. KDE (Dolphin and kdialog) is required; without it the installation is refused. Other distributions (openSUSE, Arch…) are not supported.
 
 ## 🐧 Manual Installation (other KDE distributions)
 

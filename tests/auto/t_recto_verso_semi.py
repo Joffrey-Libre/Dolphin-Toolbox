@@ -51,11 +51,20 @@ ok(names(None)==["S1","S2"],"annuler : les rectos restent seuls")
 # --- écart de nombre : on refuse d'abord
 w3=m.PdfPagePickerWindow(None,[]); w3.pdf_path=d+"/z.pdf"; w3.work_dir_obj=tempfile.TemporaryDirectory(); w3.build_ui(); w=w3
 w.perform_scan=make_scan([[("A1","a"),("A2","b"),("A3","c")],[("B2","x"),("B1","y")]]); answer("Numériser les versos")
-asked=[]
+asked=[]; infos=[]
+QMessageBox.information=staticmethod(lambda *a,**k:infos.append(a[2]))
 QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),QMessageBox.StandardButton.Yes)[1])
 w.scan_semi_duplex(*ARGS,**KW)
-ok(asked and "3 recto" in asked[0] and "2 verso" in asked[0],"écart : les deux nombres sont affichés")
+ok(infos and "3 recto" in infos[0] and "2 verso" in infos[0],"écart : les deux nombres sont affichés")
 ok(names(None)==["A1","B1","A2","B2","A3"],f"écart accepté : intercalage puis reste à la fin : {names(None)}")
+ok(not asked and infos and "il manque un verso" in infos[0] and "dernière feuille" in infos[0] and names(None)==["A1","B1","A2","B2","A3"],"un seul verso de moins : simple avertissement, sans question, intercalage fait")
+# --- deux versos de moins : l'avertissement habituel (feuille mal prise)
+w4=m.PdfPagePickerWindow(None,[]); w4.pdf_path=d+"/z4.pdf"; w4.work_dir_obj=tempfile.TemporaryDirectory(); w4.build_ui(); w=w4
+w.perform_scan=make_scan([[("E1","a"),("E2","b"),("E3","c"),("E4","d")],[("F2","x"),("F1","y")]]); answer("Numériser les versos")
+asked.clear()
+QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),QMessageBox.StandardButton.Yes)[1])
+w.scan_semi_duplex(*ARGS,**KW)
+ok(asked and "4 recto" in asked[0] and "2 verso" in asked[0] and "mal prise ou prise deux fois" in asked[0] and "un verso de moins" not in asked[0],"deux versos de moins : avertissement habituel")
 # --- versos blancs : signalés, gardés par défaut, retirés sur demande ; texte seul / numéro seul gardés
 def run(choice):
     global w

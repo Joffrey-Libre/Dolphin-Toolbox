@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.210
+# VERSION 0.13.211
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -101,30 +101,35 @@ if [ "${1:-}" = "--mise-a-jour" ]; then
     case "$_ref" in *[!A-Za-z0-9._-]*|"") _ref="" ;; esac       # étiquette de version : lettres, chiffres, point, tiret seulement
     _tmp=$(mktemp -d)
     command -v kdialog >/dev/null 2>&1 && kdialog --passivepopup "Téléchargement de la mise à jour en cours…" 6 >/dev/null 2>&1 &
-    _verifie=false
     if [ -n "$_depot" ] && [ -n "$_ref" ]; then
-        # Archive de la version publiée + son empreinte SHA-256 (publiées ensemble) : si l'empreinte existe, elle doit correspondre.
+        # Archive de la version publiée + son empreinte SHA-256 (publiées ensemble). Depuis la 0.13.211 l'empreinte est
+        # obligatoire : sans elle, ou si elle ne correspond pas, rien n'est installé (aucun repli sur une archive non vérifiée).
         _nomzip="Boite-a-outils-Dolphin-${_ref#v}.zip"
         _base="https://github.com/$_depot/releases/download/$_ref"
         if curl -fsSL --max-time 180 "$_base/$_nomzip" -o "$_tmp/maj.zip" 2>/dev/null; then
+            _attendu=""
             if curl -fsSL --max-time 30 "$_base/$_nomzip.sha256" -o "$_tmp/maj.sha256" 2>/dev/null; then
                 _attendu=$(awk 'NR==1{print $1}' "$_tmp/maj.sha256" | tr 'A-F' 'a-f')
-                _obtenu=$(sha256sum "$_tmp/maj.zip" | awk '{print $1}')
-                if [ -n "$_attendu" ] && [ "$_attendu" = "$_obtenu" ]; then
-                    _verifie=true
-                else
-                    rm -rf "$_tmp"
-                    kdialog --error "La mise à jour téléchargée ne correspond pas à son empreinte de contrôle : elle n'est pas installée.\n\nRéessayez plus tard, ou téléchargez la dernière version sur la page du projet." 2>/dev/null \
-                        || echo "Mise à jour refusée : empreinte SHA-256 différente." >&2
-                    exit 1
-                fi
-            fi                                           # pas d'empreinte publiée (anciennes versions) : on continue sans contrôle
+            fi
+            case "$_attendu" in
+                *[!0-9a-f]*) _attendu="" ;;                    # une empreinte SHA-256 ne contient que des chiffres hexadécimaux
+            esac
+            [ "${#_attendu}" -eq 64 ] || _attendu=""
+            _obtenu=$(sha256sum "$_tmp/maj.zip" | awk '{print $1}')
+            if [ -z "$_attendu" ]; then
+                rm -rf "$_tmp"
+                kdialog --error "La mise à jour ne peut pas être vérifiée : son fichier d'empreinte de contrôle est introuvable ou illisible. Par sécurité, elle n'est pas installée.\n\nRéessayez plus tard, ou téléchargez la dernière version sur la page du projet." 2>/dev/null \
+                    || echo "Mise à jour refusée : empreinte SHA-256 introuvable ou illisible." >&2
+                exit 1
+            elif [ "$_attendu" != "$_obtenu" ]; then
+                rm -rf "$_tmp"
+                kdialog --error "La mise à jour téléchargée ne correspond pas à son empreinte de contrôle : elle n'est pas installée.\n\nRéessayez plus tard, ou téléchargez la dernière version sur la page du projet." 2>/dev/null \
+                    || echo "Mise à jour refusée : empreinte SHA-256 différente." >&2
+                exit 1
+            fi
         else
             rm -f "$_tmp/maj.zip"
         fi
-    fi
-    if [ ! -s "$_tmp/maj.zip" ] && [ -n "$_depot" ]; then   # repli : archive automatique de GitHub (versions sans fichier joint)
-        curl -fsSL --max-time 180 "https://api.github.com/repos/$_depot/zipball/${_ref}" -o "$_tmp/maj.zip" 2>/dev/null
     fi
     if [ -s "$_tmp/maj.zip" ] \
         && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$_tmp/maj.zip" "$_tmp/x" 2>/dev/null \
@@ -140,10 +145,32 @@ if [ "${1:-}" = "--mise-a-jour" ]; then
     exit 1
 fi
 
+# Copie permanente : la liste des fichiers copiés (fichiers-installes.txt) est gardée d'une installation à la suivante.
+# Un fichier qui figurait dans la liste précédente et n'existe plus dans cette version est retiré (une seule liste à
+# comparer, pas d'historique). Seuls des fichiers ordinaires sous scripts/ de la copie permanente sont concernés.
+FICHIERS_OBSOLETES_RETIRES=""
+retirer_fichiers_obsoletes() {
+    local liste="$PERSIST_DIR/fichiers-installes.txt" neuve f
+    neuve=$(cd "$SCRIPT_DIR" && find scripts -type f ! -path '*/__pycache__/*' 2>/dev/null | LC_ALL=C sort)
+    [ -n "$neuve" ] || return 0                           # rien de lisible : on ne touche à rien
+    if [ -f "$liste" ] && [ ! -L "$liste" ]; then
+        while IFS= read -r f; do
+            case "$f" in scripts/*) ;; *) continue ;; esac     # seulement le dossier scripts/
+            case "$f" in *..*|*/./*|*[[:cntrl:]]*) continue ;; esac
+            grep -qxF -- "$f" <<<"$neuve" && continue
+            if [ -f "$PERSIST_DIR/$f" ] && [ ! -L "$PERSIST_DIR/$f" ]; then
+                rm -f -- "$PERSIST_DIR/$f" && FICHIERS_OBSOLETES_RETIRES+="$f"$'\n'
+            fi
+        done < "$liste"
+    fi
+    printf '%s\n' "$neuve" > "$liste"
+}
+
 if [ "$SCRIPT_DIR" != "$PERSIST_DIR" ]; then
     mkdir -p "$PERSIST_DIR"
     cp -f "${BASH_SOURCE[0]}" "$PERSIST_DIR/install.sh"
     cp -rf "$SCRIPT_DIR/scripts" "$PERSIST_DIR/"
+    retirer_fichiers_obsoletes
     # Mode d'emploi (PDF) : copié à côté de l'installeur, ouvert par le bouton « Mode d'emploi » de l'éditeur
     [ -f "$SCRIPT_DIR/Mode-d-emploi.pdf" ] && cp -f "$SCRIPT_DIR/Mode-d-emploi.pdf" "$PERSIST_DIR/Mode-d-emploi.pdf"
     chmod +x "$PERSIST_DIR/install.sh"
@@ -3543,6 +3570,9 @@ start_session_log
 trap on_exit EXIT
 detect_platform
 slog "plateforme : $(platform_text) (famille $DIST_FAMILY)"
+if [ -n "$FICHIERS_OBSOLETES_RETIRES" ]; then
+    while IFS= read -r _f; do [ -n "$_f" ] && slog "fichier obsolète retiré de la copie permanente : $_f"; done <<<"$FICHIERS_OBSOLETES_RETIRES"
+fi
 # Fonctionnalités indisponibles sur cette distribution (paquet absent des dépôts)
 if [ "$DIST_FAMILY" = "mageia" ]; then
     FEATURE_CATALOG=$(printf '%s\n' "$FEATURE_CATALOG" | grep -v '^ocr	')
@@ -3598,6 +3628,8 @@ bootstrap_qt() {
     pkgs="$(map_pkg python3-pyqt6 | tr '\n' ' ')"
     [ -n "${pkgs// /}" ] || return 1
     slog "PyQt6 absent : proposition d'installer $pkgs"
+    # Lancé depuis un terminal, l'installeur attend la réponse à la fenêtre ci-dessous : on le dit, au cas où elle serait cachée.
+    printf '%s\n' "Une fenêtre vous demande d'installer les composants Qt : répondez-y pour continuer (si vous ne la voyez pas, regardez derrière vos autres fenêtres)." >&2
     kdialog --title "Boîte à outils Dolphin" --yesno "Pour afficher l'assistant d'installation, il faut d'abord installer les composants Qt pour Python :
 
 $pkgs

@@ -398,7 +398,14 @@ class ScanMixin:
                                     "Les versos n'ont pas été numérisés : les rectos restent dans la grille.")
             return True
         versos = list(self._last_scan_ids)[::-1]          # pile retournée d'un bloc : la dernière feuille sort la première
-        if len(versos) != len(rectos):
+        if len(versos) == len(rectos) - 1:
+            # Un verso de moins : le plus souvent la dernière feuille n'avait rien au verso et n'a pas été remise dans le
+            # chargeur. Les versos sortent à l'envers, donc ceux qui restent suivent bien les premiers rectos.
+            QMessageBox.information(
+                self, "Recto-verso semi-automatique",
+                f"{len(rectos)} recto(s) mais {len(versos)} verso(s) : il manque un verso.\n\n"
+                "Si ce n'est pas la dernière feuille, vérifiez les pages dans la grille après l'intercalage.")
+        elif len(versos) != len(rectos):
             ask = QMessageBox.question(
                 self, "Recto-verso semi-automatique",
                 f"{len(rectos)} recto(s) mais {len(versos)} verso(s) : une feuille a peut-être été mal prise ou prise "

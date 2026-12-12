@@ -38,7 +38,8 @@ On a scan, detection depends on how the text is read by OCR: a badly read word m
 The “Count from the first page of the document” box decides whether the cover page counts in the numbering.</li>
 <li><b>Watermark</b>: a text (“CONFIDENTIAL”, “COPY”…) with colour, visibility, direction and size; on all pages or only some (“2-4, 7”).</li>
 <li><b>Remove an existing watermark</b>: works when the watermark is a separate element of the PDF (frequent case of a “DRAFT” added by a program).
-If it is embedded in the image of a scan, it cannot be removed cleanly; the editor tells you so, without changing anything.</li>
+If it is embedded in the image of a scan, it cannot be removed cleanly; the editor tells you so, without changing anything.
+For your own documents, or with the author’s consent.</li>
 </ul>
 
 <h2 id="en-securite">Security: password and cleaning</h2>
