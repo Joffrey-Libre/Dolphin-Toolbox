@@ -1,0 +1,5 @@
+[
+ "{} front(s) but {} back(s): one back is missing.\n\nIf it is not the last sheet, check the pages in the grid after interleaving.",
+ "The update cannot be verified: its checksum file is missing or unreadable. For safety, it is not installed.\n\nTry again later, or download the latest version from the project page.",
+ "The update cannot be verified: its checksum file is missing or unreadable. For safety, it is not installed.\\n\\nTry again later, or download the latest version from the project page."
+]

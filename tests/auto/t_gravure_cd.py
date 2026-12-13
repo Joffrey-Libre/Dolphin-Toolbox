@@ -177,7 +177,6 @@ if shutil.which("pdftoppm"):
     subprocess.run(["pdftoppm", "-r", "60", "-png", pdf, f"{sorties}/rendu"], check=True)
     im = QImage(f"{sorties}/rendu-1.png"); coins = {QColor(im.pixel(x, y)).name() for x in range(0, im.width(), 7) for y in range(0, im.height(), 7)}
     ok(not im.isNull() and len(coins) > 20, "pochette PDF : rendu non vide (%d couleurs)" % len(coins))
-    shutil.copy(f"{sorties}/rendu-1.png", "/tmp/w/pochette_test.png")
 pdf2 = b.creer_pochette_pdf(f"{sorties}/b.pdf", {"album": "", "artiste": ""}, [{"titre": "x%d" % i, "duree": 60} for i in range(30)], None)
 ok(open(pdf2, "rb").read()[:5] == b"%PDF-", "pochette PDF : sans image et 30 pistes (deux colonnes) sans erreur")
 pdf3 = b.creer_pochette_pdf(f"{sorties}/c.pdf", {"album": "Vide", "artiste": "Z"}, [], b"pas une image"); ok(os.path.getsize(pdf3) > 1000, "pochette PDF : image illisible et aucune piste sans erreur")

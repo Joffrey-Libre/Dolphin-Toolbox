@@ -2,6 +2,15 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.214
+
+- Finitions : la distance du numéro de page au bord et sa police se règlent, avec aperçu agrandi et loupe.
+- Finishing: the page number's distance from the edge and its font can be adjusted, with a larger preview and a magnifier.
+- Installation : un paquet introuvable dans les sources de logiciels n'arrête plus tout ; le résumé indique ce qui manque.
+- Installation: a package missing from your software sources no longer stops everything; the summary lists what is missing.
+- Mode d'emploi, README et CHANGELOG mis à jour.
+- User guide, README and CHANGELOG updated.
+
 ## 0.13.211
 
 - Mode d'emploi mis à jour ; message plus clair au numérisage recto-verso quand il manque un seul verso.

@@ -47,7 +47,8 @@ WM_SIZES = [("s", "Petit"), ("m", "Moyen"), ("l", "Grand")]
 # part de la longueur disponible (diagonale ou largeur) occupée par le texte
 _WM_SPAN = {"s": 0.45, "m": 0.62, "l": 0.80}
 
-PAGE_MARGIN_PT = 24.0          # distance du numéro au bord de la page
+PAGE_MARGIN_PT = 24.0          # distance par défaut du numéro au bord de la page (≈ 8,5 mm)
+MM_PAR_POINT = 25.4 / 72.0
 NUMBER_COLOR = "#333333"
 
 QPDF_TIMEOUT = 120
@@ -62,7 +63,8 @@ def default_numbering():
     la page de départ ; True = on compte depuis la page 1 du document (la page 2
     affiche « 2 », ce qui laisse une page de garde sans numéro)."""
     return {"position": "bc", "format": "{n} / {total}", "size": 11,
-            "first_page": 1, "count_from_first": True}
+            "first_page": 1, "count_from_first": True,
+            "margin_mm": round(PAGE_MARGIN_PT * MM_PAR_POINT, 1), "font": ""}
 
 
 def default_watermark():
@@ -141,6 +143,18 @@ def number_text(numbering, page_no, total):
     return fmt.format(n=n, total=shown_total)
 
 
+def number_box(numbering, width_pt, height_pt):
+    """Rectangle (en points) dans lequel le numéro de page est dessiné : sert au dessin et à la loupe de l'aperçu."""
+    from PyQt6.QtCore import QRectF
+    box_h = max(4, int(numbering.get("size", 11))) * 1.6
+    try:
+        margin = max(0.0, min(150.0, float(numbering["margin_mm"]))) / MM_PAR_POINT
+    except (KeyError, TypeError, ValueError):
+        margin = PAGE_MARGIN_PT
+    top = margin if str(numbering.get("position", "bc"))[0] == "t" else height_pt - margin - box_h
+    return QRectF(margin, top, max(1.0, width_pt - 2 * margin), box_h)
+
+
 def draw_marks(painter, width_pt, height_pt, page_no, total, numbering, watermark, wm_pages=None):
     """Dessine numéro et filigrane sur une page de width_pt x height_pt points.
     Le QPainter doit être réglé pour que 1 unité = 1 point (l'appelant fait
@@ -182,15 +196,15 @@ def draw_marks(painter, width_pt, height_pt, page_no, total, numbering, watermar
         label = number_text(numbering, page_no, total)
         if label:
             font = QFont()
+            if numbering.get("font"):          # « » = police par défaut du système
+                font.setFamily(str(numbering["font"]))
             font.setPixelSize(max(4, int(numbering.get("size", 11))))
             painter.setFont(font)
             painter.setPen(QColor(NUMBER_COLOR))
             pos = numbering.get("position", "bc")
-            box_h = font.pixelSize() * 1.6
-            top = PAGE_MARGIN_PT if pos[0] == "t" else height_pt - PAGE_MARGIN_PT - box_h
             horizontal = {"l": Qt.AlignmentFlag.AlignLeft, "c": Qt.AlignmentFlag.AlignHCenter,
                           "r": Qt.AlignmentFlag.AlignRight}[pos[1]]
-            painter.drawText(QRectF(PAGE_MARGIN_PT, top, width_pt - 2 * PAGE_MARGIN_PT, box_h),
+            painter.drawText(number_box(numbering, width_pt, height_pt),
                              horizontal | Qt.AlignmentFlag.AlignVCenter, label)
     painter.restore()
 

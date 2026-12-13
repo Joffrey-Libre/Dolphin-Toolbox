@@ -76,7 +76,7 @@ Bouton **Formulaire** (barre principale, visionneuse, ou clic droit sur une vign
 - le résultat est un nouveau fichier, figé (ou laissé modifiable au choix)
 
 #### 🔒 Finitions et sécurité
-- **Finitions** : numérotation des pages, filigrane sur toutes les pages ou seulement certaines (aperçu en direct), retrait d'un filigrane resté élément séparé du PDF (à utiliser sur vos propres documents ou avec l'accord de leur auteur)
+- **Finitions** : numérotation des pages (police, distance du bord, aperçu agrandi avec loupe), filigrane sur toutes les pages ou seulement certaines (aperçu en direct), retrait d'un filigrane resté élément séparé du PDF (à utiliser sur vos propres documents ou avec l'accord de leur auteur)
 - **Sécurité** : mot de passe d'ouverture (AES 256 bits), interdiction d'imprimer / copier / modifier, nettoyage des informations cachées ; un PDF protégé se rouvre en demandant le mot de passe
 - **Compression** et **normalisation au format A4** du PDF final (utile quand une page importée a une taille physique très différente des autres)
 - **Réparation automatique** des PDF à la structure abîmée (5 méthodes de secours en cascade) ; si aucune n'aboutit, l'éditeur refuse d'ouvrir plutôt que de risquer un nombre de pages incorrect

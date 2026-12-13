@@ -1,0 +1,5 @@
+[
+ "{} recto(s) mais {} verso(s) : il manque un verso.\n\nSi ce n'est pas la dernière feuille, vérifiez les pages dans la grille après l'intercalage.",
+ "La mise à jour ne peut pas être vérifiée : son fichier d'empreinte de contrôle est introuvable ou illisible. Par sécurité, elle n'est pas installée.\n\nRéessayez plus tard, ou téléchargez la dernière version sur la page du projet.",
+ "La mise à jour ne peut pas être vérifiée : son fichier d'empreinte de contrôle est introuvable ou illisible. Par sécurité, elle n'est pas installée.\\n\\nRéessayez plus tard, ou téléchargez la dernière version sur la page du projet."
+]

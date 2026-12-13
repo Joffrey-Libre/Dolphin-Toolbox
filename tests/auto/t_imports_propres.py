@@ -3,7 +3,7 @@ appelé sans être défini. Les imports « sondes » placés dans un try (PyMuPD
 import os, re, subprocess, sys
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts")
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
-FILES = ["pdf_page_picker", "pdf_viewer", "pdf_dialogs", "pdf_scan_ui", "pdf_print_ui", "pdf_calib_ui", "pdf_create", "pdf_import", "pdf_accounts", "file_rights", "file_crypt", "cd_rip", "cd_burn"]
+FILES = ["pdf_page_picker", "pdf_viewer", "pdf_dialogs", "pdf_finish", "pdf_scan_ui", "pdf_print_ui", "pdf_calib_ui", "pdf_create", "pdf_import", "pdf_accounts", "file_rights", "file_crypt", "cd_rip", "cd_burn"]
 SONDES = ("pymupdf", "fitz", "QtSvg.QSvgRenderer", "QtPrintSupport.QPrinter", "QtGui.QFont")
 # Pyflakes est un PRÉREQUIS de ce test : absent, il échoue franchement au lieu d'afficher des OK sans rien avoir analysé.
 dispo = subprocess.run([sys.executable, "-c", "import pyflakes"], capture_output=True).returncode == 0

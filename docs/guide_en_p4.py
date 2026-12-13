@@ -34,7 +34,7 @@ On a scan, detection depends on how the text is read by OCR: a badly read word m
 <h2 id="en-finitions">Finishing: page numbers and watermark</h2>
 {fig("14-finitions.png", "The “Finishing” window, with a live preview on the right.", 75)}
 <ul>
-<li><b>Number the pages</b>: position (bottom or top, left, centre or right), look (“3”, “3 / 12”…), size, first numbered page.
+<li><b>Number the pages</b>: position (bottom or top, left, centre or right), look (“3”, “3 / 12”…), font, size, distance from the edge of the page (in millimetres: the preview shows the number moving up or down right away, and a “Zoom on the number” magnifier shows it large), first numbered page.
 The “Count from the first page of the document” box decides whether the cover page counts in the numbering.</li>
 <li><b>Watermark</b>: a text (“CONFIDENTIAL”, “COPY”…) with colour, visibility, direction and size; on all pages or only some (“2-4, 7”).</li>
 <li><b>Remove an existing watermark</b>: works when the watermark is a separate element of the PDF (frequent case of a “DRAFT” added by a program).

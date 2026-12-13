@@ -54,11 +54,11 @@ try:
     from PyQt6.QtWidgets import (
         QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QWidget, QGridLayout,
         QCheckBox, QListWidget, QListWidgetItem, QFrame, QMessageBox, QFileDialog, QRadioButton, QComboBox,
-        QToolButton, QSlider, QColorDialog, QLineEdit, QGroupBox, QSpinBox, QTextBrowser
+        QToolButton, QSlider, QColorDialog, QLineEdit, QGroupBox, QSpinBox, QDoubleSpinBox, QTextBrowser
     )
     from PyQt6.QtCore import Qt, QTimer, QPointF, QRectF, QBuffer, QIODevice, pyqtSignal
     from PyQt6.QtGui import QPixmap, QTransform, QPainter, QColor, QImage, QPen
-    from PyQt6.QtGui import QFont, QPageSize, QTextDocument
+    from PyQt6.QtGui import QFont, QFontDatabase, QPageSize, QTextDocument
     from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
@@ -1431,7 +1431,7 @@ class FinishDialog(QDialog):
     aperçu en direct. Résultat : self.numbering et self.watermark (None si le
     bloc est décoché)."""
 
-    PREVIEW_W = 300
+    PREVIEW_W = 420
 
     def __init__(self, parent, numbering, watermark, pages, remove=False):
         """remove : retirer le filigrane déjà présent dans le document.
@@ -1471,6 +1471,21 @@ class FinishDialog(QDialog):
         self.num_size.setRange(6, 40)
         self.num_size.setSuffix(" pt")
         self.num_size.setValue(int(num["size"]))
+        self.num_margin = QDoubleSpinBox()
+        self.num_margin.setRange(0.0, 100.0)
+        self.num_margin.setSingleStep(0.5)
+        self.num_margin.setDecimals(1)
+        self.num_margin.setSuffix(" mm")
+        self.num_margin.setValue(float(num.get("margin_mm", pdf_finish.default_numbering()["margin_mm"])))
+        set_tooltip(self.num_margin,
+            "Distance entre le numéro et le bord de la page (en bas, ou en haut si la position est en haut).<br>"
+            "Pour un numéro à gauche ou à droite, la même distance sert aussi pour le côté.")
+        self.num_font = QComboBox()
+        self.num_font.addItem("Police par défaut", "")
+        for fam in QFontDatabase.families():
+            self.num_font.addItem(fam, fam)
+        self.num_font.setCurrentIndex(max(0, self.num_font.findData(num.get("font", ""))))
+        self.num_font.setMaxVisibleItems(15)
         self.num_first = QSpinBox()
         self.num_first.setRange(1, max(1, self._total))
         self.num_first.setValue(min(int(num["first_page"]), max(1, self._total)))
@@ -1481,10 +1496,11 @@ class FinishDialog(QDialog):
             "Décoché : la première page numérotée affiche « 1 ».")
         for row, (label, widget) in enumerate((
                 ("Position", self.num_pos), ("Aspect", self.num_fmt),
-                ("Taille", self.num_size), ("À partir de la page", self.num_first))):
+                ("Police", self.num_font), ("Taille", self.num_size),
+                ("Distance du bord", self.num_margin), ("À partir de la page", self.num_first))):
             grid.addWidget(QLabel(label), row, 0)
             grid.addWidget(widget, row, 1)
-        grid.addWidget(self.num_count, 4, 0, 1, 2)
+        grid.addWidget(self.num_count, 6, 0, 1, 2)
         form.addWidget(self.num_group)
 
         # ---- filigrane ----
@@ -1571,8 +1587,16 @@ class FinishDialog(QDialog):
         self.preview = QLabel()
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setFrameShape(QFrame.Shape.StyledPanel)
-        self.preview.setMinimumSize(self.PREVIEW_W + 8, int(self.PREVIEW_W * 1.45))
+        self.preview.setStyleSheet("QLabel { background: palette(mid); }")      # fond plus foncé que la page : elle se détache
+        self.preview.setMinimumSize(self.PREVIEW_W + 28, int(self.PREVIEW_W * 1.45) + 20)
         side.addWidget(self.preview)
+        self.loupe_title = QLabel("Zoom sur le numéro")
+        self.loupe = QLabel()
+        self.loupe.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.loupe.setFrameShape(QFrame.Shape.StyledPanel)
+        self.loupe.setFixedSize(self.PREVIEW_W + 28, 110)
+        side.addWidget(self.loupe_title)
+        side.addWidget(self.loupe)
         row = QHBoxLayout()
         row.addWidget(QLabel("Aperçu de la page"))
         self.pv_page = QSpinBox()
@@ -1585,6 +1609,7 @@ class FinishDialog(QDialog):
 
         for signal in (self.num_group.toggled, self.wm_group.toggled, self.num_pos.currentIndexChanged,
                        self.num_fmt.currentIndexChanged, self.num_size.valueChanged,
+                       self.num_font.currentIndexChanged, self.num_margin.valueChanged,
                        self.num_first.valueChanged, self.num_count.toggled, self.wm_text.textChanged,
                        self.wm_opacity.valueChanged, self.wm_angle.currentIndexChanged,
                        self.wm_size.currentIndexChanged, self.wm_all.toggled, self.wm_pages.textChanged,
@@ -1601,6 +1626,7 @@ class FinishDialog(QDialog):
         if self.num_group.isChecked():
             numbering = {"position": self.num_pos.currentData(), "format": self.num_fmt.currentData(),
                          "size": self.num_size.value(), "first_page": self.num_first.value(),
+                         "font": self.num_font.currentData() or "", "margin_mm": self.num_margin.value(),
                          "count_from_first": self.num_count.isChecked()}
         watermark = None
         if self.wm_group.isChecked():
@@ -1642,7 +1668,51 @@ class FinishDialog(QDialog):
         pdf_finish.draw_marks(painter, w_pt, h_pt, index + 1, self._total, numbering,
                               watermark if not err else None, wm_pages)
         painter.end()
-        self.preview.setPixmap(shown)
+        # cadre fin et ombre légère autour de la page, pour bien la distinguer du fond
+        cadre = QPixmap(shown.width() + 10, shown.height() + 10)
+        cadre.fill(Qt.GlobalColor.transparent)
+        p2 = QPainter(cadre)
+        p2.fillRect(5, 5, shown.width(), shown.height(), QColor(0, 0, 0, 70))
+        p2.drawPixmap(0, 0, shown)
+        p2.setPen(QPen(QColor("#555555"), 1))
+        p2.drawRect(0, 0, shown.width() - 1, shown.height() - 1)
+        p2.end()
+        self.preview.setPixmap(cadre)
+        self._update_loupe(pix, index, w_pt, h_pt, numbering)
+
+    LOUPE_ZOOM = 2.6          # grossissement de la loupe par rapport à l'aperçu
+
+    def _update_loupe(self, pix, index, w_pt, h_pt, numbering):
+        """Petite fenêtre qui montre le numéro de page en gros (dans l'aperçu il ne fait que quelques pixels)."""
+        visible = bool(numbering) and pdf_finish.number_text(numbering, index + 1, self._total) is not None
+        self.loupe.setVisible(visible)
+        self.loupe_title.setVisible(visible)
+        if not visible:
+            return
+        k = self.LOUPE_ZOOM * self.PREVIEW_W / w_pt                      # pixels par point dans la loupe
+        box = pdf_finish.number_box(numbering, w_pt, h_pt)
+        largeur_pt = self.loupe.width() / k
+        hauteur_pt = self.loupe.height() / k
+        pos = numbering.get("position", "bc")
+        ext = 8.0                                                        # points de fond gris visibles au-delà du bord de la page
+        gauche = {"l": -ext, "c": (w_pt - largeur_pt) / 2, "r": w_pt - largeur_pt + ext}[pos[1]]
+        haut = box.center().y() - hauteur_pt / 2
+        # numéro proche d'un bord de la page : on cale la loupe sur ce bord pour que la distance soit visible
+        if pos[0] == "b" and box.top() >= h_pt - hauteur_pt + ext:
+            haut = h_pt - hauteur_pt + ext
+        elif pos[0] == "t" and box.bottom() <= hauteur_pt - ext:
+            haut = -ext
+        haut = max(-ext, min(h_pt - hauteur_pt + ext, haut))
+        img = QPixmap(self.loupe.width(), self.loupe.height())
+        img.fill(self.palette().mid().color())                          # hors de la page : fond gris, comme l'aperçu
+        p = QPainter(img)
+        p.scale(k, k)
+        p.translate(-gauche, -haut)
+        p.fillRect(QRectF(0, 0, w_pt, h_pt), QColor("white"))
+        p.drawPixmap(QRectF(0, 0, w_pt, h_pt), pix, QRectF(pix.rect()))
+        pdf_finish.draw_marks(p, w_pt, h_pt, index + 1, self._total, numbering, None, None)
+        p.end()
+        self.loupe.setPixmap(img)
 
     def _validate(self):
         numbering, watermark = self._read()

@@ -194,7 +194,7 @@ vs.edit_signature(); attendre(300)
 vs.close(); attendre(200)
 
 # ---------- fenêtres de la fenêtre principale ----------
-PRISES["FinishDialog"] = ("14-finitions", lambda d: attendre(700))
+PRISES["FinishDialog"] = ("14-finitions", lambda d: (d.num_group.setChecked(True), d.num_margin.setValue(15.0), attendre(700)))
 w.open_finish_dialog(); attendre(300)
 PRISES["SecurityDialog"] = ("15-securite", lambda d: attendre(300))
 w.open_security_dialog(); attendre(300)

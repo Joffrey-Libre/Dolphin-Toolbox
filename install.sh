@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.211
+# VERSION 0.13.214
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -578,6 +578,14 @@ render_final_window_html() {
     out+="<b><font size='+1' color='#1e6b34'>✅ Installation terminée</font></b><br>"
     out+="<font color='#333333'>${FEATURE_ROWS} entrée(s) ajoutée(s) (clic droit dans Dolphin, imprimante, raccourci)</font>"
     out+="</td></tr></table><br>"
+    if [ "${#PKGS_INTROUVABLES[@]}" -gt 0 ]; then
+        out+="<table width='640' cellspacing='0' cellpadding='8'><tr bgcolor='#fff4e0'><td>"
+        out+="<b><font color='#9a5b00'>⚠ Certains paquets n'ont pas pu être installés</font></b><br>"
+        out+="<font color='#333333'>Introuvables dans vos sources de logiciels : <b>$(printf '%s ' "${PKGS_INTROUVABLES[@]}" | html_escape)</b><br>"
+        out+="Les fonctions qui en dépendent peuvent ne pas marcher. Vérifiez que vos sources de logiciels sont toutes activées "
+        out+="(commande : <code>$(sources_hint)</code>), puis relancez l'installeur : il installera ce qui manque.</font>"
+        out+="</td></tr></table><br>"
+    fi
     out+="<b>Où la trouver</b><br>$feats<br>"
     out+="<b>Où c'est installé</b><br>$(render_locations_html)<br>"
     if [ -n "$report" ]; then
@@ -617,6 +625,12 @@ write_install_report() {
         echo "=== Ce qui a été installé ==="
         printf '%s\n' "$SUMMARY"
         echo
+        if [ "${#PKGS_INTROUVABLES[@]}" -gt 0 ]; then
+            echo "=== Paquets introuvables dans vos sources de logiciels (non installés) ==="
+            printf '%s\n' "${PKGS_INTROUVABLES[@]}"
+            echo "Vérification des sources : $(sources_hint)"
+            echo
+        fi
         echo "=== Où ont été installés les fichiers ==="
         render_locations_text
         echo
@@ -816,7 +830,7 @@ install_system_packages() {
         record_new_packages "${PKGS[@]}"
         progress 10 "Installation des paquets système..."
         pm_refresh
-        pm_install "${PKGS[@]}" &>> "$LOG"
+        pm_install_tolerant "${PKGS[@]}" &>> "$LOG"
         check_step $? "Installation des paquets système"
     fi
 
@@ -3308,6 +3322,40 @@ pm_install() {
     else
         run_sudo dnf install -y "$@"
     fi
+}
+
+# Paquets que les sources de logiciels n'ont pas pu fournir (remplie par pm_install_tolerant).
+PKGS_INTROUVABLES=()
+
+# Comme pm_install, mais un paquet introuvable ne fait plus échouer toute l'étape : si l'installation groupée échoue, on
+# réessaie paquet par paquet, on installe ce qui existe et on note le reste (PKGS_INTROUVABLES, affiché dans le résumé).
+# Échec réel (code 1) seulement si RIEN n'a pu être installé : mauvais mot de passe, réseau coupé, sources inutilisables.
+pm_install_tolerant() {
+    pm_install "$@" && return 0
+    slog "installation groupée en échec : nouvel essai paquet par paquet"
+    local p reussis=0 debut
+    for p in "$@"; do
+        debut=$SECONDS
+        if pm_install "$p"; then
+            reussis=$((reussis + 1))
+        else
+            # Un paquet absent des sources échoue vite. Un échec LENT, c'est le réseau ou un dépôt qui ne répond pas :
+            # inutile de recommencer pour chaque paquet, on s'arrête là (vraie erreur).
+            if [ $((SECONDS - debut)) -gt "${PM_ESSAI_LENT:-45}" ]; then
+                slog "échec lent sur $p : réseau ou dépôts injoignables, abandon"
+                PKGS_INTROUVABLES=()
+                return 1
+            fi
+            PKGS_INTROUVABLES+=("$p")
+            slog "paquet non installé (introuvable dans vos sources de logiciels ?) : $p"
+        fi
+    done
+    [ "$reussis" -gt 0 ]
+}
+
+# Texte (une ligne) qui aide à vérifier les sources de logiciels, selon le gestionnaire de paquets.
+sources_hint() {
+    if [ "$PM" = "apt" ]; then printf '%s' "apt policy"; else printf '%s' "dnf repo list --all"; fi
 }
 
 # Retire exactement ces paquets (jamais de cascade).

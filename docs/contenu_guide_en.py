@@ -74,6 +74,7 @@ only downloads the system packages it requires.</p>
 installation was reported as working by a user. KDE Plasma 6 is required (Dolphin and kdialog). The installer recognises the distribution and adapts
 the package command (<code>dnf</code> or <code>apt</code>) and the package names: for example, for permissions, <code>polkit</code> on Fedora and Mageia, <code>pkexec</code> on Debian and Ubuntu; for encryption, <code>gnupg</code> on Debian and <code>pinentry-qt5</code> or <code>pinentry-qt6</code> on Mageia. Kleopatra is optional: if the distribution’s repository does not offer it, the installation goes on without it and password-only encryption remains possible.</p>
 <p>On Mageia, two components are missing from the repositories: <code>ocrmypdf</code> and <code>PyMuPDF</code>. The PDF editor works without them; only the “OCR” entry of the right-click menu and the profile suggestions in non-editable forms are not offered. For the Video, Audio and CD extraction functions, <code>ffmpeg</code> comes from the “Tainted” repository: enable it in the Mageia Control Center (“Manage software sources”) before installing.</p>
+<p>If a package does not exist in your computer's software sources (possible if some sources are disabled), the installation goes on with everything else: the final summary lists the missing packages and the command to check your sources (<code>dnf repo list --all</code> or <code>apt policy</code>). Once the sources are fixed, run the installer again: it adds what is missing.</p>
 </section>''')
 
     # ───────────────────────── 2. Install

@@ -74,7 +74,7 @@ The **Formulaire** button (main bar, viewer, or right-click on a thumbnail: "Rem
 - the result is a new file, flattened (or left editable, your choice)
 
 #### 🔒 Finishing and security
-- **Finishing**: page numbers, watermark on all pages or only some (live preview), removal of an existing watermark when it is a separate element of the PDF (for your own documents or with the author's consent)
+- **Finishing**: page numbers (font, distance from the edge, larger preview with magnifier), watermark on all pages or only some (live preview), removal of an existing watermark when it is a separate element of the PDF (for your own documents or with the author's consent)
 - **Security**: open password (AES-256), no-print / no-copy / no-edit locks, cleaning of hidden information; a protected PDF is reopened by asking for the password
 - **Compression** and **normalisation to A4** of the final PDF (useful when an imported page has a very different physical size from the rest)
 - **Automatic repair** of PDFs with a damaged structure (5 cascading fallback methods); if none succeeds, the editor refuses to open rather than risk an incorrect page count

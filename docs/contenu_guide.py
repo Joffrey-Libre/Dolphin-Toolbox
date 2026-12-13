@@ -71,6 +71,7 @@ l'installation a été signalée comme fonctionnelle par un utilisateur. Il faut
 la commande de paquets (<code>dnf</code> ou <code>apt</code>) et les noms de paquets : par exemple, pour les droits d'accès, <code>polkit</code> sous Fedora et Mageia, <code>pkexec</code> sous Debian et Ubuntu ; pour le chiffrement, <code>gnupg</code> sous Debian et <code>pinentry-qt5</code> ou <code>pinentry-qt6</code> sous Mageia. Kleopatra est facultatif : si le dépôt de la distribution ne la propose pas, l'installation continue sans elle et le chiffrement par mot de passe seul reste possible.</p>
 <p><b>Debian 13</b> : le composant <code>pkexec</code> n'est pas installé par défaut. Si besoin, l'assistant le signale dans une page jaune avec la commande à copier (<code>sudo apt install pkexec</code>) ; il peut aussi continuer sans, en demandant le mot de passe dans sa propre fenêtre.</p>
 <p>Sous Mageia, deux composants manquent dans les dépôts : <code>ocrmypdf</code> et <code>PyMuPDF</code>. L'éditeur de PDF fonctionne sans eux ; seuls l'entrée « OCR » du clic droit et les suggestions du profil dans les formulaires non éditables ne sont pas proposées. Pour les fonctions Vidéo, Audio et l'extraction de CD, <code>ffmpeg</code> vient du dépôt « Tainted » : activez-le dans le Centre de contrôle Mageia (« Gérer les sources de logiciels ») avant l'installation.</p>
+<p>Si un paquet n'existe pas dans les sources de logiciels de votre ordinateur (c'est possible si certaines sources sont désactivées), l'installation continue avec tout le reste : le résumé final indique les paquets manquants et la commande qui permet de vérifier vos sources (<code>dnf repo list --all</code> ou <code>apt policy</code>). Une fois les sources corrigées, relancez l'installeur : il ajoute ce qui manque.</p>
 </section>''')
 
     # ───────────────────────── 2. Installer
@@ -558,7 +559,7 @@ Sur un scan, la détection dépend de la lecture du texte par l'OCR : un mot mal
 <h2 id="finitions">Finitions : numéros de page et filigrane</h2>
 {fig("14-finitions.png", "La fenêtre « Finitions », avec l'aperçu en direct à droite.", 75)}
 <ul>
-<li><b>Numéroter les pages</b> : position (en bas ou en haut, à gauche, au centre ou à droite), aspect (« 3 », « 3 / 12 »…), taille, première page numérotée.
+<li><b>Numéroter les pages</b> : position (en bas ou en haut, à gauche, au centre ou à droite), aspect (« 3 », « 3 / 12 »…), police, taille, distance du bord de la page (en millimètres : l'aperçu montre aussitôt le numéro monter ou descendre, et une loupe « Zoom sur le numéro » le montre en gros), première page numérotée.
 La case « Compter depuis la première page du document » décide si la page de garde compte dans la numérotation.</li>
 <li><b>Filigrane</b> : un texte (« CONFIDENTIEL », « COPIE »…) avec couleur, visibilité, sens et taille ; sur toutes les pages ou seulement certaines (« 2-4, 7 »).</li>
 <li><b>Retirer le filigrane déjà présent</b> : fonctionne quand le filigrane est un élément séparé du PDF (cas fréquent d'un « BROUILLON » ajouté par un logiciel).
