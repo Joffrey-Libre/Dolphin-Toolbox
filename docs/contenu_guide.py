@@ -575,6 +575,7 @@ S'il est incrusté dans l'image d'un scan, il ne peut pas être retiré propreme
 <li><b>Nettoyer les informations du document</b> : retire le titre, l'auteur, le nom du logiciel utilisé, les dates de création et de modification, et les métadonnées étendues (XMP).
 Le contenu des pages n'est pas modifié.</li>
 </ul>
+<p><b>Toujours, sans rien à cocher</b> : l'éditeur n'exécute jamais les scripts contenus dans un PDF, et il retire à l'enregistrement les <b>actions automatiques dangereuses</b> (lancer un programme, ouvrir une adresse ou exécuter un script toute seule à l'ouverture). Les calculs des champs de formulaire et les liens cliquables sont gardés. Le message de fin indique combien d'actions ont été retirées, s'il y en avait.</p>
 {attention("En cas d'oubli du mot de passe, le fichier ne pourra plus être rouvert, par personne. Le mot de passe n'est enregistré nulle part : ni dans le fichier, ni dans l'éditeur.")}
 <p>Un PDF protégé par un mot de passe se rouvre en le demandant (trois essais).</p>
 <p class="retour"><a href="#sommaire">↑ Sommaire</a></p></section>''')
@@ -586,10 +587,13 @@ La fenêtre s'ouvre sur la page d'où vous venez.</p>
 {fig("17-formulaire.png", "Le remplissage d'un formulaire : champs prévus, profil, signature.")}
 <h2>Deux sortes de formulaires</h2>
 <ul>
-<li><b>Avec champs prévus</b> (texte, cases à cocher, cases rondes, listes, une lettre par case) : cliquez dans un champ et écrivez directement, ou cochez. La touche Tab passe au champ suivant.
+<li><b>Avec champs prévus</b> (texte, cases à cocher, cases rondes, listes, une lettre par case) : cliquez dans un champ et écrivez directement, ou cochez (la barre d'espace coche aussi). La touche Tab passe au champ suivant.
+Les champs sont en <b>bleu clair</b>, celui en cours de saisie est encadré, et les cases « une lettre par case » sont dessinées une à une. Le texte se place comme le prévoit le formulaire (un montant à droite, par exemple) et les cases se cochent avec la marque prévue (✓, ✕, ●…).
 « Surligner les champs » les fait ressortir.</li>
 <li><b>Sans champs</b> (un simple scan) : utilisez « Ajouter du texte » et « Ajouter une croix », puis cliquez sur la page. Le texte se pose où vous voulez ; Alt + flèches affine sa position.</li>
 </ul>
+<p>Les <b>champs obligatoires</b> sont encadrés en rouge tant qu'ils sont vides. En bas de la fenêtre, un compteur indique combien de champs sont remplis, et le bouton <b>Champ vide suivant</b> vous amène au prochain champ à remplir (les obligatoires d'abord).</p>
+<p>Certains formulaires contiennent des <b>calculs automatiques</b> (un total, par exemple) écrits par leur auteur. L'éditeur ne les exécute pas : un total ne se met pas à jour tout seul, tapez-le vous-même. Si vous gardez le formulaire modifiable, ces calculs restent dans le fichier et fonctionnent dans les lecteurs qui les prennent en charge.</p>
 <h2>Profils : ne retapez plus votre adresse</h2>
 <p>Un <b>profil</b> (nom, prénom, nom de naissance, date et lieu de naissance, adresse, code postal, ville, pays, téléphone, e-mail) est enregistré sur l'ordinateur.
 Un clic droit dans un champ propose « Insérer depuis le profil » (et la date du jour).</p>

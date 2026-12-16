@@ -50,6 +50,7 @@ For your own documents, or with the author’s consent.</li>
 <li><b>Clean the document information</b>: removes the title, the author, the name of the software used, the creation and modification dates, and the extended metadata (XMP).
 The content of the pages is not modified.</li>
 </ul>
+<p><b>Always, nothing to tick</b>: the editor never runs the scripts contained in a PDF, and when saving it removes <b>dangerous automatic actions</b> (starting a program, opening an address or running a script by itself on opening). Form field calculations and clickable links are kept. The final message says how many actions were removed, if there were any.</p>
 {attention("If you forget the password, the file can no longer be reopened, by anyone. The password is not saved anywhere: neither in the file nor in the editor.")}
 <p>A password-protected PDF asks for it when reopened (three attempts).</p>
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')
@@ -60,10 +61,13 @@ The window opens on the page you came from.</p>
 {fig("17-formulaire.png", "Filling in a form: fields provided, profile, signature.")}
 <h2>Two kinds of forms</h2>
 <ul>
-<li><b>With fields provided</b> (text, check boxes, round boxes, lists, one letter per box): click in a field and write directly, or tick. The Tab key goes to the next field.
+<li><b>With fields provided</b> (text, check boxes, round boxes, lists, one letter per box): click in a field and write directly, or tick (the space bar ticks too). The Tab key goes to the next field.
+Fields are <b>light blue</b>, the one being filled in is outlined, and “one letter per box” fields are drawn box by box. Text is placed as the form intends (an amount on the right, for example) and boxes are ticked with the intended mark (✓, ✕, ●…).
 “Highlight the fields” makes them stand out.</li>
 <li><b>Without fields</b> (a simple scan): use “Add text” and “Add a cross”, then click on the page. The text is placed where you want; Alt + arrows refines its position.</li>
 </ul>
+<p><b>Required fields</b> are outlined in red while they are empty. At the bottom of the window, a counter shows how many fields are filled in, and the <b>Next empty field</b> button takes you to the next field to fill in (required ones first).</p>
+<p>Some forms contain <b>automatic calculations</b> (a total, for example) written by their author. The editor does not run them: a total does not update by itself, type it yourself. If you keep the form editable, these calculations stay in the file and work in the readers that support them.</p>
 <h2>Profiles: stop retyping your address</h2>
 <p>A <b>profile</b> (name, first name, birth name, date and place of birth, address, postal code, city, country, phone, e-mail) is saved on the computer.
 A right-click in a field offers “Insert from the profile” (and today’s date).</p>

@@ -1,0 +1,14 @@
+[
+ "{} automatic action(s) removed for safety",
+ "Required field.",
+ "Fields filled in: {} of {} — {} required field(s) left",
+ "Fields filled in: {} of {}",
+ "Text fields and lists already filled in (check boxes are not counted).",
+ "Next empty field",
+ "Goes to the next field that is still empty (required fields first).",
+ "⚠ Some packages could not be installed",
+ "Some packages could not be installed",
+ "Not found in your software sources:",
+ "The functions that depend on them may not work. Check that all your software sources are enabled (command:",
+ "), then run the installer again: it will install what is missing."
+]

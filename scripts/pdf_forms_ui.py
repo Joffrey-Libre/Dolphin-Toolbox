@@ -35,8 +35,13 @@ import pdf_forms_engine as E
 
 RENDER_DPI = 110
 BASE_SCALE = 96.0 / 72.0            # 100 % = taille « écran » (96 ppp)
-FIELD_BG = "rgba(255, 235, 140, 120)"
-FIELD_BORDER = "rgba(190, 150, 0, 170)"
+# Couleurs des champs, comme dans les lecteurs de formulaires courants (bleu clair) :
+FIELD_BG = "rgba(205, 220, 255, 150)"         # champ à remplir
+FIELD_BORDER = "rgba(80, 115, 200, 150)"
+FIELD_HOVER = "rgba(185, 205, 255, 190)"      # sous la souris
+FIELD_FOCUS_BG = "rgba(232, 240, 255, 235)"   # champ en cours de saisie
+FIELD_FOCUS = "#2a5bd7"
+FIELD_REQUIRED = "#d23c3c"                    # obligatoire et encore vide
 
 
 def zoom_sequences():
@@ -452,6 +457,19 @@ class SmartEdit(QLineEdit):
         super().__init__(parent)
         self.dialog = dialog
         self.on_delete = on_delete
+        self.comb_cells = 0             # champ « une lettre par case » : nombre de cases à dessiner
+        self.comb_color = QColor(80, 115, 200, 110)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.comb_cells > 1:
+            p = QPainter(self)
+            p.setPen(QPen(self.comb_color, 1))
+            cell = self.width() / self.comb_cells
+            for i in range(1, self.comb_cells):
+                x = int(round(i * cell))
+                p.drawLine(x, 2, x, self.height() - 3)
+            p.end()
 
     def event(self, event):
         # Ctrl+Z / Ctrl+Maj+Z / Ctrl+Y : ceux de la fenêtre (annulent tout, pas à pas), pas ceux du champ
@@ -489,33 +507,61 @@ class SmartMultiEdit(QPlainTextEdit):
 class MarkButton(QAbstractButton):
     """Case à cocher (✕) ou case ronde (●) posée sur le formulaire."""
 
-    def __init__(self, radio=False, parent=None):
+    def __init__(self, radio=False, parent=None, mark=None):
         super().__init__(parent)
         self.radio = radio
+        self.mark = mark or ("circle" if radio else "check")
         self.highlight = True
+        self.required = False
+        self.alert = False              # obligatoire et pas encore rempli (calculé par la fenêtre)
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)      # Tab passe aussi par les cases
+
+    def enterEvent(self, event):
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.update()
+        super().leaveEvent(event)
 
     def paintEvent(self, _event):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if self.highlight:
-            p.setBrush(QColor(255, 235, 140, 120))
-            p.setPen(QPen(QColor(190, 150, 0, 170), 1))
+            fond = QColor(185, 205, 255, 190) if self.underMouse() else QColor(205, 220, 255, 150)
+            if self.hasFocus():
+                bord = QPen(QColor(FIELD_FOCUS), 2)
+            elif self.alert:
+                bord = QPen(QColor(FIELD_REQUIRED), 1.5)
+            else:
+                bord = QPen(QColor(80, 115, 200, 150), 1)
+            p.setBrush(fond)
+            p.setPen(bord)
+            p.drawEllipse(r) if self.radio else p.drawRect(r)
+        elif self.hasFocus():
+            p.setPen(QPen(QColor(FIELD_FOCUS), 2))
             p.drawEllipse(r) if self.radio else p.drawRect(r)
         if self.isChecked():
-            p.setPen(QPen(QColor("#000000"), max(1.2, r.width() * 0.14), Qt.PenStyle.SolidLine,
-                          Qt.PenCapStyle.RoundCap))
-            if self.radio:
-                p.setBrush(QColor("#000000"))
-                p.setPen(Qt.PenStyle.NoPen)
-                p.drawEllipse(r.adjusted(r.width() * 0.25, r.height() * 0.25, -r.width() * 0.25, -r.height() * 0.25))
-            else:
-                a = r.width() * 0.2
-                p.drawLine(QPointF(r.left() + a, r.top() + a), QPointF(r.right() - a, r.bottom() - a))
-                p.drawLine(QPointF(r.right() - a, r.top() + a), QPointF(r.left() + a, r.bottom() - a))
+            p.setPen(QPen(QColor("#000000")))
+            E.draw_mark(p, self.mark, r.left(), r.top(), r.right(), r.bottom())
         p.end()
+
+    def focusInEvent(self, event):
+        self.update()
+        super().focusInEvent(event)
+
+    def focusOutEvent(self, event):
+        self.update()
+        super().focusOutEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Space:                   # espace coche / décoche, comme partout
+            self.click()
+            return
+        super().keyPressEvent(event)
 
 
 class FreeItem(QWidget):
@@ -838,6 +884,12 @@ class FormDialog(QDialog):
 
     def _render(self, pdf_path):
         prefix = os.path.join(self.work_dir, f"formulaire-page{id(self) % 100000}")
+        affiche = os.path.join(self.work_dir, f"formulaire-affichage{id(self) % 100000}.pdf")
+        try:                    # champs d'origine masqués : pas de texte en double sous les champs de saisie
+            if E.copy_for_display(pdf_path, affiche, self.info["fields"]):
+                pdf_path = affiche
+        except Exception:       # noqa: BLE001 — à défaut, on affiche la page telle quelle
+            pass
         subprocess.run(["pdftoppm", "-r", str(RENDER_DPI), "-jpeg", pdf_path, prefix],
                        capture_output=True, timeout=300)
         base = os.path.basename(prefix)
@@ -1011,6 +1063,14 @@ class FormDialog(QDialog):
                                  "figé, il s'affiche et s'imprime pareil partout.")
         self.keep_box.setEnabled(bool(n_fields))
         bottom.addWidget(self.keep_box)
+        bottom.addSpacing(16)
+        self.progress_label = QLabel()
+        self.progress_label.setToolTip("Champs de texte et listes déjà remplis (les cases à cocher ne comptent pas).")
+        bottom.addWidget(self.progress_label)
+        self.next_empty_btn = QPushButton("Champ vide suivant")
+        self.next_empty_btn.setToolTip("Va au prochain champ encore vide (les champs obligatoires d'abord).")
+        self.next_empty_btn.clicked.connect(self.next_empty)
+        bottom.addWidget(self.next_empty_btn)
         bottom.addStretch()
         cancel = QPushButton("Annuler")
         cancel.clicked.connect(self.reject)
@@ -1025,6 +1085,7 @@ class FormDialog(QDialog):
         bottom.addWidget(self.save_grid_btn)
         bottom.addWidget(save)
         layout.addLayout(bottom)
+        self._update_progress()
 
         screen = QApplication.primaryScreen().availableGeometry() if QApplication.primaryScreen() else None
         width = min(980, (screen.width() - 80) if screen else 980)
@@ -1053,7 +1114,8 @@ class FormDialog(QDialog):
                     widget.textChanged.connect(lambda t, w=widget, k=field["key"]: self._sync_text(k, w, t))
                     widget.textChanged.connect(lambda _t, f=field, w=widget, v=view: self.style_field(f, w, v.scale))
             elif kind in ("check", "radio"):
-                widget = MarkButton(radio=(kind == "radio"), parent=view)
+                widget = MarkButton(radio=(kind == "radio"), parent=view, mark=field.get("mark"))
+                widget.required = bool(field.get("required"))
                 widget.setChecked(field["checked"])
                 if kind == "radio":
                     groups.setdefault(field["key"], []).append(widget)
@@ -1072,11 +1134,75 @@ class FormDialog(QDialog):
                 widget.textChanged.connect(self.changed)
             else:
                 widget.textChanged.connect(lambda *_: self.changed())
-            widget.setToolTip(readable_label(field["label"]))
+            # obligatoire (bordure rouge tant qu'il est vide) et compteur « champs remplis »
+            if isinstance(widget, MarkButton):
+                widget.toggled.connect(lambda *_, f=field, w=widget, v=view: self._field_edited(f, w, v))
+            elif isinstance(widget, QComboBox):
+                widget.currentTextChanged.connect(lambda *_, f=field, w=widget, v=view: self._field_edited(f, w, v))
+            else:
+                widget.textChanged.connect(lambda *_, f=field, w=widget, v=view: self._field_edited(f, w, v))
+            tip = readable_label(field["label"])
+            if field.get("required"):
+                tip = (tip + "\n" if tip else "") + "Champ obligatoire."
+            widget.setToolTip(tip)
             widget.show()
             view.fields.append((field, widget))
             self.by_key.setdefault(field["key"], []).append((field, widget))
         self._radio_groups = groups
+
+    # ---- champs remplis / champ vide suivant ----
+    def _fields_to_fill(self):
+        """Champs de texte et listes à remplir, dans l'ordre des pages (les cases à cocher ne comptent pas)."""
+        return [(f, w) for page in self.pages for f, w in page.fields if not isinstance(w, MarkButton)]
+
+    def _field_edited(self, field, widget, view):
+        if field.get("required") and not isinstance(widget, QLineEdit):
+            self.style_field(field, widget, view.scale)
+        self._update_progress()
+
+    def _update_progress(self):
+        if not hasattr(self, "progress_label"):
+            return
+        champs = self._fields_to_fill()
+        remplis = sum(1 for _f, w in champs if self.field_value(w))
+        oblig = sum(1 for f, w in champs if f.get("required") and not self.field_value(w))
+        # cases obligatoires : une case à cocher doit l'être ; un groupe de cases rondes, avoir un choix
+        groupes = {}
+        for page in self.pages:
+            for f, w in page.fields:
+                if isinstance(w, MarkButton):
+                    groupes.setdefault((f["kind"], f["key"] if f["kind"] == "radio" else id(w)), []).append((f, w))
+        for membres in groupes.values():
+            requis = any(f.get("required") for f, _w in membres)
+            vide = not any(w.isChecked() for _f, w in membres)
+            for _f, w in membres:
+                if w.alert != (requis and vide):
+                    w.alert = requis and vide
+                    w.update()
+            oblig += 1 if requis and vide else 0
+        texte = f"Champs remplis : {remplis} sur {len(champs)}"
+        if oblig:
+            texte += " — " + f"{oblig} obligatoire(s) à remplir"
+        self.progress_label.setText(texte)
+        self.progress_label.setVisible(bool(champs))
+        self.next_empty_btn.setVisible(bool(champs))
+        self.next_empty_btn.setEnabled(remplis < len(champs))
+
+    def next_empty(self):
+        """Va au champ vide suivant (après celui en cours), en commençant par les obligatoires."""
+        champs = self._fields_to_fill()
+        vides = [(f, w) for f, w in champs if not self.field_value(w)]
+        if not vides:
+            return
+        actuel = QApplication.focusWidget()
+        ordre = [w for _f, w in champs]
+        depart = ordre.index(actuel) + 1 if actuel in ordre else 0
+        suite = [(f, w) for f, w in vides if ordre.index(w) >= depart] + \
+                [(f, w) for f, w in vides if ordre.index(w) < depart]
+        oblig = [x for x in suite if x[0].get("required")]
+        _f, cible = (oblig or suite)[0]
+        self.scroll.ensureWidgetVisible(cible, 60, 120)
+        cible.setFocus(Qt.FocusReason.TabFocusReason)
 
     # ---- comportement ----
     def set_mode(self, mode):
@@ -1178,10 +1304,23 @@ class FormDialog(QDialog):
         if getattr(self, "mode", "") == "text":
             self.update_cursor()
 
+    @staticmethod
+    def field_value(widget):
+        if isinstance(widget, MarkButton):
+            return widget.isChecked()
+        if isinstance(widget, QPlainTextEdit):
+            return widget.toPlainText().strip()
+        if isinstance(widget, QComboBox):
+            return widget.currentText().strip()
+        return widget.text().strip()
+
     def style_field(self, field, widget, scale):
         highlight = self.highlight_box.isChecked() if hasattr(self, "highlight_box") else True
         bg = FIELD_BG if highlight else "transparent"
         border = FIELD_BORDER if highlight else "transparent"
+        hover = FIELD_HOVER if highlight else "rgba(205, 220, 255, 90)"
+        if field.get("required") and not self.field_value(widget):
+            border = FIELD_REQUIRED                 # obligatoire et encore vide : bordure rouge, même sans surlignage
         px = max(6, int(E.auto_font_size(field) * scale))
         if isinstance(widget, MarkButton):
             widget.highlight = highlight
@@ -1200,14 +1339,23 @@ class FormDialog(QDialog):
             # 6 pixels sur 11 cases) ; la marge droite négative empêche le texte de défiler
             font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, cell - advance)
             widget.setTextMargins(int(round(margin)), 0, -int(round(margin)) - 2, 0)
+            widget.comb_cells = field["maxlen"] if isinstance(widget, SmartEdit) else 0
         elif isinstance(widget, QLineEdit):
+            # alignement prévu par le PDF (montant à droite, code centré…) dès la saisie
+            widget.setAlignment({1: Qt.AlignmentFlag.AlignHCenter, 2: Qt.AlignmentFlag.AlignRight}.get(
+                field.get("align", 0), Qt.AlignmentFlag.AlignLeft) | Qt.AlignmentFlag.AlignVCenter)
             # texte trop long pour le champ : on réduit la police pour qu'il y tienne en entier
             avail = max(10, widget.width() - 4)
             while font.pixelSize() > 6 and QFontMetricsF(font).horizontalAdvance(widget.text()) > avail:
                 font.setPixelSize(font.pixelSize() - 1)
         widget.setFont(font)
-        widget.setStyleSheet(f"QLineEdit, QPlainTextEdit, QComboBox {{ background: {bg}; border: 1px solid {border};"
-                             " padding: 0px; margin: 0px; }")
+        epais = "1.5px" if border == FIELD_REQUIRED else "1px"
+        widget.setStyleSheet(
+            f"QLineEdit, QPlainTextEdit, QComboBox {{ background: {bg}; border: {epais} solid {border};"
+            " padding: 0px; margin: 0px; color: #000000; }"
+            f"QLineEdit:hover, QPlainTextEdit:hover, QComboBox:hover {{ background: {hover}; }}"
+            f"QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ background: {FIELD_FOCUS_BG};"
+            f" border: 2px solid {FIELD_FOCUS}; }}")
 
     def restyle(self):
         for page in self.pages:

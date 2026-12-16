@@ -1,0 +1,14 @@
+[
+ "{} action(s) automatique(s) retirée(s) par sécurité",
+ "Champ obligatoire.",
+ "Champs remplis : {} sur {} — {} obligatoire(s) à remplir",
+ "Champs remplis : {} sur {}",
+ "Champs de texte et listes déjà remplis (les cases à cocher ne comptent pas).",
+ "Champ vide suivant",
+ "Va au prochain champ encore vide (les champs obligatoires d'abord).",
+ "⚠ Certains paquets n'ont pas pu être installés",
+ "Certains paquets n'ont pas pu être installés",
+ "Introuvables dans vos sources de logiciels :",
+ "Les fonctions qui en dépendent peuvent ne pas marcher. Vérifiez que vos sources de logiciels sont toutes activées (commande :",
+ "), puis relancez l'installeur : il installera ce qui manque."
+]

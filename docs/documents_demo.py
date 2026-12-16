@@ -66,11 +66,16 @@ def formulaire(chemin):
     for i, (lib, nom) in enumerate(champs):
         y = 255 - 14 * i
         c.drawString(25 * mm, y * mm + 2, lib + " :")
-        f.textfield(name=nom, x=65 * mm, y=y * mm - 2, width=110 * mm, height=7 * mm, borderStyle="underlined", borderWidth=1, fontSize=10, forceBorder=True)
+        if nom == "cp":                 # code postal : une lettre par case
+            f.textfield(name=nom, x=65 * mm, y=y * mm - 2, width=40 * mm, height=7 * mm, borderWidth=1, fontSize=10,
+                        forceBorder=True, maxlen=5, fieldFlags="comb")
+            continue
+        f.textfield(name=nom, x=65 * mm, y=y * mm - 2, width=110 * mm, height=7 * mm, borderStyle="underlined", borderWidth=1, fontSize=10,
+                    forceBorder=True, fieldFlags="required" if nom == "nom" else "")
     c.drawString(25 * mm, 160 * mm, "J'accepte le règlement intérieur")
-    f.checkbox(name="regl", x=100 * mm, y=158 * mm, size=5 * mm, buttonStyle="check", borderWidth=1, forceBorder=True)
+    f.checkbox(name="regl", x=100 * mm, y=158 * mm, size=5 * mm, buttonStyle="check", borderWidth=1, forceBorder=True, fieldFlags="")
     c.drawString(25 * mm, 148 * mm, "Souhaite recevoir les informations par e-mail")
-    f.checkbox(name="info", x=130 * mm, y=146 * mm, size=5 * mm, buttonStyle="check", borderWidth=1, forceBorder=True)
+    f.checkbox(name="info", x=130 * mm, y=146 * mm, size=5 * mm, buttonStyle="check", borderWidth=1, forceBorder=True, fieldFlags="")
     c.drawString(25 * mm, 120 * mm, "Fait à ____________________, le ____ / ____ / ________        Signature :")
     c.save()
 

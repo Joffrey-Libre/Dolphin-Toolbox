@@ -33,6 +33,7 @@ import pdf_finish
 
 CHECK_FLAG_PUSH = 1 << 16
 FLAG_READONLY = 1
+FLAG_REQUIRED = 1 << 1
 FLAG_MULTILINE = 1 << 12
 FLAG_PASSWORD = 1 << 13
 FLAG_COMB = 1 << 24
@@ -564,6 +565,7 @@ def scan(pdf_path, password=None):
             "key": f.get("fullname") or "", "widget": wref, "page": page,
             "rect": _display_rect(geos[page - 1], rect), "flags": flags,
             "readonly": bool(flags & FLAG_READONLY),
+            "required": bool(flags & FLAG_REQUIRED),
             "label": f.get("alternativename") or f.get("mappingname") or "",
             "align": int(f.get("quadding") or 0),
         }
@@ -587,8 +589,10 @@ def scan(pdf_path, password=None):
             on_names = [n[1:] for n in normal if n != "/Off"] if isinstance(normal, dict) else []
             on = on_names[0] if on_names else "Yes"
             state = str(f.get("annotation", {}).get("appearancestate") or "")
-            field.update(kind="radio" if f.get("isradiobutton") else "check",
-                         on=on, checked=bool(state) and state != "/Off")
+            radio = bool(f.get("isradiobutton"))
+            field.update(kind="radio" if radio else "check",
+                         on=on, checked=bool(state) and state != "/Off",
+                         mark=_mark_style(widget, radio))
         elif f.get("ischoice") or ftype == "/Ch":
             field.update(kind="choice", choices=[_text(c) if str(c).startswith(("u:", "b:")) else str(c)
                                                  for c in f.get("choices") or []],
@@ -610,6 +614,58 @@ def auto_font_size(field):
         return min(field["font_size"] or 10.0, 10.0)
     size = field["font_size"] if field["font_size"] > 0 else height * 0.72
     return max(5.0, min(size, height * 0.9, 14.0))
+
+
+# Style de la coche voulu par le PDF (/MK /CA : un caractère de la police ZapfDingbats)
+MARK_STYLES = {"3": "check", "4": "check", "5": "cross", "6": "cross", "7": "cross", "8": "cross",
+               "l": "circle", "n": "square", "u": "diamond", "H": "star"}
+
+
+def _mark_style(widget, radio):
+    mk = widget.get("/MK") if isinstance(widget, dict) else None
+    ca = _text(mk.get("/CA")) if isinstance(mk, dict) and mk.get("/CA") else ""
+    return MARK_STYLES.get(ca[:1], "circle" if radio else "check")
+
+
+def draw_mark(painter, style, x0, y0, x1, y1):
+    """Dessine la marque d'une case cochée (✓, ✕, ●, ■, ◆, ★) avec la couleur du crayon actuel."""
+    from PyQt6.QtCore import QPointF, QRectF, Qt
+    from PyQt6.QtGui import QBrush, QPen, QPolygonF
+    import math
+    w, h = x1 - x0, y1 - y0
+    color = painter.pen().color()
+    if style == "cross":
+        _draw_cross(painter, x0, y0, x1, y1)
+        return
+    if style == "check":
+        pen = QPen(color)
+        pen.setWidthF(max(0.8, min(w, h) * 0.13))
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPolyline(QPolygonF([QPointF(x0 + w * 0.2, y0 + h * 0.55), QPointF(x0 + w * 0.42, y0 + h * 0.78),
+                                        QPointF(x0 + w * 0.82, y0 + h * 0.22)]))
+        return
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QBrush(color))
+    cx, cy, r = x0 + w / 2, y0 + h / 2, min(w, h) * 0.27
+    if style == "square":
+        painter.drawRect(QRectF(cx - r, cy - r, 2 * r, 2 * r))
+    elif style == "diamond":
+        painter.drawPolygon(QPolygonF([QPointF(cx, cy - r * 1.3), QPointF(cx + r * 1.3, cy),
+                                       QPointF(cx, cy + r * 1.3), QPointF(cx - r * 1.3, cy)]))
+    elif style == "star":
+        pts = []
+        for i in range(10):
+            a = -math.pi / 2 + i * math.pi / 5
+            rr = r * 1.35 if i % 2 == 0 else r * 0.55
+            pts.append(QPointF(cx + rr * math.cos(a), cy + rr * math.sin(a)))
+        painter.drawPolygon(QPolygonF(pts))
+    else:
+        painter.drawEllipse(QRectF(cx - r, cy - r, 2 * r, 2 * r))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(color))
 
 
 def _draw_cross(painter, x0, y0, x1, y1, width_ratio=0.12, inset=0.2):
@@ -642,13 +698,11 @@ def draw_page(painter, fields, values, items):
         kind = field["kind"]
         if kind == "check":
             painter.setPen(QPen(black))
-            _draw_cross(painter, x0, y0, x1, y1)
+            draw_mark(painter, field.get("mark", "check"), x0, y0, x1, y1)
         elif kind == "radio":
             if value == field["on"]:
-                painter.setBrush(QBrush(black))
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.drawEllipse(QRectF(x0 + w * 0.25, y0 + h * 0.25, w * 0.5, h * 0.5))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(black))
+                draw_mark(painter, field.get("mark", "circle"), x0, y0, x1, y1)
                 painter.setPen(QPen(black))
         else:
             text = str(value)
@@ -721,6 +775,28 @@ def _build_overlay(sizes, out_pdf, fields, values, items):
 # ─────────────────────────────────────────────────────────────────────
 # Écriture
 # ─────────────────────────────────────────────────────────────────────
+def copy_for_display(src_pdf, dst_pdf, fields):
+    """Copie du PDF pour l'affichage dans la fenêtre du formulaire : les champs remplissables y sont
+    masqués (leur dessin d'origine ferait doublon sous les vrais champs de saisie posés par-dessus,
+    comme le font les lecteurs de formulaires). Le fichier de l'utilisateur n'est pas touché."""
+    doc = _read_json(src_pdf)
+    objs = doc["qpdf"][1]
+    updates = {}
+    for field in fields:
+        if field.get("readonly"):
+            continue
+        ref = field.get("widget")
+        val = (objs.get("obj:" + ref) or {}).get("value") if ref else None
+        if isinstance(val, dict):
+            val = dict(val)
+            val["/F"] = int(val.get("/F") or 0) | 2          # 2 = annotation cachée
+            updates[ref] = val
+    if not updates:
+        return False
+    _write_update(updates, dst_pdf, src_pdf)
+    return True
+
+
 def _write_update(objs_updates, dst_pdf, src_pdf, extra_args=()):
     update = {"qpdf": [{"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False},
                        {"obj:" + ref: {"value": value} for ref, value in objs_updates.items()}]}
@@ -869,6 +945,14 @@ def fill(src_pdf, dst_pdf, values, items, work_dir, keep_editable=False):
                 step = tmp("aplati.pdf")
                 _strip_forms(current, step)
                 current = step
+        # actions automatiques dangereuses (lancer un programme, script à l'ouverture…) : retirées ;
+        # les scripts de calcul des champs restent (formulaire gardé modifiable)
+        sans_actions = tmp("sans-actions.pdf")
+        try:
+            if pdf_finish.neutralize_actions(current, sans_actions):
+                current = sans_actions
+        except RuntimeError:
+            pass                            # le fichier reste valide : on enregistre quand même
         shutil.copyfile(current, dst_pdf)
     finally:
         for path in temp:

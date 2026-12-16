@@ -420,6 +420,179 @@ def clean_info(src_pdf, dst_pdf):
 
 
 # ─────────────────────────────────────────────────────────────────────
+# 3 ter : actions automatiques dangereuses (toujours, à chaque enregistrement)
+# ─────────────────────────────────────────────────────────────────────
+# L'éditeur n'exécute jamais les scripts d'un PDF. Mais le fichier enregistré peut être
+# rouvert dans un autre lecteur : on retire donc ce qui n'a aucun usage légitime.
+#   - partout : lancer un programme ou ouvrir un fichier (/Launch), importer des données
+#     (/ImportData) ;
+#   - quand l'action part toute seule (ouverture du document ou d'une page, fermeture,
+#     impression, enregistrement, apparition d'un champ) : aussi les scripts, l'ouverture
+#     d'une adresse, l'envoi de données, l'ouverture d'un autre fichier ;
+#   - les scripts généraux du document, sauf dans un formulaire (ils servent souvent aux
+#     calculs de ses champs).
+# Sont gardés : les scripts des champs (calcul d'un total, format d'une date, vérification),
+# les liens et boutons que l'utilisateur choisit de cliquer, l'ouverture sur une page donnée.
+ACTIONS_TOUJOURS = {"/Launch", "/ImportData"}
+ACTIONS_AUTOMATIQUES = ACTIONS_TOUJOURS | {"/JavaScript", "/URI", "/SubmitForm", "/GoToR", "/GoToE",
+                                           "/Rendition", "/RichMediaExecute"}
+DECLENCHEURS_AUTO_ANNOT = {"/PO", "/PC", "/PV", "/PI"}      # apparition / disparition d'une page ou d'un champ
+_REF = re.compile(r"^\d+ \d+ R$")
+
+
+def _type_dict(d):
+    t = d.get("/Type")
+    if t == "/Catalog":
+        return "catalogue"
+    if t == "/Page":
+        return "page"
+    if "/Subtype" in d or t == "/Annot":
+        return "annotation"
+    return "autre"
+
+
+def neutralize_actions(src_pdf, dst_pdf):
+    """Écrit dst_pdf sans les actions dangereuses décrites plus haut. Renvoie le nombre
+    d'éléments retirés (0 : dst_pdf est une simple copie). Lève RuntimeError si le PDF
+    ne peut pas être lu ou réécrit."""
+    res = run_qpdf(["--json=2", "--json-stream-data=none", src_pdf])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture du PDF impossible : " + res.stderr.strip()[-200:])
+    objs = json.loads(res.stdout)["qpdf"][1]
+    root_ref = objs.get("trailer", {}).get("value", {}).get("/Root")
+    modifies = {}                       # clé d'objet → nouvelle valeur (dictionnaire)
+    compte = [0]
+
+    def lire(cle):
+        """Valeur actuelle d'un objet (copie, ou version déjà modifiée)."""
+        if cle in modifies:
+            return modifies[cle]
+        o = objs.get(cle) or {}
+        if isinstance(o.get("value"), dict):
+            return json.loads(json.dumps(o["value"]))
+        if isinstance(o.get("stream"), dict) and isinstance(o["stream"].get("dict"), dict):
+            return json.loads(json.dumps(o["stream"]["dict"]))
+        return None
+
+    def garder_action(valeur, auto, vus):
+        """True si l'action (dictionnaire, référence ou liste) peut rester ; nettoie aussi
+        sa suite (/Next), qui peut cacher une action dangereuse derrière une action anodine."""
+        if isinstance(valeur, list):
+            reste = [v for v in valeur if garder_action(v, auto, vus)]
+            compte[0] += len(valeur) - len(reste)
+            valeur[:] = reste
+            return True
+        cle, d = None, valeur
+        if isinstance(valeur, str) and _REF.match(valeur):
+            cle = "obj:" + valeur
+            if cle in vus:
+                return True
+            vus.add(cle)
+            d = lire(cle)
+        if not isinstance(d, dict):
+            return True
+        if d.get("/S") in (ACTIONS_AUTOMATIQUES if auto else ACTIONS_TOUJOURS):
+            return False
+        if "/Next" in d:
+            n0 = compte[0]
+            if not garder_action(d["/Next"], auto, vus):
+                del d["/Next"]
+                compte[0] += 1
+            elif isinstance(d["/Next"], list) and not d["/Next"]:
+                del d["/Next"]
+            if cle and compte[0] != n0:
+                modifies[cle] = d
+        return True
+
+    def nettoyer(d, contexte, vus):
+        """Nettoie un dictionnaire (et ceux écrits directement dedans). True s'il a changé."""
+        avant = compte[0]
+        if "/A" in d and not garder_action(d["/A"], False, vus):
+            del d["/A"]
+            compte[0] += 1
+        if contexte == "catalogue" and "/OpenAction" in d and not isinstance(d["/OpenAction"], list):
+            if not garder_action(d["/OpenAction"], True, vus):
+                del d["/OpenAction"]
+                compte[0] += 1
+        aa_val, aa_cle = d.get("/AA"), None
+        if isinstance(aa_val, str) and _REF.match(aa_val):
+            aa_cle = "obj:" + aa_val
+            aa_val = lire(aa_cle)
+        if isinstance(aa_val, dict):
+            n0 = compte[0]
+            for declencheur in list(aa_val):
+                auto = contexte in ("catalogue", "page") or declencheur in DECLENCHEURS_AUTO_ANNOT
+                if not garder_action(aa_val[declencheur], auto, vus):
+                    del aa_val[declencheur]
+                    compte[0] += 1
+            if compte[0] != n0:
+                if aa_cle:
+                    modifies[aa_cle] = aa_val
+                elif aa_val:
+                    d["/AA"] = aa_val
+                else:
+                    del d["/AA"]
+        for k, v in list(d.items()):            # dictionnaires écrits directement à l'intérieur
+            if k in ("/A", "/AA", "/OpenAction", "/Next", "/Parent", "/P"):
+                continue
+            for e in (v if isinstance(v, list) else [v]):
+                if isinstance(e, dict):
+                    nettoyer(e, _type_dict(e), vus)
+        return compte[0] != avant
+
+    for cle in list(objs):
+        if cle.startswith("obj:"):
+            d = lire(cle)
+            if isinstance(d, dict) and nettoyer(d, _type_dict(d), set()):
+                modifies[cle] = d
+
+    # scripts généraux du document : gardés seulement dans un formulaire
+    if root_ref:
+        rcle = "obj:" + root_ref
+        cat = lire(rcle) or {}
+        acro = cat.get("/AcroForm")
+        if isinstance(acro, str) and _REF.match(acro):
+            acro = lire("obj:" + acro)
+        champs = acro.get("/Fields") if isinstance(acro, dict) else None
+        if isinstance(champs, str) and _REF.match(champs):
+            champs = (objs.get("obj:" + champs) or {}).get("value")
+        noms, ncle = cat.get("/Names"), None
+        if isinstance(noms, str) and _REF.match(noms):
+            ncle = "obj:" + noms
+            noms = lire(ncle)
+        if not champs and isinstance(noms, dict) and "/JavaScript" in noms:
+            del noms["/JavaScript"]
+            compte[0] += 1
+            if ncle:
+                modifies[ncle] = noms
+            else:
+                cat["/Names"] = noms
+                modifies[rcle] = cat
+
+    if not compte[0]:
+        shutil.copyfile(src_pdf, dst_pdf)
+        return 0
+    maj = {}
+    for cle, valeur in modifies.items():
+        o = objs.get(cle) or {}
+        maj[cle] = {"stream": {"dict": valeur}} if "stream" in o else {"value": valeur}
+    update = {"qpdf": [{"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False}, maj]}
+    json_path = dst_pdf + ".actions.json"
+    try:
+        with open(json_path, "w", encoding="utf-8") as fh:
+            json.dump(update, fh)
+        res = run_qpdf(["--update-from-json=" + json_path, src_pdf, dst_pdf])
+    finally:
+        try:
+            os.remove(json_path)
+        except OSError:
+            pass
+    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
+        raise RuntimeError("retrait des actions automatiques impossible : " + res.stderr.strip()[-200:])
+    return compte[0]
+
+
+# ─────────────────────────────────────────────────────────────────────
 # 3 bis : retirer un filigrane déjà présent dans le document
 # ─────────────────────────────────────────────────────────────────────
 # Ne fonctionne que sur un filigrane « propre », resté un élément séparé du PDF :

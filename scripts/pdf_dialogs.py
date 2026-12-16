@@ -1329,7 +1329,7 @@ class AboutDialog(QDialog):
             "formulaires), à imprimer ou à enregistrer en PDF.<br><br>"
             "<b>Composants utilisés</b><br>"
             "PyQt6, qpdf, Ghostscript, PyMuPDF, poppler, ImageMagick, SANE, Tesseract.<br><br>"
-            "Créé par Joffrey, avec l'aide de Claude (Anthropic).")
+            "Créé par Joffrey Debail, avec l'aide de Claude (Anthropic).")
         text.setWordWrap(True)
         text.setTextFormat(Qt.TextFormat.RichText)
         text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

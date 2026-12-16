@@ -195,7 +195,7 @@ class CreateMixin:
         except Exception as exc:    # noqa: BLE001 - jamais de plantage, jamais de perte
             self._pdf_failure(f"Erreur inattendue pendant la création du PDF : {exc}", exc)
         finally:
-            for suffix in ("", ".cleaned.pdf", ".normalized.pdf", ".compressed.pdf", ".marques.pdf", ".securite.pdf", ".sanswm.pdf"):
+            for suffix in ("", ".cleaned.pdf", ".normalized.pdf", ".compressed.pdf", ".marques.pdf", ".securite.pdf", ".sanswm.pdf", ".sansactions.pdf"):
                 try:
                     os.remove(tmp_path + suffix)
                 except OSError:
@@ -413,6 +413,8 @@ class CreateMixin:
             notes.append("pages numérotées")
         if self.finish_watermark and self.finish_watermark["text"].strip():
             notes.append("filigrane ajouté")
+        if getattr(self, "_actions_removed", 0):
+            notes.append(f"{self._actions_removed} action(s) automatique(s) retirée(s) par sécurité")
         if self.security.get("clean_info"):
             notes.append("informations du document supprimées")
         if self.security.get("password"):
@@ -737,6 +739,21 @@ class CreateMixin:
             if marks:
                 busy.stage("Ajout des numéros / du filigrane...\nMerci de patienter.", *plan["marks"])
                 self._apply_marks_step(output_path, work_dir)
+
+            # actions automatiques dangereuses (lancer un programme, script à l'ouverture…) :
+            # toujours retirées ; un échec ici ne bloque pas l'enregistrement (le fichier reste valide)
+            self._actions_removed = 0
+            if pdf_finish is not None and not print_mode:
+                sans_actions = output_path + ".sansactions.pdf"
+                try:
+                    self._actions_removed = busy.call(pdf_finish.neutralize_actions, output_path, sans_actions)
+                    if self._actions_removed:
+                        os.replace(sans_actions, output_path)
+                except Exception as exc:                         # noqa: BLE001
+                    print(f"[sécurité] retrait des actions automatiques impossible : {exc}", file=sys.stderr)
+                finally:
+                    if os.path.exists(sans_actions):
+                        os.remove(sans_actions)
 
             open_password = None
             if secure:

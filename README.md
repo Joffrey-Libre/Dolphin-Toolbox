@@ -70,7 +70,8 @@ La barre du haut modifie la page (pivoter, redresser, retourner, « Filtres et l
 
 #### 📝 Formulaires
 Bouton **Formulaire** (barre principale, visionneuse, ou clic droit sur une vignette : « Remplir comme formulaire ») pour remplir un cerfa ou tout autre formulaire PDF :
-- champs prévus (texte, cases à cocher, cases rondes, listes, une lettre par case) remplis directement sur la page ; sans champs, texte et croix posés où l'on veut
+- champs prévus (texte, cases à cocher, cases rondes, listes, une lettre par case) remplis directement sur la page, en **bleu clair** comme dans les lecteurs de formulaires : champ en cours encadré, cases « une lettre par case » dessinées, coche au style prévu (✓, ✕, ●…) ; sans champs, texte et croix posés où l'on veut
+- **champs obligatoires** encadrés en rouge tant qu'ils sont vides, compteur « Champs remplis » et bouton **Champ vide suivant**
 - **profil** (nom, adresse…) enregistré sur l'ordinateur et inséré d'un clic droit ; plusieurs personnes (vous, votre famille) avec un mémo libre, import de contacts (.vcf) et bouton « Préremplir »
 - bouton **Signature** pour poser l'une de vos signatures enregistrées
 - le résultat est un nouveau fichier, figé (ou laissé modifiable au choix)
@@ -78,6 +79,7 @@ Bouton **Formulaire** (barre principale, visionneuse, ou clic droit sur une vign
 #### 🔒 Finitions et sécurité
 - **Finitions** : numérotation des pages (police, distance du bord, aperçu agrandi avec loupe), filigrane sur toutes les pages ou seulement certaines (aperçu en direct), retrait d'un filigrane resté élément séparé du PDF (à utiliser sur vos propres documents ou avec l'accord de leur auteur)
 - **Sécurité** : mot de passe d'ouverture (AES 256 bits), interdiction d'imprimer / copier / modifier, nettoyage des informations cachées ; un PDF protégé se rouvre en demandant le mot de passe
+- **Scripts des PDF** : l'éditeur n'exécute jamais le JavaScript d'un PDF, et retire à chaque enregistrement les actions automatiques dangereuses (lancer un programme, script ou adresse qui s'ouvre tout seul) ; les calculs des formulaires et les liens cliquables sont gardés
 - **Compression** et **normalisation au format A4** du PDF final (utile quand une page importée a une taille physique très différente des autres)
 - **Réparation automatique** des PDF à la structure abîmée (5 méthodes de secours en cascade) ; si aucune n'aboutit, l'éditeur refuse d'ouvrir plutôt que de risquer un nombre de pages incorrect
 
@@ -175,6 +177,23 @@ chmod +x install.sh
 Une fenêtre graphique vous guide ensuite : choix des fonctionnalités à installer (case par case), mot de passe administrateur demandé une seule fois pour les paquets système.
 
 Chaque fonctionnalité n'installe que les paquets qui lui sont nécessaires. L'installeur se copie automatiquement dans `~/Logiciels/dolphin-scripts` pour un accès permanent (désinstallation ou ajout de fonctionnalités plus tard).
+
+## 📦 Pourquoi un installeur et pas un paquet ?
+
+Sous Linux, on installe d'habitude un logiciel par le gestionnaire de paquets de sa distribution. La Boîte à outils fait un autre choix, pour trois raisons :
+- **À la carte** : vous cochez les fonctions voulues (PDF, images, vidéo, CD…), et vous pouvez en ajouter ou en retirer plus tard. Un paquet installerait tout d'un bloc.
+- **Une seule version pour plusieurs distributions** (Fedora, Debian/Ubuntu, Mageia) : l'installeur adapte les noms de paquets à chacune, au lieu de maintenir un paquet par distribution et par version.
+- **Composants facultatifs** que les dépôts ne fournissent pas tous (ffmpeg via RPM Fusion sur Fedora, assistant IA local) : ils ne sont installés que si vous les choisissez.
+
+Si quelqu'un souhaite en faire un paquet pour sa distribution, la licence GPL-3.0 le permet.
+
+## 🔍 Ce que fait l'installeur, concrètement
+
+- **Les dépendances passent par le gestionnaire de paquets de votre distribution** (`dnf` ou `apt`), depuis ses dépôts officiels ; la liste est affichée avant l'installation, et le mot de passe administrateur est demandé par le système (polkit). Sur Fedora, le dépôt **RPM Fusion** n'est ajouté que si vous choisissez la vidéo, l'audio ou l'extraction de CD (pour `ffmpeg`).
+- **Les fichiers de la Boîte à outils vont dans votre dossier personnel** (voir le tableau ci-dessous) ; seule l'imprimante virtuelle PDF touche au système : son réglage (`/etc/cups/cups-pdf.conf`, avec sauvegarde), un petit script de notification (`/usr/local/bin/cups-pdf-notify.sh`) et, si votre système utilise AppArmor, une règle qui l'autorise.
+- **Les mises à jour sont vérifiées** : l'empreinte SHA-256 publiée avec chaque version est obligatoire, sinon la mise à jour est refusée.
+- **La désinstallation retire tout ce qui a été ajouté**, fonction par fonction, et un journal daté garde la trace de chaque installation et de chaque retrait.
+- **Le code est lisible** : `install.sh` et le dossier `scripts/` sont des fichiers texte, à lire avant de lancer si vous le souhaitez.
 
 ## 📍 Où s'installe quoi
 
@@ -285,6 +304,6 @@ Projet conçu, dirigé et testé en conditions réelles par **Joffrey** — l'id
 
 ## 📄 Licence
 
-Copyright © 2026 Joffrey.
+Copyright © 2026 Joffrey Debail.
 
 Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier selon les termes de la **licence publique générale GNU, version 3** (GPL-3.0), publiée par la Free Software Foundation. Il est distribué dans l'espoir qu'il soit utile, mais **sans aucune garantie**. Voir le fichier [`LICENSE`](LICENSE).

@@ -68,7 +68,8 @@ The top bar modifies the page (rotate, straighten, flip, "Filtres et luminosité
 
 #### 📝 Forms
 The **Formulaire** button (main bar, viewer, or right-click on a thumbnail: "Remplir comme formulaire") fills in a cerfa or any PDF form:
-- real form fields (text, checkboxes, radio buttons, lists, one-letter-per-box fields) are filled right on the page; without fields, text and crosses can be placed anywhere
+- real form fields (text, checkboxes, radio buttons, lists, one-letter-per-box fields) are filled right on the page, in **light blue** as in form readers: the field being filled is outlined, one-letter-per-box fields are drawn box by box, check boxes use the intended mark (✓, ✕, ●…); without fields, text and crosses can be placed anywhere
+- **required fields** outlined in red while empty, a "fields filled" counter and a **Next empty field** button
 - a **profile** (name, address…) kept on the computer is inserted with a right click; several people (you, your family) with a free-form memo, contact import (.vcf) and a "Préremplir" (prefill) button
 - a **Signature** button places one of your saved signatures
 - the result is a new file, flattened (or left editable, your choice)
@@ -76,6 +77,7 @@ The **Formulaire** button (main bar, viewer, or right-click on a thumbnail: "Rem
 #### 🔒 Finishing and security
 - **Finishing**: page numbers (font, distance from the edge, larger preview with magnifier), watermark on all pages or only some (live preview), removal of an existing watermark when it is a separate element of the PDF (for your own documents or with the author's consent)
 - **Security**: open password (AES-256), no-print / no-copy / no-edit locks, cleaning of hidden information; a protected PDF is reopened by asking for the password
+- **PDF scripts**: the editor never runs a PDF's JavaScript, and on every save it removes dangerous automatic actions (starting a program, a script or address that opens by itself); form calculations and clickable links are kept
 - **Compression** and **normalisation to A4** of the final PDF (useful when an imported page has a very different physical size from the rest)
 - **Automatic repair** of PDFs with a damaged structure (5 cascading fallback methods); if none succeeds, the editor refuses to open rather than risk an incorrect page count
 
@@ -177,6 +179,23 @@ chmod +x install.sh
 A graphical window then guides you through: pick which features to install (checkbox list), admin password requested once for system packages.
 
 Each feature only installs the packages it actually needs. The installer automatically copies itself to `~/Logiciels/dolphin-scripts` for permanent access (to uninstall or add features later).
+
+## 📦 Why an installer and not a package?
+
+On Linux, software is usually installed through the distribution's package manager. The Toolbox makes a different choice, for three reasons:
+- **Pick and choose**: you tick the features you want (PDF, images, video, CD…), and you can add or remove some later. A package would install everything at once.
+- **One version for several distributions** (Fedora, Debian/Ubuntu, Mageia): the installer adapts package names to each one, instead of maintaining one package per distribution and per version.
+- **Optional components** that not all repositories provide (ffmpeg via RPM Fusion on Fedora, local AI assistant): they are installed only if you choose them.
+
+If someone wants to package it for their distribution, the GPL-3.0 license allows it.
+
+## 🔍 What the installer actually does
+
+- **Dependencies go through your distribution's package manager** (`dnf` or `apt`), from its official repositories; the list is shown before installation, and the administrator password is requested by the system (polkit). On Fedora, the **RPM Fusion** repository is added only if you choose video, audio or CD ripping (for `ffmpeg`).
+- **The Toolbox's files go into your home folder** (see the table below); only the virtual PDF printer touches the system: its settings (`/etc/cups/cups-pdf.conf`, with a backup), a small notification script (`/usr/local/bin/cups-pdf-notify.sh`) and, if your system uses AppArmor, a rule that allows it.
+- **Updates are checked**: the SHA-256 checksum published with each version is mandatory, otherwise the update is refused.
+- **Uninstalling removes everything that was added**, feature by feature, and a dated log keeps track of each installation and removal.
+- **The code is readable**: `install.sh` and the `scripts/` folder are text files, which you can read before running them if you wish.
 
 ## 📍 Where things get installed
 
@@ -285,6 +304,6 @@ Project designed, directed, and tested under real conditions by **Joffrey** — 
 
 ## 📄 License
 
-Copyright © 2026 Joffrey.
+Copyright © 2026 Joffrey Debail.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License, version 3** (GPL-3.0), as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but **without any warranty**. See the [`LICENSE`](LICENSE) file.

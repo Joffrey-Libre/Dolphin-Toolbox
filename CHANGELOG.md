@@ -2,6 +2,17 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.215
+
+- Formulaires repensés : champs en bleu clair, obligatoires signalés, compteur et « Champ vide suivant ».
+- Fill-in forms redesigned: light-blue fields, required fields flagged, counter and "Next empty field".
+- Sécurité renforcée : l'éditeur n'exécute jamais le JavaScript d'un PDF et retire les actions automatiques dangereuses ; calculs des formulaires et liens conservés.
+- Stronger security: the editor never runs a PDF's JavaScript and removes dangerous automatic actions; form calculations and links are kept.
+- Installeur expliqué dans le README (pourquoi pas un paquet, ce qu'il fait) ; message « paquets introuvables » traduit en anglais.
+- Installer explained in the README (why not a package, what it does); "packages not found" message translated into English.
+- Captures et mode d'emploi mis à jour.
+- Screenshots and user guide updated.
+
 ## 0.13.214
 
 - Finitions : la distance du numéro de page au bord et sa police se règlent, avec aperçu agrandi et loupe.
