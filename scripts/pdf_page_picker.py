@@ -109,7 +109,7 @@ import projet                # Boîte à outils ou éditeur seul (AppImage) : te
 from pdf_ui import (
     tt, set_tooltip, pump_events, add_info_badge, ask_text, ask_int, Busy, THEME_MODES, load_theme_mode,
     save_theme_mode, apply_theme_mode, theme_colors, _CURRENT, refresh_current_style, current_style,
-    tool_icon, APP_VERSION, erreur_ignoree, fin_du_lancement
+    tool_icon, APP_VERSION, erreur_ignoree
 )
 from pdf_render import _ARRET as _ARRET_RENDU
 from pdf_render import detect_image_dpi, pdf_page_dpi, render_single_page_highres, lancer_preparation
@@ -170,6 +170,26 @@ from pdf_envoi import EnvoiMixin                # Éditeur : envoi du PDF par co
 
 
 from pdf_ordre import OrdreMixin                # Éditeur : liste « Ordre final » (sélection, déplacement des 
+
+
+class _QuestionRelais(QMessageBox):
+    """Question du démarrage qui ne se ferme pas d'elle-même quand on clique sur un bouton :
+    elle reste affichée derrière la fenêtre suivante (voir PdfPagePickerWindow._relayer)."""
+    def attendre(self):
+        """Affiche la question et attend un clic (ou Échap, ou la croix de la fenêtre)."""
+        self._boucle = QEventLoop()
+        self.setEnabled(True)
+        self.show()
+        self._boucle.exec()
+        self.setEnabled(False)          # inactive pendant les fenêtres suivantes
+
+    def done(self, r):
+        """Un bouton a été choisi : on rend la main sans fermer la fenêtre."""
+        boucle = getattr(self, "_boucle", None)
+        if boucle is not None and boucle.isRunning():
+            boucle.exit()
+        else:
+            super().done(r)
 
 
 class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, ImportMixin, QDialog):
@@ -255,24 +275,47 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.origin_was_protected = False   # le fichier ouvert demandait un mot de passe
         self.setStyleSheet(current_style())
 
+    # Curseur « en cours de lancement » de KDE (Wayland) : seule la première fenêtre affichée reçoit le jeton de
+    # lancement de Plasma. Une fenêtre qui s'ouvre ensuite alors qu'aucune fenêtre de l'éditeur n'est active
+    # relance le curseur animé jusqu'à la fin de son délai. Les fenêtres du démarrage (question de départ,
+    # préparation du PDF) servent donc de relais : elles restent ouvertes jusqu'à l'affichage de l'éditeur.
+    def _relayer(self, fenetre):
+        """Garde `fenetre` ouverte jusqu'à l'affichage de l'éditeur (ou la fin du démarrage)."""
+        self._relais.append(fenetre)
+
+    def _fermer_relais(self):
+        """Ferme les fenêtres du démarrage gardées ouvertes."""
+        while self._relais:
+            fenetre = self._relais.pop()
+            fenetre.hide()
+            fenetre.deleteLater()
+
+    def _afficher_editeur(self):
+        """Affiche l'éditeur ; les fenêtres du démarrage se ferment juste après."""
+        QTimer.singleShot(0, self._fermer_relais)
+        self.exec()
+
     def _ask_start_choice(self):
-        """Démarrage sans fichier : 'new', une liste de fichiers choisis, ou None (annulé)."""
+        """Démarrage sans fichier : 'new', une liste de fichiers choisis, ou None (annulé).
+        La question reste affichée derrière les fenêtres suivantes (relais, voir plus haut)."""
+        box = _QuestionRelais(self)
+        box.setWindowTitle("Éditeur de PDF avancé")
+        box.setText("Que voulez-vous faire ?")
+        b_open = box.addButton("Ouvrir un fichier existant…", QMessageBox.ButtonRole.AcceptRole)
+        b_new = box.addButton("Nouveau document", QMessageBox.ButtonRole.ActionRole)
+        b_cancel = box.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(b_open)
+        box.setEscapeButton(b_cancel)
+        self._relayer(box)
         while True:
-            box = QMessageBox(self)
-            box.setWindowTitle("Éditeur de PDF avancé")
-            box.setText("Que voulez-vous faire ?")
-            b_open = box.addButton("Ouvrir un fichier existant…", QMessageBox.ButtonRole.AcceptRole)
-            b_new = box.addButton("Nouveau document", QMessageBox.ButtonRole.ActionRole)
-            box.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
-            box.setDefaultButton(b_open)
-            box.exec()
+            box.attendre()
             clicked = box.clickedButton()
             if clicked is b_new:
                 return "new"
             if clicked is not b_open:
                 return None
             files, _ = QFileDialog.getOpenFileNames(
-                self, "Ouvrir un ou plusieurs fichiers", os.path.expanduser("~"),
+                box, "Ouvrir un ou plusieurs fichiers", os.path.expanduser("~"),
                 "PDF et images (*.pdf *.PDF *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp);;Tous les fichiers (*)")
             if files:
                 return files            # annulé dans l'explorateur : retour à la question
@@ -280,6 +323,14 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
     def load_and_show(self):
         """Prépare les pages (réparation et miniatures), construit la fenêtre et l'affiche.
         Gère aussi les deux autres départs : assemblage de plusieurs fichiers, et document vide."""
+        self._relais = []
+        try:
+            self._preparer_et_afficher()
+        finally:
+            self._fermer_relais()
+
+    def _preparer_et_afficher(self):
+        """Corps de load_and_show."""
         self.work_dir_obj = tempfile.TemporaryDirectory()
         work_dir = self.work_dir_obj.name
         install_dialog_guard(self)
@@ -299,7 +350,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
                 self.select_all_pages()   # tout est coché : prêt à créer le PDF
                 self.mark_saved()
             QTimer.singleShot(0, _import_then_select)
-            self.exec()
+            self._afficher_editeur()
             return
 
         if self.pdf_path is None:
@@ -309,7 +360,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
             if choice is None:
                 return          # « Annuler » au démarrage : on ne crée rien, l'éditeur se ferme
             if choice == "new":
-                name, ok = ask_text(self, "Nouveau document", "Nom du document :", text=NOM_DEFAUT)
+                name, ok = ask_text(self._relais[-1] if self._relais else self, "Nouveau document", "Nom du document :", text=NOM_DEFAUT)
                 if not ok:
                     return
                 name = name.strip().removesuffix(".pdf").replace("/", "-") or NOM_DEFAUT
@@ -317,7 +368,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
                 self._auto_name = (name == NOM_DEFAUT)
                 self.build_ui()
                 self.mark_saved()
-                self.exec()
+                self._afficher_editeur()
                 return
             files = choice
             if len(files) == 1 and files[0].lower().endswith(".pdf"):
@@ -334,7 +385,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
                     self.select_all_pages()
                     self.mark_saved()
                 QTimer.singleShot(0, _import_then_select)
-                self.exec()
+                self._afficher_editeur()
                 return
 
         progress = QProgressDialog("Vérification et préparation du PDF...", None, 0, 0, self)
@@ -343,6 +394,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         progress.setCancelButton(None)
         progress.setMinimumDuration(0)
         progress.show()
+        self._relayer(progress)
         # Force plusieurs passages de la boucle d'événements pour que
         # la fenêtre soit vraiment dessinée à l'écran avant de lancer
         # le traitement potentiellement long qui suit (jusqu'à 5
@@ -367,12 +419,15 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         pump_events(100)
 
         repaired_source, images, mismatch = self.render_pages_robust(self.pdf_path, work_dir)
-        progress.close()
+        # La fenêtre de préparation reste ouverte jusqu'à l'affichage de l'éditeur (relais, voir _relayer) ;
+        # en cas d'erreur, elle est fermée avant le message.
 
         if not images and getattr(self, "_protected_refused", False):
+            progress.close()
             self.reject()          # mot de passe refusé : message déjà donné, on referme sans bruit
             return
         if not images:
+            progress.close()
             QMessageBox.critical(
                 self, "Erreur",
                 "Impossible de générer les aperçus de pages.\n"
@@ -382,6 +437,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
             return
 
         if mismatch:
+            progress.close()
             expected, got = mismatch
             QMessageBox.critical(
                 self, "Nombre de pages incohérent",
@@ -409,7 +465,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.origin_path = os.path.abspath(self.pdf_path)
         self.build_ui()
         self.mark_saved()
-        self.exec()
+        self._afficher_editeur()
 
     def _tool_button(self, text, icon_name, slot, tooltip, role="tool", width=84):
         """Bouton de barre d'outils : icône au-dessus, texte dessous."""
@@ -2177,7 +2233,6 @@ def main():
     # Identité de l'application pour KDE : sans elle, la barre des tâches range l'éditeur avec toute autre fenêtre
     # Python (regroupement sous « python3 », icône du premier ouvert).
     app.setDesktopFileName("editeur-pdf-avance")
-    fin_du_lancement(app)
     icon_path = os.path.expanduser("~/.local/share/icons/pdf-editor-icon.png")
     if os.path.isfile(icon_path):
         app.setWindowIcon(QIcon(icon_path))

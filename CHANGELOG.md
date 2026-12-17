@@ -2,14 +2,17 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.219
+
+- Éditeur : le curseur de lancement de KDE s'arrête dès que la fenêtre s'ouvre.
+- Editor: KDE's launch cursor now stops as soon as the window opens.
+
 ## 0.13.218
 
 - Code nettoyé et réorganisé : un seul code pour la Boîte à outils et l'AppImage.
-- Éditeur : le curseur de lancement de KDE s'arrête dès que la fenêtre s'ouvre.
 - Formulaires : derniers textes traduits en anglais.
 - Mode d'emploi et README : exemple d'un formulaire Cerfa rempli.
 - Code cleaned up and reorganised: one single code base for the Dolphin Toolbox and the AppImage.
-- Editor: KDE's launch cursor now stops as soon as the window opens.
 - Forms: last texts translated into English.
 - User guide and README: example of a filled-in French Cerfa form.
 

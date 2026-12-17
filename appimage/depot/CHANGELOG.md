@@ -2,7 +2,7 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
-## 0.1.18
+## 0.1.19
 
 - Code nettoyé et réorganisé : un seul code pour la Boîte à outils et l'AppImage.
 - Le curseur de lancement de KDE s'arrête dès que la fenêtre s'ouvre.

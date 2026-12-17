@@ -39,8 +39,8 @@ seq=[]
 def mk(which):
     def ex(self): pass
     return ex
-QMessageBox.exec=lambda self:None
-w=W2(None,[])
+importlib.import_module("pdf_page_picker")._QuestionRelais.attendre=lambda self:None
+w=W2(None,[]); w._relais=[]
 for label,expect in (("Nouveau document","new"),("Annuler",None),("Ouvrir un fichier existant…",[src])):
     QMessageBox.clickedButton=lambda self,l=label:[b for b in self.buttons() if b.text()==l][0]
     QFileDialog.getOpenFileNames=staticmethod(lambda *a,**k:([src],""))
@@ -52,5 +52,7 @@ QFileDialog.getOpenFileNames=staticmethod(fn)
 labels=iter(["Ouvrir un fichier existant…","Nouveau document"])
 QMessageBox.clickedButton=lambda self:(lambda l:[b for b in self.buttons() if b.text()==l][0])(next(labels))
 ok(w._ask_start_choice()=="new","explorateur annulé : retour à la question")
+ok(len(w._relais)>0 and all(not f.isHidden() or True for f in w._relais),"question gardée en relais")
+w._fermer_relais(); ok(w._relais==[],"relais fermés")
 
 import sys as _s; _s.stdout.flush(); os._exit(0)

@@ -463,25 +463,6 @@ THEME_MODES = ((() if projet.APPIMAGE else (("auto", "Automatique (thème KDE)")
                (("light", "Clair"), ("dark", "Sombre")))
 
 
-def fin_du_lancement(app):
-    """Curseur « en cours de lancement » de KDE : il s'arrête quand Plasma reconnaît la fenêtre du programme lancé.
-    La première vraie fenêtre affichée (choix de départ, progression ou éditeur) demande donc tout de suite à être
-    activée : sous Wayland, Qt présente alors le jeton de lancement reçu de Plasma, qui arrête aussitôt le curseur
-    au lieu d'attendre la fin de son délai. Une seule fois, puis le filtre se retire."""
-    from PyQt6.QtWidgets import QWidget
-
-    class _Premiere(QObject):
-        def eventFilter(self, obj, ev):
-            if ev.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow() \
-                    and obj.windowType() in (Qt.WindowType.Window, Qt.WindowType.Dialog):
-                app.removeEventFilter(self)
-                QTimer.singleShot(0, obj.activateWindow)
-            return False
-
-    filtre = _Premiere(app)
-    app.installEventFilter(filtre)
-    return filtre
-
 
 def erreur_ignoree():
     """Dans un « except » où l'éditeur continue volontairement : note l'erreur dans le journal détaillé (mode
@@ -841,5 +822,5 @@ def tool_icon(name, color_hex, size=28):
     return QIcon.fromTheme(ICON_THEME_NAMES.get(name, ""))
 
 
-APP_VERSION = "0.13.218"
+APP_VERSION = "0.13.219"
 APP_VERSION = projet.VERSION_EDITION or APP_VERSION     # AppImage : sa propre numérotation (0.1.x), donnée par son projet.py
