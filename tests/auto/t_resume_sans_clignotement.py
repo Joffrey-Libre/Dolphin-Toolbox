@@ -29,7 +29,7 @@ busies=[]; RB=pdf_viewer.Busy
 class B(RB):
     def show(self,text):
         busies.append(text); return super().show(text)
-pdf_viewer.Busy=B
+pdf_viewer.Busy=__import__("pdf_viewer_ia").Busy=B
 seen={}
 pdf_ai_review.SummaryOptionsDialog.exec=lambda self:0          # on s'arrête avant la fenêtre du résumé
 orig=pdf_ai.ai_detect_doc_type

@@ -331,7 +331,8 @@ class _Suivi(QObject):
                     for b in boutons:
                         if b.isDefault() and not b.objectName():
                             b.setObjectName("primary")
-                            b.style().unpolish(b); b.style().polish(b)
+                            b.style().unpolish(b)
+                            b.style().polish(b)
                             break
             except Exception:                            # noqa: BLE001
                 pass

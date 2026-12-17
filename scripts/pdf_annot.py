@@ -42,15 +42,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import QWidget
@@ -59,14 +50,9 @@ try:
     from PyQt6.QtGui import QFont, QFontMetricsF, QPolygonF, QPainterPath, QPainterPathStroker
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 
 from pdf_ui import (
     ICON_SVGS, ICON_THEME_NAMES, THEME_FILE, bg_call,
@@ -352,7 +338,8 @@ def paper_saturation(img):
         px = []
         for y in range(0, qi.height(), sy):
             for x in range(0, qi.width(), sx):
-                c = QColor(qi.pixel(x, y)); hi = max(c.red(), c.green(), c.blue())
+                c = QColor(qi.pixel(x, y))
+                hi = max(c.red(), c.green(), c.blue())
                 px.append((c.red() + c.green() + c.blue(), (hi - min(c.red(), c.green(), c.blue())) / hi if hi else 0.0))
         px.sort()
         top = sorted(v[1] for v in px[int(len(px) * 0.6):])

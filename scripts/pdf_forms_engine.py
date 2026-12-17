@@ -118,10 +118,6 @@ def profiles_protected(path=PROFILES_FILE):
     return os.path.exists(_enc_path(path))
 
 
-def session_unlocked():
-    return _session["password"] is not None
-
-
 def _parse_profiles(raw):
     people = [_clean_person(p, f"Personne {i + 1}") for i, p in enumerate(raw.get("people", []))
               if isinstance(p, dict)]
@@ -149,15 +145,6 @@ def unlock(password, path=PROFILES_FILE):
     return profiles
 
 
-def check_password(password, path=PROFILES_FILE):
-    """Vrai si ce mot de passe ouvre le fichier protégé des profils."""
-    try:
-        _read_protected(path, password)
-        return True
-    except (WrongPassword, OSError):
-        return False
-
-
 def change_password(profiles, old, new, path=PROFILES_FILE):
     """Change le mot de passe des profils après avoir vérifié l'ancien (WrongPassword sinon)."""
     _read_protected(path, old)
@@ -176,7 +163,11 @@ def load_profiles(path=PROFILES_FILE, old_path=OLD_PROFILE_FILE):
             return _parse_profiles(json.load(fh))
     except (OSError, ValueError, AttributeError):
         pass
-    person = new_person("Moi")
+    try:
+        from i18n import tr as _tr
+    except Exception:                                         # noqa: BLE001
+        _tr = str
+    person = new_person(_tr("Moi"))
     try:
         with open(old_path, encoding="utf-8") as fh:
             old = json.load(fh)
@@ -685,7 +676,7 @@ def draw_page(painter, fields, values, items):
     """Dessine sur la page courante les valeurs des champs (liste « fields » de cette page,
     valeurs : {clé: texte / True / export de la case ronde}) puis les éléments libres."""
     from PyQt6.QtCore import QRectF, Qt
-    from PyQt6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPen
+    from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPen
     black = QColor("#000000")
     painter.setPen(QPen(black))
     painter.setBrush(Qt.BrushStyle.NoBrush)

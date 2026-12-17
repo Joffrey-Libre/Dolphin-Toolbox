@@ -57,13 +57,15 @@ def fausse_passe(lots):
     def f(*a, **k):
         ids = []
         for nom, titre in lots.pop(0):
-            pth = f"{d}/{nom}.png"; fausse_page(pth, titre, 14 if "Verso" not in titre else 8)
+            pth = f"{d}/{nom}.png"; fausse_page(pth, titre, 14 if not titre.startswith(("Verso", "Back")) else 8)
             eid = w.next_entry_id; w.next_entry_id += 1
             w.page_entries[eid] = {"thumb_path": pth, "source_path": pth, "source_page": None, "is_image": True, "rotation": 0, "dpi": 300}
             w.add_card_to_grid(eid, pth); ids.append(eid)
         w._last_scan_ids = ids; return True
     return f
-w.perform_scan = fausse_passe([[(f"r{i}", f"Recto {i}") for i in range(1, 5)], [(f"v{i}", f"Verso {i}") for i in range(4, 0, -1)]])
+EN = os.environ.get("DOLPHIN_LANG", "") == "en"
+R, V = ("Front", "Back") if EN else ("Recto", "Verso")
+w.perform_scan = fausse_passe([[(f"r{i}", f"{R} {i}") for i in range(1, 5)], [(f"v{i}", f"{V} {i}") for i in range(4, 0, -1)]])
 def ex(self):
     if self.windowTitle() == "Recto-verso semi-automatique": self.resize(960, 220); attendre(300); photo(self, "27-recto-verso-retourner")
     for b in self.buttons():

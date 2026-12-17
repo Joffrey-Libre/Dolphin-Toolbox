@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.215
+# VERSION 0.13.218
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -169,7 +169,7 @@ retirer_fichiers_obsoletes() {
 if [ "$SCRIPT_DIR" != "$PERSIST_DIR" ]; then
     mkdir -p "$PERSIST_DIR"
     cp -f "${BASH_SOURCE[0]}" "$PERSIST_DIR/install.sh"
-    cp -rf "$SCRIPT_DIR/scripts" "$PERSIST_DIR/"
+    cp -Rf "$SCRIPT_DIR/scripts" "$PERSIST_DIR/"
     retirer_fichiers_obsoletes
     # Mode d'emploi (PDF) : copié à côté de l'installeur, ouvert par le bouton « Mode d'emploi » de l'éditeur
     [ -f "$SCRIPT_DIR/Mode-d-emploi.pdf" ] && cp -f "$SCRIPT_DIR/Mode-d-emploi.pdf" "$PERSIST_DIR/Mode-d-emploi.pdf"
@@ -220,8 +220,8 @@ root_auth() {
 ROOT_WAIT_WIZARD=false
 root_wait_hook() {
     $ROOT_WAIT_WIZARD || return 0
-    local k="" a=""
-    if IFS=$'\t' read -r -t 0.05 -u 8 k a; then
+    local k="" _a=""
+    if IFS=$'\t' read -r -t 0.05 -u 8 k _a; then
         case "$k" in
             CANCEL)    slog "autorisation : annulée dans l'assistant"; return 3 ;;
             AUTHRETRY) slog "autorisation : nouvel essai demandé"; return 4 ;;
@@ -893,6 +893,13 @@ install_dolphin_convert() {
     cp "$SCRIPT_DIR/scripts/projet.py" "$INSTALL_HOME/scripts/dolphin/projet.py"
     cp "$SCRIPT_DIR/scripts/signalement.py" "$INSTALL_HOME/scripts/dolphin/signalement.py"
     cp "$SCRIPT_DIR/scripts/miseajour.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
+    cp "$SCRIPT_DIR/scripts/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_ia.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_ia.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_texte.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_texte.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_gomme.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_gomme.py"
+    cp "$SCRIPT_DIR/scripts/pdf_lot.py" "$INSTALL_HOME/scripts/dolphin/pdf_lot.py"
+    cp "$SCRIPT_DIR/scripts/pdf_envoi.py" "$INSTALL_HOME/scripts/dolphin/pdf_envoi.py"
+    cp "$SCRIPT_DIR/scripts/pdf_ordre.py" "$INSTALL_HOME/scripts/dolphin/pdf_ordre.py"
     cp "$SCRIPT_DIR/scripts/outils_commun.py" "$INSTALL_HOME/scripts/dolphin/outils_commun.py"
     cp "$SCRIPT_DIR/scripts/pdf_print.py" "$INSTALL_HOME/scripts/dolphin/pdf_print.py"
     cp "$SCRIPT_DIR/scripts/scan_tools.py" "$INSTALL_HOME/scripts/dolphin/scan_tools.py"
@@ -1760,6 +1767,13 @@ install_pdf_page_picker() {
     cp "$SCRIPT_DIR/scripts/projet.py" "$INSTALL_HOME/scripts/dolphin/projet.py"
     cp "$SCRIPT_DIR/scripts/signalement.py" "$INSTALL_HOME/scripts/dolphin/signalement.py"
     cp "$SCRIPT_DIR/scripts/miseajour.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
+    cp "$SCRIPT_DIR/scripts/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_ia.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_ia.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_texte.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_texte.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_gomme.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_gomme.py"
+    cp "$SCRIPT_DIR/scripts/pdf_lot.py" "$INSTALL_HOME/scripts/dolphin/pdf_lot.py"
+    cp "$SCRIPT_DIR/scripts/pdf_envoi.py" "$INSTALL_HOME/scripts/dolphin/pdf_envoi.py"
+    cp "$SCRIPT_DIR/scripts/pdf_ordre.py" "$INSTALL_HOME/scripts/dolphin/pdf_ordre.py"
     cp "$SCRIPT_DIR/scripts/outils_commun.py" "$INSTALL_HOME/scripts/dolphin/outils_commun.py"
     cp "$SCRIPT_DIR/scripts/pdf_print.py" "$INSTALL_HOME/scripts/dolphin/pdf_print.py"
     cp "$SCRIPT_DIR/scripts/scan_tools.py" "$INSTALL_HOME/scripts/dolphin/scan_tools.py"
@@ -1832,6 +1846,7 @@ Exec=$INSTALL_HOME/scripts/dolphin/pdf_page_picker.py
 Icon=$INSTALL_HOME/.local/share/icons/pdf-editor-icon.png
 Terminal=false
 Categories=Office;
+StartupWMClass=editeur-pdf-avance
 EOF
         chmod +x "$DESKTOP_DIR/editeur-pdf-avance.desktop"
     fi
@@ -2012,7 +2027,7 @@ CAPTURED_XDG_SESSION_TYPE="${XDG_SESSION_TYPE:-wayland}"
 choose_with_kdialog() {
     local all_on="$1" id group icon title _desc tag on emoji args=() label
     [ "$all_on" = "yes" ] || args+=(__all "☑ TOUT SÉLECTIONNER (valide, la liste se rouvre tout cochée)" off)
-    while IFS=$'\t' read -r id group icon title _desc tag on reason force; do
+    while IFS=$'\t' read -r id group icon title _desc tag on _reason force; do
         [ "$on" = "uninstall" ] && continue        # ligne réservée à la désinstallation
         if [ "$on" = "blocked" ]; then
             [ "$force" = "force" ] || continue     # matériel insuffisant (ex. assistant IA) : non proposé
@@ -2679,6 +2694,8 @@ uninstall_pdf_page_picker() {
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_import.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_accounts.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/projet.py" "$INSTALL_HOME/scripts/dolphin/signalement.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
+    rm -f "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
+    rm -f "$INSTALL_HOME/scripts/dolphin/pdf_viewer_ia.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_texte.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_gomme.py" "$INSTALL_HOME/scripts/dolphin/pdf_lot.py" "$INSTALL_HOME/scripts/dolphin/pdf_envoi.py" "$INSTALL_HOME/scripts/dolphin/pdf_ordre.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_print.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/scan_tools.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/printer_calibration.py"

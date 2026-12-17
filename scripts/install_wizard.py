@@ -35,8 +35,10 @@ except ImportError:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from PyQt6.QtWidgets import (QMessageBox, QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox,
-                             QFrame, QScrollArea, QWidget, QStackedWidget, QProgressBar, QLineEdit)
+from PyQt6.QtWidgets import (
+    QMessageBox, QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QFrame,
+    QScrollArea, QWidget, QStackedWidget, QProgressBar, QLineEdit
+)
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QColor
 import install_choice as ic      # catalogue et pictogrammes (même dossier)

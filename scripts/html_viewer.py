@@ -38,7 +38,9 @@ def run_command(argv):
     bash -c) - aucune chaîne shell n'est jamais reconstruite ni
     interprétée, donc aucun caractère spécial dans un chemin ou nom
     de fichier ne peut être interprété comme une commande."""
-    log_path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "html-viewer-button.log")
+    log_dir = os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache")
+    os.makedirs(log_dir, exist_ok=True)
+    log_path = os.path.join(log_dir, "html-viewer-button.log")
     with open(log_path, "a") as log:
         log.write(f"\n===== Commande lancée =====\n{argv}\n")
         log.flush()

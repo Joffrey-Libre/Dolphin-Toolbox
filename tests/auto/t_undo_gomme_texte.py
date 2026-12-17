@@ -26,7 +26,7 @@ seen=[]
 orig=pdf_ui.ask_edit_text
 def fake(parent,a,on_change,on_size=None):
     on_size(30); seen.append(a["size"]); return a["text"],False,False
-import pdf_viewer; pdf_viewer.ask_edit_text=fake
+import pdf_viewer_texte; pdf_viewer_texte.ask_edit_text=fake
 t=v.annots[0]; v.edit_text_annot(t)
 ok(seen==[30] and v.annots[0]["size"]==30,"taille de police changée depuis la fenêtre de modification")
 v.undo(); QTest.qWait(200); ok(v.annots[0]["size"]==14,"Ctrl+Z remet l'ancienne taille")

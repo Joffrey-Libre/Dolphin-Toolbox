@@ -41,15 +41,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import (
@@ -62,14 +53,10 @@ try:
     from PyQt6.QtPrintSupport import QPrinter
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
 from pdf_ui import pump_events
 from pdf_scanclean import load_preferred_scan_device
@@ -84,7 +71,8 @@ class CalibrationMixin:
         pc = printer_calibration
         title = "Étalonner l'imprimante"
         if pc is None or pdf_print is None or scan_tools is None:
-            QMessageBox.warning(parent, title, "Les modules d'étalonnage sont absents : relancez install.sh.")
+            QMessageBox.warning(parent, title, "Les modules d'étalonnage sont absents : téléchargez de nouveau l'AppImage."
+                                if projet.APPIMAGE else "Les modules d'étalonnage sont absents : relancez install.sh.")
             return False
         if not queue:
             QMessageBox.warning(parent, title, "Choisissez d'abord une imprimante installée.")

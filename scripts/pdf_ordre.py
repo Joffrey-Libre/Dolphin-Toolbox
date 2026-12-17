@@ -1,0 +1,252 @@
+"""Éditeur : liste « Ordre final » (sélection, déplacement des pages, glisser-déposer)."""
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor, QIcon, QPixmap, QTransform
+from PyQt6.QtWidgets import QApplication, QListWidgetItem
+from pdf_ui import Busy, tt, with_page_border
+
+try:
+    import pdf_finish            # numéros, filigrane, mot de passe (module de l'éditeur)
+except ImportError:
+    pdf_finish = None            # sans lui, les boutons Finitions / Sécurité n'apparaissent pas
+
+
+class OrdreMixin:
+    """Méthodes de PdfPagePickerWindow déplacées ici (code inchangé)."""
+
+    def on_page_toggled(self, page_num, checked):
+        """Case d'une page cochée/décochée (Maj + clic : toute une série)."""
+        if self._bulk_update:
+            return
+        # Maj+clic : coche (ou décoche) toute la série entre la dernière page
+        # cliquée et celle-ci, comme dans un gestionnaire de fichiers.
+        anchor = getattr(self, "_range_anchor", None)
+        if (QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
+                and anchor and anchor[0] != page_num
+                and anchor[0] in self.grid_order and page_num in self.grid_order):
+            self._select_range(anchor[0], page_num, anchor[1])
+            return
+        self._range_anchor = (page_num, checked)
+        # grid_order est la seule source d'ordre et n'est JAMAIS
+        # modifiée par une simple case à cocher : une page décochée
+        # puis recochée retrouve donc automatiquement sa place exacte,
+        # sans code spécial pour ça - elle n'a simplement jamais bougé.
+        self.refresh_order_list()
+
+    def _select_range(self, first_id, last_id, state):
+        """Coche ou décoche (selon `state`) toutes les pages de la grille entre
+        deux pages, dans l'ordre d'affichage de la grille, bornes comprises."""
+        i, j = sorted((self.grid_order.index(first_id), self.grid_order.index(last_id)))
+        ids = [e for e in self.grid_order[i:j + 1] if e in self.cards]
+        busy = Busy(self)
+        if len(ids) >= 40:
+            busy.show("Sélection des pages en cours...\nMerci de patienter.")
+        try:
+            self._bulk_update = True
+            try:
+                for eid in ids:
+                    self.cards[eid].checkbox.setChecked(state)
+            finally:
+                self._bulk_update = False
+            self.refresh_order_list()
+        finally:
+            busy.hide()
+
+    def get_visible_order(self):
+        """Sous-liste de self.grid_order limitée aux pages actuellement
+        cochées, dans l'ordre où elles apparaissent dans "Ordre final"
+        - c'est la vraie liste à afficher/exporter."""
+        return [
+            eid for eid in self.grid_order
+            if eid in self.cards and self.cards[eid].checkbox.isChecked()
+        ]
+
+    def move_entry(self, entry_id, target_visible_index):
+        """Échange la position de entry_id avec celle qui occupe
+        actuellement target_visible_index parmi les pages COCHÉES - un
+        échange strict entre les deux, quelle que soit la distance :
+        rien d'autre dans la liste ne bouge. Utilisé aussi bien par
+        ▲/▼ (échange avec la voisine directe) que par le glisser-
+        déposer (échange avec la page déposée dessus, même sur un
+        grand écart) : dans les deux cas, grid_order - la grille ET
+        "Ordre final" - est la seule chose modifiée, donc les deux
+        vues ne peuvent jamais diverger."""
+        if entry_id not in self.grid_order:
+            return
+        visible = [
+            eid for eid in self.grid_order
+            if eid in self.cards and self.cards[eid].checkbox.isChecked()
+        ]
+        if entry_id not in visible or not visible:
+            return
+        target_visible_index = max(0, min(target_visible_index, len(visible) - 1))
+        target_entry = visible[target_visible_index]
+        if target_entry == entry_id:
+            return  # déposée sur elle-même : rien à faire
+        ia = self.grid_order.index(entry_id)
+        ib = self.grid_order.index(target_entry)
+        self.grid_order[ia], self.grid_order[ib] = self.grid_order[ib], self.grid_order[ia]
+        # Seule la page activement déplacée reçoit le repère - pas sa
+        # partenaire d'échange, pour ne pas doubler le nombre de
+        # marquages à chaque action et garder l'affichage lisible.
+        self.explicitly_moved.add(entry_id)
+        self.relayout_grid()
+
+    def refresh_order_list(self):
+        # Retire toute surbrillance existante avant de reconstruire la
+        # liste, plutôt que de compter sur le signal currentItemChanged
+        # pendant order_list.clear() (peu fiable : l'item "previous"
+        # peut déjà être en cours de suppression à ce moment-là).
+        """Reconstruit « Ordre final » d'après les pages cochées, dans l'ordre de la grille."""
+        for card in self.cards.values():
+            card.set_highlighted(False)
+        self.order_list.clear()
+        thumbs_mode = self.order_view_mode == "thumbs"
+        # Numéro de grille de chaque page (le même chiffre que celui
+        # écrit sous sa vignette à gauche) - grid_order étant la seule
+        # source d'ordre désormais, ce numéro est garanti exact à tout
+        # moment, y compris juste après un déplacement.
+        grid_positions = {eid: i for i, eid in enumerate(self.grid_order, start=1)}
+        natural_order = list(self.page_entries.keys())
+        visible = self.get_visible_order()
+        # numéros / filigrane : dessinés aussi sur les vignettes d'« Ordre final »
+        show_marks = bool(pdf_finish and pdf_finish.marks_active(self.finish_numbering, self.finish_watermark))
+        wm_pages, marks_key = None, None
+        if show_marks:
+            wm = self.finish_watermark
+            if wm and wm.get("text", "").strip():
+                wm_pages, err = pdf_finish.parse_page_ranges(wm.get("pages", ""), len(visible))
+                if err:
+                    wm_pages = set()      # plage invalide (pages retirées) : pas de filigrane affiché
+            marks_key = repr((self.finish_numbering, self.finish_watermark, self.normalize_checkbox.isChecked()))
+        for rank, entry_id in enumerate(visible, start=1):
+            src_pos = grid_positions.get(entry_id, "?")
+            original_pos = natural_order.index(entry_id) + 1 if entry_id in natural_order else None
+            moved = (
+                entry_id in self.explicitly_moved
+                and original_pos is not None
+                and original_pos != src_pos
+            )
+            if thumbs_mode:
+                text = f"{rank} · p.{src_pos}"
+            else:
+                text = f"Page {src_pos}"
+            if moved:
+                text += " ⇅"
+            item = QListWidgetItem(text)
+            if thumbs_mode:
+                item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+            if moved:
+                item.setForeground(QColor("#e05555"))
+                item.setToolTip(tt(
+                    f"Page déplacée — occupait la position {original_pos} "
+                    f"dans la grille, se trouve maintenant en position {src_pos}."
+                ))
+            entry = self.page_entries.get(entry_id)
+            if entry:
+                thumb_path = entry.get("thumb_path", "")
+                rot = (entry.get("rotation", 0) or 0) % 360      # « Pivoter » / orientation auto : la vignette suit
+                if show_marks:
+                    key = (thumb_path, rot, rank, len(visible), marks_key)
+                    icon = self._marked_icons.get(key)
+                    if icon is None:
+                        thumb = QPixmap(thumb_path)
+                        if not thumb.isNull() and rot:
+                            thumb = thumb.transformed(QTransform().rotate(rot), Qt.TransformationMode.SmoothTransformation)
+                        if not thumb.isNull():
+                            small = thumb.scaled(144, 192, Qt.AspectRatioMode.KeepAspectRatio,
+                                                 Qt.TransformationMode.SmoothTransformation)
+                            icon = QIcon(with_page_border(
+                                self._marked_thumb(small, entry, rank, len(visible), wm_pages)))
+                            if len(self._marked_icons) > 600:
+                                self._marked_icons.clear()
+                            self._marked_icons[key] = icon
+                else:
+                    icon = self._icon_cache.get((thumb_path, rot))
+                    if icon is None:
+                        thumb = QPixmap(thumb_path)
+                        if not thumb.isNull() and rot:
+                            thumb = thumb.transformed(QTransform().rotate(rot), Qt.TransformationMode.SmoothTransformation)
+                        if not thumb.isNull():
+                            icon = QIcon(with_page_border(thumb.scaled(
+                                144, 192, Qt.AspectRatioMode.KeepAspectRatio,
+                                Qt.TransformationMode.SmoothTransformation
+                            )))
+                            self._icon_cache[(thumb_path, rot)] = icon
+                if icon is not None:
+                    item.setIcon(icon)
+            item.setData(Qt.ItemDataRole.UserRole, entry_id)
+            self.order_list.addItem(item)
+        self._refresh_card_marks(visible, show_marks, wm_pages)
+        self.update_grid_hint()
+        self.create_btn.setEnabled(len(visible) > 0)
+        self.save_btn.setEnabled(len(visible) > 0)
+        self.print_btn.setEnabled(len(visible) > 0)
+        self.odt_btn.setEnabled(len(visible) > 0)
+        self.mail_btn.setEnabled(len(visible) > 0)
+        if self.finish_btn is not None:
+            self.finish_btn.setEnabled(len(visible) > 0)
+        self.update_status()
+
+    def on_order_selection_changed(self, current, previous):
+        """Surligne dans la grille la vignette correspondant à l'élément
+        sélectionné dans \"Ordre final\", et fait défiler la grille
+        jusqu'à elle - sinon rien n'indique visuellement quelle page on
+        est en train de déplacer avec ▲/▼ ou le glisser-déposer."""
+        for card in self.cards.values():
+            card.set_highlighted(False)
+        if current is not None:
+            entry_id = current.data(Qt.ItemDataRole.UserRole)
+            if entry_id in self.cards:
+                card = self.cards[entry_id]
+                card.set_highlighted(True)
+                self.grid_scroll.ensureWidgetVisible(card)
+
+    def move_up(self):
+        """▲ : remonte la page sélectionnée d'une position dans « Ordre final »."""
+        row = self.order_list.currentRow()
+        visible = self.get_visible_order()
+        if row <= 0 or row >= len(visible):
+            return
+        entry_id = visible[row]
+        self.move_entry(entry_id, row - 1)
+        self.refresh_order_list()
+        self.order_list.setCurrentRow(row - 1)
+
+    def move_down(self):
+        """▼ : descend la page sélectionnée d'une position dans « Ordre final »."""
+        row = self.order_list.currentRow()
+        visible = self.get_visible_order()
+        if row < 0 or row >= len(visible) - 1:
+            return
+        entry_id = visible[row]
+        self.move_entry(entry_id, row + 1)
+        self.refresh_order_list()
+        self.order_list.setCurrentRow(row + 1)
+
+    def handle_order_drop(self, entry_id, target_row):
+        """Point d'entrée du glisser-déposé dans \"Ordre final\" (voir
+        OrderListWidget plus bas) - même moteur que ▲/▼ (move_entry),
+        capable en plus d'un déplacement direct sur un grand écart en
+        une seule fois."""
+        visible = self.get_visible_order()
+        if entry_id not in visible:
+            return
+        self.move_entry(entry_id, target_row)
+        self.refresh_order_list()
+        new_visible = self.get_visible_order()
+        if entry_id in new_visible:
+            self.order_list.setCurrentRow(new_visible.index(entry_id))
+
+    def remove_selected_from_order(self):
+        """« Retirer » : décoche la page sélectionnée dans « Ordre final »."""
+        row = self.order_list.currentRow()
+        visible = self.get_visible_order()
+        if row < 0 or row >= len(visible):
+            return
+        page_num = visible[row]
+        # Décochez simplement la case correspondante - on_page_toggled
+        # se charge de rafraîchir "Ordre final" (grid_order n'est pas
+        # touché, la page reprendra sa place exacte si on la recoche).
+        if page_num in self.cards:
+            self.cards[page_num].checkbox.setChecked(False)

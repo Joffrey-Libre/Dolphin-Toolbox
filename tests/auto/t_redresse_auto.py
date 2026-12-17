@@ -8,6 +8,7 @@ from PyQt6.QtGui import QImage, QPainter, QColor, QFont, QTransform
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m
+from pdf_scanclean import detect_skew
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 def page(angle):
     im=QImage(1240,1754,QImage.Format.Format_RGB32); im.fill(QColor("white")); p=QPainter(im); p.setFont(QFont("DejaVu Sans",14)); p.setPen(QColor("black"))
@@ -35,7 +36,7 @@ for _ in range(60):
 new=[w.page_entries[e]["source_path"] for e in ids]
 ok(new[0]!=orig[0] and new[2]!=orig[2],"les deux pages de travers sont redressées")
 ok(new[1]==orig[1],"la page droite n'est pas touchée")
-ang=[m.detect_skew(QImage(w.page_entries[e]["source_path"])) for e in (ids[0],ids[2])]
+ang=[detect_skew(QImage(w.page_entries[e]["source_path"])) for e in (ids[0],ids[2])]
 ok(all(a is None or abs(a)<0.6 for a in ang),f"inclinaison restante faible : {ang}")
 ok(ids[0] in w.modified_entries and ids[1] not in w.modified_entries,"pages marquées modifiées (Restaurer possible)")
 # restaurer

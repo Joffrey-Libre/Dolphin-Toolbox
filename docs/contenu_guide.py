@@ -585,6 +585,7 @@ Le contenu des pages n'est pas modifié.</li>
 <p>Le bouton <b>Formulaire</b> (barre principale, visionneuse, ou clic droit sur une vignette puis « Remplir comme formulaire ») remplit un cerfa ou tout autre formulaire PDF.
 La fenêtre s'ouvre sur la page d'où vous venez.</p>
 {fig("17-formulaire.png", "Le remplissage d'un formulaire : champs prévus, profil, signature.")}
+{fig("18-formulaire-cerfa.png", "Un vrai formulaire Cerfa rempli (valeurs fictives) : champs en bleu clair, une lettre par case, compteur et « Champ vide suivant ».")}
 <h2>Deux sortes de formulaires</h2>
 <ul>
 <li><b>Avec champs prévus</b> (texte, cases à cocher, cases rondes, listes, une lettre par case) : cliquez dans un champ et écrivez directement, ou cochez (la barre d'espace coche aussi). La touche Tab passe au champ suivant.

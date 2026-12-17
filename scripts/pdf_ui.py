@@ -45,15 +45,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import (
@@ -65,8 +56,9 @@ try:
     from PyQt6.QtGui import QFontDatabase
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
 try:
     from PyQt6.QtSvg import QSvgRenderer
@@ -460,28 +452,69 @@ class Busy:
             self.dlg = None
 
 
-# ─────────────────────────────────────────────────────────────────────
-# Thème : suit automatiquement celui de KDE (clair/sombre + couleur
-# d'accent), ou peut être forcé en clair / sombre depuis la barre d'état.
-# Toutes les couleurs de la feuille de style sont DÉDUITES de la palette
-# de l'application : plus aucune couleur de fond codée en dur.
-# ─────────────────────────────────────────────────────────────────────
+# ────────────────────────────────────────────────────────────────────────
+# Thème : clair ou sombre, dans le style maison (Fusion), identique sur toutes les distributions. Au premier
+# lancement, on prend celui que le système annonce (clair/sombre) ; ensuite le choix de la personne est gardé.
+# Toutes les couleurs de la feuille de style sont DÉDUITES de la palette : plus aucune couleur de fond codée en dur.
+# ────────────────────────────────────────────────────────────────────────
 THEME_FILE = os.path.expanduser("~/.config/dolphin-scripts/pdf_editor_theme.txt")
-THEME_MODES = (
-    ("auto", "Automatique (thème KDE)"),
-    ("light", "Clair"),
-    ("dark", "Sombre"),
-)
+# Boîte à outils (KDE) : « Automatique » garde exactement le style et la palette de KDE ; l'AppImage n'a que clair / sombre.
+THEME_MODES = ((() if projet.APPIMAGE else (("auto", "Automatique (thème KDE)"),)) +
+               (("light", "Clair"), ("dark", "Sombre")))
+
+
+def fin_du_lancement(app):
+    """Curseur « en cours de lancement » de KDE : il s'arrête quand Plasma reconnaît la fenêtre du programme lancé.
+    La première vraie fenêtre affichée (choix de départ, progression ou éditeur) demande donc tout de suite à être
+    activée : sous Wayland, Qt présente alors le jeton de lancement reçu de Plasma, qui arrête aussitôt le curseur
+    au lieu d'attendre la fin de son délai. Une seule fois, puis le filtre se retire."""
+    from PyQt6.QtWidgets import QWidget
+
+    class _Premiere(QObject):
+        def eventFilter(self, obj, ev):
+            if ev.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow() \
+                    and obj.windowType() in (Qt.WindowType.Window, Qt.WindowType.Dialog):
+                app.removeEventFilter(self)
+                QTimer.singleShot(0, obj.activateWindow)
+            return False
+
+    filtre = _Premiere(app)
+    app.installEventFilter(filtre)
+    return filtre
+
+
+def erreur_ignoree():
+    """Dans un « except » où l'éditeur continue volontairement : note l'erreur dans le journal détaillé (mode
+    « Enregistrer plus de détails » seulement). Sans effet sinon, et jamais d'exception."""
+    try:
+        import signalement
+        signalement.noter_erreur_ignoree()
+    except Exception:                                         # noqa: BLE001
+        pass
+
+
+def theme_du_systeme():
+    """« dark » si le système annonce un thème sombre, sinon « light » (réponse inconnue comprise)."""
+    try:
+        app = QApplication.instance()
+        if app is not None and app.styleHints().colorScheme() == Qt.ColorScheme.Dark:
+            return "dark"
+    except Exception:
+        pass
+    return "light"
 
 
 def load_theme_mode():
-    """Thème mémorisé : « auto », « light » ou « dark » (auto par défaut)."""
+    """Thème mémorisé. Boîte à outils : « auto » (par défaut), « light » ou « dark ».
+    AppImage : « light » ou « dark » ; sans choix mémorisé (ou ancien choix « auto »), celui du système."""
+    permis = tuple(k for k, _l in THEME_MODES)
+    defaut = permis[0] if not projet.APPIMAGE else None
     try:
         with open(THEME_FILE, encoding="utf-8") as fh:
             value = fh.read().strip()
     except OSError:
-        return "auto"
-    return value if value in ("auto", "light", "dark") else "auto"
+        return defaut or theme_du_systeme()
+    return value if value in permis else (defaut or theme_du_systeme())
 
 
 def save_theme_mode(mode):
@@ -494,11 +527,8 @@ def save_theme_mode(mode):
         pass   # pas grave : le choix ne sera juste pas mémorisé
 
 
-_SYSTEM_LOOK = {"palette": None, "style": None}
-
-
 def _forced_palette(dark):
-    """Palette claire ou sombre utilisée quand le thème est forcé (style Fusion)."""
+    """Palette claire ou sombre (style Fusion)."""
     p = QPalette()
     R = QPalette.ColorRole
     if dark:
@@ -527,19 +557,22 @@ def _forced_palette(dark):
     return p
 
 
+_SYSTEM_LOOK = {"palette": None, "style": None}
+
+
 def apply_theme_mode(app, mode):
-    """"auto" = on garde exactement le style et la palette de KDE ;
-    "light"/"dark" = style Fusion + palette claire/sombre."""
+    """« auto » (Boîte à outils) : on garde exactement le style et la palette de KDE ;
+    sinon style Fusion + palette claire ou sombre (toute valeur autre que « dark » donne le clair)."""
     if _SYSTEM_LOOK["palette"] is None:
         _SYSTEM_LOOK["palette"] = QPalette(app.palette())
         _SYSTEM_LOOK["style"] = app.style().objectName()
-    if mode == "auto":
+    if mode == "auto" and not projet.APPIMAGE:
         if _SYSTEM_LOOK["style"] and app.style().objectName() != _SYSTEM_LOOK["style"]:
             app.setStyle(_SYSTEM_LOOK["style"])
         app.setPalette(_SYSTEM_LOOK["palette"])
-    else:
-        app.setStyle("Fusion")
-        app.setPalette(_forced_palette(mode == "dark"))
+        return
+    app.setStyle("Fusion")
+    app.setPalette(_forced_palette(mode == "dark"))
 
 
 def _mix(a, b, t):
@@ -808,4 +841,5 @@ def tool_icon(name, color_hex, size=28):
     return QIcon.fromTheme(ICON_THEME_NAMES.get(name, ""))
 
 
-APP_VERSION = "0.13.215"
+APP_VERSION = "0.13.218"
+APP_VERSION = projet.VERSION_EDITION or APP_VERSION     # AppImage : sa propre numérotation (0.1.x), donnée par son projet.py

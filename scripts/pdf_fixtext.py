@@ -43,15 +43,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import (
@@ -63,14 +54,9 @@ try:
     from PyQt6.QtGui import QFont, QFontMetricsF, QFontDatabase, QRawFont
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 
 from pdf_ui import (
     Busy, make_font_combo, set_tooltip,
@@ -472,8 +458,8 @@ def fix_words_image(image_path, psm=None):
     if shutil.which("tesseract") is None:
         return []
     try:
-        langs = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=30).stdout.split()
-        lang = "fra" if "fra" in langs else ("eng" if "eng" in langs else None)
+        import ocr_langues
+        lang = ocr_langues.chaine()
         cmd = ["tesseract", image_path, "stdout"] + (["-l", lang] if lang else []) + \
               (["--psm", str(psm)] if psm else []) + ["tsv"]
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=240).stdout
@@ -524,12 +510,15 @@ def erase_patch(img, rect, smooth=0):
             tot = nb = 0
             for a in range(0, n, 3):
                 if across:
-                    x = min(r.right(), r.left() + a); y = r.top() - d if side == 0 else r.bottom() + d
+                    x = min(r.right(), r.left() + a)
+                    y = r.top() - d if side == 0 else r.bottom() + d
                 else:
-                    y = min(r.bottom(), r.top() + a); x = r.left() - d if side == 0 else r.right() + d
+                    y = min(r.bottom(), r.top() + a)
+                    x = r.left() - d if side == 0 else r.right() + d
                 if 0 <= x < W and 0 <= y < H:
                     c = img.pixel(x, y)
-                    tot += (max((c >> 16) & 255, (c >> 8) & 255, c & 255) + min((c >> 16) & 255, (c >> 8) & 255, c & 255)) // 2; nb += 1
+                    tot += (max((c >> 16) & 255, (c >> 8) & 255, c & 255) + min((c >> 16) & 255, (c >> 8) & 255, c & 255)) // 2
+                    nb += 1
             if nb:
                 moy[d] = tot / nb
         if not moy:
@@ -587,11 +576,13 @@ def erase_patch(img, rect, smooth=0):
     for k in range(n):
         if across:
             g = QLinearGradient(0, 0, 0, r.height())
-            g.setColorAt(0.0, before[k]); g.setColorAt(1.0, after[k])
+            g.setColorAt(0.0, before[k])
+            g.setColorAt(1.0, after[k])
             painter.fillRect(QRect(k, 0, 1, r.height()), QBrush(g))
         else:
             g = QLinearGradient(0, 0, r.width(), 0)
-            g.setColorAt(0.0, before[k]); g.setColorAt(1.0, after[k])
+            g.setColorAt(0.0, before[k])
+            g.setColorAt(1.0, after[k])
             painter.fillRect(QRect(0, k, r.width(), 1), QBrush(g))
     painter.end()
     return out
@@ -637,7 +628,8 @@ def _grain_tile(img, rect, ring_light):
     vals = best[1]
     r = 6                                                  # flou en boîte (rayon 6) pour retirer les teintes lentes
     def blur_row(row):
-        n = len(row); acc = [0] * (n + 1)
+        n = len(row)
+        acc = [0] * (n + 1)
         for i, v in enumerate(row):
             acc[i + 1] = acc[i] + v
         return [(acc[min(n, i + r + 1)] - acc[max(0, i - r)]) / (min(n, i + r + 1) - max(0, i - r)) for i in range(n)]
@@ -691,7 +683,9 @@ def erase_blended(img, rect, strength, fill=None):
             for x in range(r.width()):
                 v = buf[base + x]
                 d = amount * drow[x % tw]
-                rr = int(((v >> 16) & 255) + d + 0.5); gg = int(((v >> 8) & 255) + d + 0.5); bb = int((v & 255) + d + 0.5)
+                rr = int(((v >> 16) & 255) + d + 0.5)
+                gg = int(((v >> 8) & 255) + d + 0.5)
+                bb = int((v & 255) + d + 0.5)
                 buf[base + x] = 0xFF000000 | ((0 if rr < 0 else 255 if rr > 255 else rr) << 16) | ((0 if gg < 0 else 255 if gg > 255 else gg) << 8) \
                     | (0 if bb < 0 else 255 if bb > 255 else bb)
     # (1) bords estompés vers l'extérieur, irréguliers (ligne qui ondule, coins arrondis) : un bord droit se voit toujours
@@ -887,7 +881,10 @@ def _erase_fill_color(img, rect):
         bk = buckets.get(m[0])
         if bk is None:
             bk = buckets[m[0]] = [0, 0, 0, 0]
-        bk[0] += 1; bk[1] += m[1]; bk[2] += m[2]; bk[3] += m[3]
+        bk[0] += 1
+        bk[1] += m[1]
+        bk[2] += m[2]
+        bk[3] += m[3]
     if total < 20:
         return ring
     n, r, g, b = max(buckets.values(), key=lambda v: v[0])
@@ -933,7 +930,8 @@ def _fix_sample_colors(img, rect):
         bgr, bgg, bgb = (med([(v >> 16) & 255 for v in ring]), med([(v >> 8) & 255 for v in ring]), med([v & 255 for v in ring]))
         bg = QColor(bgr, bgg, bgb)
     else:
-        bg = QColor("white"); bgr, bgg, bgb = 255, 255, 255
+        bg = QColor("white")
+        bgr, bgg, bgb = 255, 255, 255
     step = max(1, int(math.sqrt(max(1.0, rect.width() * rect.height()) / 60000.0)))
     from collections import Counter
     cnt = Counter(_valeurs(img, max(0, int(rect.left())), min(W, int(rect.right()) + 1),
@@ -948,7 +946,11 @@ def _fix_sample_colors(img, rect):
         sd = sr = sg = sb = k = 0
         for d, r_, g_, b_, n in px:
             u = min(n, reste - k)
-            sd += d * u; sr += r_ * u; sg += g_ * u; sb += b_ * u; k += u
+            sd += d * u
+            sr += r_ * u
+            sg += g_ * u
+            sb += b_ * u
+            k += u
             if k >= reste:
                 break
         if k and sd / k >= 120:
@@ -968,7 +970,10 @@ def font_spaced_name(raw_name):
 
 
 def can_install_fonts():
-    """L'installation automatique n'est proposée que sur Fedora (dnf + pkexec), seul système testé."""
+    """L'installation automatique n'est proposée que sur Fedora (dnf + pkexec), seul système testé, et jamais depuis
+    l'AppImage (l'éditeur n'y modifie pas le système de la personne)."""
+    if os.environ.get("APPIMAGE"):
+        return False
     return os.path.exists("/etc/fedora-release") and shutil.which("dnf") is not None and shutil.which("pkexec") is not None
 
 

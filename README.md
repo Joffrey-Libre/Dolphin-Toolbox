@@ -76,6 +76,8 @@ Bouton **Formulaire** (barre principale, visionneuse, ou clic droit sur une vign
 - bouton **Signature** pour poser l'une de vos signatures enregistrées
 - le résultat est un nouveau fichier, figé (ou laissé modifiable au choix)
 
+![Un formulaire Cerfa rempli dans l'éditeur (valeurs fictives)](screenshots/03-formulaire-cerfa.png)
+
 #### 🔒 Finitions et sécurité
 - **Finitions** : numérotation des pages (police, distance du bord, aperçu agrandi avec loupe), filigrane sur toutes les pages ou seulement certaines (aperçu en direct), retrait d'un filigrane resté élément séparé du PDF (à utiliser sur vos propres documents ou avec l'accord de leur auteur)
 - **Sécurité** : mot de passe d'ouverture (AES 256 bits), interdiction d'imprimer / copier / modifier, nettoyage des informations cachées ; un PDF protégé se rouvre en demandant le mot de passe

@@ -41,15 +41,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtCore import Qt, QProcess, QRect, QRectF
@@ -57,14 +48,9 @@ try:
     from PyQt6.QtGui import qGray
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 
 from pdf_fixtext import (
     erase_fill_color,
@@ -896,7 +882,8 @@ def detect_page_rotation(image_path, work_dir, tag):
     made = []
     try:
         langs = tesseract_langs()
-        lang = "fra" if "fra" in langs else ("eng" if "eng" in langs else None)
+        import ocr_langues
+        lang = ocr_langues.principale(langs)
         p0 = base + "-0.png"
         img.save(p0, "PNG")
         made.append(p0)

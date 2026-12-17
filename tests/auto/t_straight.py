@@ -6,6 +6,8 @@ from PyQt6.QtWidgets import QApplication, QDialog
 from PyQt6.QtGui import QImage
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m
+from pdf_scanclean import detect_skew
+from PyQt6.QtGui import QPixmap, QColor
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 d=tempfile.mkdtemp()
 subprocess.run(["pdftoppm","-r","120","-f","1","-l","1","-png",DATA+"/test_ia.pdf",d+"/p"],check=True)
@@ -30,13 +32,13 @@ m.StraightenDialog.exec=_ex
 v.straighten()
 ok(abs(v.params["angle"]-(-2.9))<0.01,f"angle appliqué à la visionneuse : {v.params['angle']}")
 ok(len(v.history)>=1,"un pas d'annulation")
-baked=v.baked_full(); baked.save(d+"/baked.png"); r=m.detect_skew(QImage(d+"/baked.png"))
+baked=v.baked_full(); baked.save(d+"/baked.png"); r=detect_skew(QImage(d+"/baked.png"))
 ok(r is not None and abs(r)<0.4,f"page enregistrée redressée (reste {r}°)")
 v.reset_params(); ok(abs(v.params["angle"]-(-2.9))<0.01,"« Réinitialiser les réglages » garde le redressement")
 v.undo(); ok(v.params["angle"]==0.0 or abs(v.params["angle"]+2.9)<0.01,"annulation sans erreur")
 v.undo(); ok(v.params["angle"]==0.0,"Annuler remet l'angle à 0")
 # page sans texte
 m.StraightenDialog.detect  # présence
-blank=m.QPixmap(600,800); blank.fill(m.QColor("white")); d2=m.StraightenDialog(v,blank); d2.detect(); ok("non détectée" in d2.status.text(),"page vide : message clair")
+blank=QPixmap(600,800); blank.fill(QColor("white")); d2=m.StraightenDialog(v,blank); d2.detect(); ok("non détectée" in d2.status.text(),"page vide : message clair")
 # Sortie directe, comme le fait main() : la fermeture normale de Python détruit Qt dans un ordre qui plante parfois (SEGV)
 sys.stdout.flush(); os._exit(0)

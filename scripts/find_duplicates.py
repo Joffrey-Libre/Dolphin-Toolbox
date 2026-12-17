@@ -31,7 +31,7 @@ try:
     from PyQt6.QtGui import QPixmap
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
 
@@ -371,7 +371,8 @@ class ResultsWindow(QDialog):
         review_btn.clicked.connect(self.show_review)
         delete_btn = QPushButton("Supprimer la sélection (vers la corbeille)")
         info_bulle(delete_btn, 'Met à la corbeille tous les fichiers cochés (récupérables depuis la corbeille).')
-        delete_btn.setStyleSheet("font-weight: 700; padding: 6px 16px;" + TOOLTIP_QSS); delete_btn.setObjectName("dangerButton")
+        delete_btn.setStyleSheet("font-weight: 700; padding: 6px 16px;" + TOOLTIP_QSS)
+        delete_btn.setObjectName("dangerButton")
         delete_btn.clicked.connect(self.do_delete)
         button_layout.addWidget(cancel_btn)
         button_layout.addWidget(review_btn)

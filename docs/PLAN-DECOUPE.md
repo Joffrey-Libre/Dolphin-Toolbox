@@ -28,6 +28,18 @@ Résultat visé : `pdf_page_picker.py` autour de 1 500 lignes (fenêtre, `main`,
 
 **Situation (mise à jour en 0.13.150)** : le fichier compte encore environ 3 300 lignes ; l'étape 7 (`build_ui`, `combine_pages`) n'est pas faite. Décision : stabiliser d'abord ce qui existe (extraction et gravure de CD notamment) avant de poursuivre le découpage.
 
+**Situation (mise à jour en 0.13.216)** : deuxième découpage fait, sans changer le comportement (mêmes tests, mêmes résultats).
+- ✅ Étape 7 : `build_ui` découpée en `_construire_barre_outils`, `_construire_grille`, `_construire_ordre_final`,
+  `_construire_barre_etat`, `_construire_raccourcis`. Dans la visionneuse, `_build` découpée de la même façon.
+- ✅ `pdf_page_picker.py` (environ 2 200 lignes) : traitements par lots → `pdf_lot.py` (`LotMixin`, avec `combine_pages`),
+  envoi par courriel et conversion ODT → `pdf_envoi.py` (`EnvoiMixin`), ordre final → `pdf_ordre.py` (`OrdreMixin`).
+- ✅ `pdf_viewer.py` (environ 2 460 lignes) : IA et masquage automatique → `pdf_viewer_ia.py` (`IaMixin`),
+  « Corriger le texte » → `pdf_viewer_texte.py` (`TexteMixin`), gomme et outils de zone → `pdf_viewer_gomme.py` (`GommeMixin`).
+- ✅ Un seul code pour la Boîte à outils et l'AppImage : les différences passent par `projet.APPIMAGE`, ce qui est propre à
+  l'AppImage est dans `appimage/` (voir `appimage/LISEZMOI.md`).
+- Reste, à faire au fil des versions : les autres fonctions de plus de 150 lignes (`scan_and_add`, `ask_fix_text`,
+  `_create_pdf_run_inner`, `main` de `cd_rip.py` et `cd_burn.py`…) et les lignes de plus de 120 caractères.
+
 ## Pièges connus
 - **Les tests lisent des noms dans `pdf_page_picker`** (`m.SignatureDialog`, `m.CropPreview`…) : après un déplacement, un nom devenu inutile y est retiré par le nettoyage des imports. Le bloc « noms pour les tests » du fichier les garde ; en ajouter un si `t_*.py` échoue sur `has no attribute`.
 - **Constantes et modules remplacés par les tests** (`SCAN_CANCEL_GRACE_MS`, `pdf_print`…) : même règle, viser chaque module qui en a sa propre copie.

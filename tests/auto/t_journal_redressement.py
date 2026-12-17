@@ -28,7 +28,7 @@ for name,ang in (("penchee",0.8),("droite",0.0)):
 w.start_auto_straighten(ids,feeder=True); t=time.time()
 while time.time()-t<40 and w.page_entries[ids[0]]["source_path"].endswith("penchee.png"): QTest.qWait(200)
 QTest.qWait(1500)
-log=open(m.STRAIGHT_LOG,encoding="utf-8").read(); print(log)
+log=open(__import__("pdf_lot").STRAIGHT_LOG,encoding="utf-8").read(); print(log)
 ok("demande de redressement" in log,"la demande est journalisée")
 ok(f"page {ids[0]} : image" in log and "redressement de" in log and "angle restant mesuré" in log,"page penchée : angle mesuré, décision et angle restant")
 ok(f"page {ids[1]}" in log and "PAS DE REDRESSEMENT" in log,"page droite : raison de l'absence de redressement")

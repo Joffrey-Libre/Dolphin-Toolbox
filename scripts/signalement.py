@@ -47,9 +47,6 @@ TAILLE_MAX_IMAGE = 1600                                                  # px : 
 _deja_propose = [False]
 
 
-def _t(texte):
-    return i18n.tr(texte) if i18n else texte
-
 
 # ---------------------------------------------------------------- collecte (sans interface)
 def _sortie(commande, delai=4):
@@ -484,6 +481,29 @@ def _propre(texte, n=50):
     return "[texte masqué]" if _EXT_FICHIER.search(t) else t
 
 
+def noter_erreur_ignoree():
+    """Mode « Enregistrer plus de détails » seulement : note dans le journal détaillé une erreur que l'éditeur a
+    volontairement passée (type, message rendu anonyme, fichier et ligne), pour aider au diagnostic d'un signalement.
+    À appeler dans un bloc « except ». Ne lève jamais d'exception et n'écrit rien hors du mode détaillé."""
+    try:
+        if not mode_detaille():
+            return
+        import traceback
+        t, e, tb = sys.exc_info()
+        if t is None:
+            return
+        lieu = traceback.extract_tb(tb)[-1] if tb else None
+        ligne = "%s erreur passée : %s: %s" % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), t.__name__,
+                                               anonymiser(str(e))[:200].replace("\n", " "))
+        if lieu:
+            ligne += " (%s:%d, %s)" % (os.path.basename(lieu.filename), lieu.lineno, lieu.name)
+        os.makedirs(DOSSIER_CACHE, exist_ok=True)
+        with open(JOURNAL_DETAIL, "a", encoding="utf-8") as f:
+            f.write(ligne + "\n")
+    except Exception:                                         # noqa: BLE001 - le journal ne doit jamais gêner l'éditeur
+        pass
+
+
 def noter_action(texte):
     _PISTE.append("%s %s" % (datetime.datetime.now().strftime("%H:%M:%S"), texte))
 
@@ -497,7 +517,7 @@ def pister_actions(app):
     clavier (jamais le texte tapé, jamais un nom de fichier). Cette piste n'est écrite nulle part tant qu'il n'y a pas d'erreur."""
     if _espions:                                              # déjà en place : jamais deux fois (chaque action serait notée en double)
         return
-    from PyQt6.QtCore import QEvent, QKeyCombination, QObject, Qt
+    from PyQt6.QtCore import QEvent, QObject, Qt
     from PyQt6.QtGui import QKeySequence
     from PyQt6.QtWidgets import QAbstractButton, QDialog, QMainWindow, QRadioButton
 
@@ -598,7 +618,8 @@ def demarrer_surveillance():
             warnings.simplefilter("always")
 
             def _avertir(m, c, fn, ln, file=None, line=None):
-                d.write("AVERTISSEMENT %s:%s %s\n" % (fn, ln, m)); d.flush()
+                d.write("AVERTISSEMENT %s:%s %s\n" % (fn, ln, m))
+                d.flush()
             warnings.showwarning = _avertir
 
             def _message_qt(mode, ctx, msg):                 # doit renvoyer None et ne jamais lever (sinon PyQt lève « invalid result type »)

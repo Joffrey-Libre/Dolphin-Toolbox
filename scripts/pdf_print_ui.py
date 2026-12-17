@@ -43,15 +43,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QProgressDialog
@@ -61,16 +52,11 @@ try:
     from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
-from pdf_ui import pump_events, Busy
+from pdf_ui import pump_events, Busy, erreur_ignoree
 try:
     from i18n import tr as _tr
 except ImportError:
@@ -305,7 +291,7 @@ class PrintMixin:
             try:
                 printer.setPageMargins(QMarginsF(0, 0, 0, 0), QPageLayout.Unit.Millimeter)
             except Exception:                           # noqa: BLE001 - une imprimante qui refuse garde ses marges
-                pass
+                erreur_ignoree()
 
     def _paint_fitted(self, painter, printer, pix, fill=False):
         """Dessine l'image sur la page courante de l'imprimante, centrée et

@@ -1,0 +1,61 @@
+# Éditeur de PDF avancé
+
+**[🇬🇧 English version](README.en.md)**
+
+Un éditeur de PDF complet **en un seul fichier** (AppImage), pour toutes les distributions Linux récentes et tous les bureaux (GNOME, Cinnamon, Xfce, KDE…). Rien à installer pour l'éditeur lui-même : vous le téléchargez, vous le lancez.
+
+Sous KDE Plasma, la **[Boîte à outils Dolphin](https://github.com/Joffrey-Libre/Dolphin-Toolbox)** intègre le même éditeur au clic droit de Dolphin et ajoute d'autres outils.
+
+## Ce qu'il sait faire
+
+Organiser, nettoyer, annoter, remplir et protéger vos PDF dans une seule fenêtre : miniatures et réordonnancement des pages, import de PDF, d'images et de documents, numérisation au scanner, fusion recto/verso, filtres et redressement des scans, rognage, gomme, surlignage, stylo, texte, signature, tampon, correction de texte, masquage, numérotation des pages, compression, protection par mot de passe, impression, conversion en ODT, reconnaissance de texte (OCR) en français, en anglais et en une quarantaine d'autres langues.
+
+![Un formulaire Cerfa rempli dans l'éditeur (valeurs fictives)](screenshots/formulaire-cerfa.png)
+
+Le détail, illustré, est dans le **mode d'emploi** (PDF, français et anglais), inclus dans l'AppImage et disponible avec chaque version.
+
+## Télécharger et lancer
+
+1. Téléchargez le fichier `Editeur-PDF-avance-X.Y.Z-x86_64.AppImage` depuis la [page des versions](../../releases), avec son fichier `.sha256`.
+2. Vérifiez-le (facultatif, recommandé), dans le dossier du téléchargement :
+   ```
+   sha256sum -c Editeur-PDF-avance-X.Y.Z-x86_64.AppImage.sha256
+   ```
+3. Rendez-le exécutable : clic droit → Propriétés → Permissions → « Autoriser l'exécution » (sous Linux Mint : « Autoriser l'exécution du fichier comme un programme »), ou :
+   ```
+   chmod +x Editeur-PDF-avance-X.Y.Z-x86_64.AppImage
+   ```
+4. Double-cliquez dessus, ou lancez-le dans un terminal.
+
+Mise à jour : une fois par jour au plus, l'éditeur regarde sur GitHub si une version plus récente existe et l'annonce par un bandeau ; le bouton **Télécharger** récupère le nouveau fichier dans le dossier de votre choix en vérifiant son empreinte, et vous remplacez ensuite l'ancien fichier vous-même. Rien n'est téléchargé sans votre clic, et la vérification se désactive dans « À propos » (F1). Ce système n'existe qu'à partir de la 0.1.14 : avant, téléchargez la nouvelle version à la main.
+
+## Premier lancement
+
+Un assistant détecte ce que votre ordinateur possède déjà (LibreOffice, scanner SANE, impression CUPS, langues de reconnaissance de texte) et ne propose d'ajouter que ce qui manque, depuis les dépôts officiels de votre distribution. C'est **facultatif** et cela demande **votre mot de passe administrateur**, demandé par le système lui-même (polkit). Le bouton **Désinstaller…** retire ensuite les composants ajoutés et/ou l'éditeur, avec un journal lisible. Vos documents ne sont jamais touchés.
+
+## Distributions
+
+L'AppImage demande une distribution récente (bibliothèque système glibc 2.38 ou plus) : Ubuntu 24.04 et dérivées (Linux Mint 22, Zorin OS, Kubuntu…), Debian 13, Fedora 39 ou plus, openSUSE Leap 16, Mageia 10, Arch Linux et Manjaro. Elle ne démarre pas sur les systèmes plus anciens (Debian 12, Ubuntu 22.04, Linux Mint 21…).
+
+Testée par l'auteur sur Fedora 44, Debian 13, Kubuntu 26.04, Mageia 10, Manjaro, openSUSE Leap 16.1, Linux Mint 22.3 et Zorin OS 18 ; par des utilisateurs sur Linux Mint 23, LMDE 7 et openSUSE Tumbleweed. L'installation automatique des composants fonctionne sur les familles Fedora, Debian/Ubuntu, Mageia, openSUSE et Arch ; ailleurs, l'assistant affiche la liste à installer vous-même.
+
+## Ce qui n'est pas inclus
+
+- L'**assistant IA** (réservé à la Boîte à outils complète).
+- Le **menu clic droit de Dolphin** : c'est le rôle de la Boîte à outils Dolphin.
+
+## Sécurité
+
+L'éditeur n'exécute jamais les scripts contenus dans un PDF et retire à l'enregistrement les actions automatiques dangereuses (lancer un programme, script à l'ouverture…). Voir [`SECURITY.md`](SECURITY.md). Pour signaler un problème de sécurité, utilisez l'onglet **Security** du dépôt.
+
+## Construire l'AppImage soi-même
+
+Voir [`construire_appimage.md`](construire_appimage.md) et le script `construire_appimage.py`. Les tests automatiques sont dans `tests/auto` (`bash tests/auto/run_all.sh`).
+
+## Licence
+
+Copyright © 2026 Joffrey Debail.
+
+Ce programme est un logiciel libre : vous pouvez le redistribuer et/ou le modifier selon les termes de la **licence publique générale GNU, version 3** (GPL-3.0), publiée par la Free Software Foundation. Il est distribué dans l'espoir qu'il soit utile, mais **sans aucune garantie**. Voir [`LICENSE`](LICENSE).
+
+Les composants libres d'autres auteurs embarqués dans l'AppImage, leurs licences et l'endroit où trouver leurs sources sont listés dans [`LICENCES-ET-SOURCES.md`](LICENCES-ET-SOURCES.md).

@@ -74,6 +74,8 @@ The **Formulaire** button (main bar, viewer, or right-click on a thumbnail: "Rem
 - a **Signature** button places one of your saved signatures
 - the result is a new file, flattened (or left editable, your choice)
 
+![A French Cerfa form filled in with the editor (fictitious values)](screenshots/03-formulaire-cerfa.png)
+
 #### 🔒 Finishing and security
 - **Finishing**: page numbers (font, distance from the edge, larger preview with magnifier), watermark on all pages or only some (live preview), removal of an existing watermark when it is a separate element of the PDF (for your own documents or with the author's consent)
 - **Security**: open password (AES-256), no-print / no-copy / no-edit locks, cleaning of hidden information; a protected PDF is reopened by asking for the password

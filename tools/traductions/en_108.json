@@ -1,0 +1,14 @@
+[
+ "Person:",
+ "Me",
+ "Change",
+ "New password:",
+ "Zoom:",
+ "Plate in the current format, for example AB-123-CD.",
+ "The new password must be at least {} characters long ({} so far).",
+ "Downloading version %s: %s MB of %s MB",
+ "Downloading version %s: %s MB received",
+ "Version {}",
+ "A complete PDF editor, for all Linux distributions.",
+ "Images: conversions (PNG, JPG, WEBP, GIF, ICO), resizing, contact sheet, straight from the right-click menu."
+]

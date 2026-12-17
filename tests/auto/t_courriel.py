@@ -17,7 +17,7 @@ calls=[]
 class P:
     def __init__(self,args,**k): calls.append(args)
 import subprocess as _sp; _real=_sp.Popen
-m.subprocess=type('S',(),{'Popen':P,'run':staticmethod(_sp.run),'DEVNULL':_sp.DEVNULL,'PIPE':_sp.PIPE,'STDOUT':_sp.STDOUT,'TimeoutExpired':_sp.TimeoutExpired,'CalledProcessError':_sp.CalledProcessError,'SubprocessError':_sp.SubprocessError,'check_output':staticmethod(_sp.check_output),'call':staticmethod(_sp.call)})
+m.subprocess=__import__("pdf_envoi").subprocess=type('S',(),{'Popen':P,'run':staticmethod(_sp.run),'DEVNULL':_sp.DEVNULL,'PIPE':_sp.PIPE,'STDOUT':_sp.STDOUT,'TimeoutExpired':_sp.TimeoutExpired,'CalledProcessError':_sp.CalledProcessError,'SubprocessError':_sp.SubprocessError,'check_output':staticmethod(_sp.check_output),'call':staticmethod(_sp.call)})
 m.shutil.which=lambda n: "/usr/bin/xdg-email" if n=="xdg-email" else None
 w.send_by_mail(); app.processEvents()
 ok(len(calls)==1 and calls[0][0].endswith("xdg-email"),"xdg-email lancé une seule fois")

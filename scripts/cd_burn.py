@@ -68,7 +68,8 @@ def lister_audio(chemins):
     res = []
     for t in trouves:
         if t not in vus:
-            vus.add(t); res.append(t)
+            vus.add(t)
+            res.append(t)
     return res
 
 
@@ -175,7 +176,8 @@ def chercher_album(artiste, album, nb_pistes, ouvrir=None, dormir=time.sleep):
         for a in cd_rip.albums_possibles({"releases": [det]} if det else {}, nb_pistes):
             cle = (a["artiste"].lower(), a["album"].lower(), a["annee"])
             if cle not in vus:
-                vus.add(cle); resultats.append(a)
+                vus.add(cle)
+                resultats.append(a)
     return resultats
 
 
@@ -431,7 +433,8 @@ def creer_pochette_pdf(chemin, infos, pistes, pochette=None):
         """Dessine `source` pour couvrir `r` entièrement (recadrage centré)."""
         k = max(r.width() / source.width(), r.height() / source.height())
         w, h = source.width() * k, source.height() * k
-        p.save(); p.setClipRect(r)
+        p.save()
+        p.setClipRect(r)
         p.drawImage(QRectF(r.center().x() - w / 2, r.center().y() - h / 2, w, h), source)
         p.restore()
 
@@ -448,7 +451,10 @@ def creer_pochette_pdf(chemin, infos, pistes, pochette=None):
     else:
         p.fillRect(avant, QColor("#2b2f36"))
         p.setPen(QColor("white"))
-        f = QFont(); f.setPointSizeF(24); f.setBold(True); p.setFont(f)
+        f = QFont()
+        f.setPointSizeF(24)
+        f.setBold(True)
+        p.setFont(f)
         p.drawText(avant.adjusted(10 * mm, 0, -10 * mm, 0), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, "%s\n%s" % (titre, artiste))
 
     # --- dos (liseré de 6 mm de chaque côté pour la tranche)
@@ -463,10 +469,15 @@ def creer_pochette_pdf(chemin, infos, pistes, pochette=None):
         p.fillRect(dos, QColor("#2b2f36"))
     p.setPen(QColor("black") if claire else QColor("white"))
     zone = rect(15 + 6 + 4, 145 + 6, 150 - 2 * 6 - 8, 118 - 12)
-    f = QFont(); f.setPointSizeF(13); f.setBold(True); p.setFont(f)
+    f = QFont()
+    f.setPointSizeF(13)
+    f.setBold(True)
+    p.setFont(f)
     fm = QFontMetricsF(f, ecrit)
     p.drawText(QPointF(zone.left(), zone.top() + fm.ascent()), fm.elidedText(titre, Qt.TextElideMode.ElideRight, zone.width()))
-    f2 = QFont(); f2.setPointSizeF(9.5); p.setFont(f2)
+    f2 = QFont()
+    f2.setPointSizeF(9.5)
+    p.setFont(f2)
     fm2 = QFontMetricsF(f2, ecrit)
     p.drawText(QPointF(zone.left(), zone.top() + fm.height() + fm2.ascent()), fm2.elidedText(artiste, Qt.TextElideMode.ElideRight, zone.width()))
     liste_haut = zone.top() + fm.height() + fm2.height() + 3 * mm
@@ -475,7 +486,9 @@ def creer_pochette_pdf(chemin, infos, pistes, pochette=None):
     lignes = math.ceil(n / colonnes)
     dispo = zone.bottom() - liste_haut
     pt = max(5.5, min(10.0, dispo / mm / (lignes * 1.3 * 0.3528)))
-    f3 = QFont(); f3.setPointSizeF(pt); p.setFont(f3)
+    f3 = QFont()
+    f3.setPointSizeF(pt)
+    p.setFont(f3)
     fm3 = QFontMetricsF(f3, ecrit)
     larg_col = zone.width() / colonnes
     for i, t in enumerate(pistes):
@@ -488,7 +501,9 @@ def creer_pochette_pdf(chemin, infos, pistes, pochette=None):
         p.drawText(QPointF(x + fm3.horizontalAdvance("00  "), y), fm3.elidedText(t.get("titre") or (cd_rip.PISTE + " %02d") % (i + 1), Qt.TextElideMode.ElideRight, maxi))
         p.drawText(QPointF(x + larg_col - fm3.horizontalAdvance(duree) - (6 * mm if colonnes > 1 else 0), y), duree)
     # tranches : titre écrit à la verticale
-    f4 = QFont(); f4.setPointSizeF(8); p.setFont(f4)
+    f4 = QFont()
+    f4.setPointSizeF(8)
+    p.setFont(f4)
     fm4 = QFontMetricsF(f4, ecrit)
     texte_tranche = fm4.elidedText("%s — %s" % (artiste, titre) if artiste else titre, Qt.TextElideMode.ElideRight, (dos.height() - 12 * mm))
     for cote, x_centre in ((-90, 15 + 3), (90, 15 + 150 - 3)):
@@ -498,12 +513,16 @@ def creer_pochette_pdf(chemin, infos, pistes, pochette=None):
         p.drawText(QPointF(-fm4.horizontalAdvance(texte_tranche) / 2, fm4.ascent() / 2 - fm4.descent() / 2), texte_tranche)
         p.restore()
     # --- repères de découpe
-    stylo = QPen(QColor(120, 120, 120)); stylo.setStyle(Qt.PenStyle.DashLine); stylo.setWidthF(0.6)
+    stylo = QPen(QColor(120, 120, 120))
+    stylo.setStyle(Qt.PenStyle.DashLine)
+    stylo.setWidthF(0.6)
     p.setPen(stylo)
     for r in (avant, dos):
         p.drawRect(r)
     p.setPen(QColor(120, 120, 120))
-    f5 = QFont(); f5.setPointSizeF(7); p.setFont(f5)
+    f5 = QFont()
+    f5.setPointSizeF(7)
+    p.setFont(f5)
     p.drawText(QPointF(15 * mm, 11 * mm), "Face avant (12 × 12 cm) : à découper suivant le trait")
     p.drawText(QPointF(15 * mm, 141 * mm), "Dos du boîtier (15 × 11,8 cm) : les 6 mm de chaque côté se plient pour la tranche")
     p.end()
@@ -553,12 +572,15 @@ def graver_avec_dialogue(parent, device, pistes, infos, reglages):
         try:
             etat = etat_disque(device)
         except ErreurCD as e:
-            QtWidgets.QMessageBox.warning(parent, "Graver un CD audio", str(e)); return False
+            QtWidgets.QMessageBox.warning(parent, "Graver un CD audio", str(e))
+            return False
         ok, msg = controle_disque(etat, besoin)
         if ok:
             break
-        boite = QtWidgets.QMessageBox(parent); boite.setIcon(QtWidgets.QMessageBox.Icon.Information)
-        boite.setWindowTitle("Graver un CD audio"); boite.setText(msg)
+        boite = QtWidgets.QMessageBox(parent)
+        boite.setIcon(QtWidgets.QMessageBox.Icon.Information)
+        boite.setWindowTitle("Graver un CD audio")
+        boite.setText(msg)
         b_re = boite.addButton("Réessayer", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         boite.addButton("Annuler", QtWidgets.QMessageBox.ButtonRole.RejectRole)
         boite.exec()
@@ -570,7 +592,8 @@ def graver_avec_dialogue(parent, device, pistes, infos, reglages):
         fini = pyqtSignal(object, object)
 
         def __init__(self):
-            super().__init__(); self.stop = False
+            super().__init__()
+            self.stop = False
 
         def run(self):
             try:
@@ -580,11 +603,18 @@ def graver_avec_dialogue(parent, device, pistes, infos, reglages):
             except Exception as e:                                      # noqa: BLE001
                 self.fini.emit(None, "Erreur inattendue : %s" % e)
 
-    d = QtWidgets.QDialog(parent); d.setWindowTitle("Graver un CD audio — Boîte à outils Dolphin"); d.resize(520, 150)
+    d = QtWidgets.QDialog(parent)
+    d.setWindowTitle("Graver un CD audio — Boîte à outils Dolphin")
+    d.resize(520, 150)
     v = QtWidgets.QVBoxLayout(d)
-    statut = QtWidgets.QLabel("Préparation…"); statut.setWordWrap(True); v.addWidget(statut)
-    barre = QtWidgets.QProgressBar(); barre.setRange(0, 1000); v.addWidget(barre)
-    b = QtWidgets.QPushButton("Annuler"); v.addWidget(b)
+    statut = QtWidgets.QLabel("Préparation…")
+    statut.setWordWrap(True)
+    v.addWidget(statut)
+    barre = QtWidgets.QProgressBar()
+    barre.setRange(0, 1000)
+    v.addWidget(barre)
+    b = QtWidgets.QPushButton("Annuler")
+    v.addWidget(b)
     try:
         from outils_commun import info_bulle
         info_bulle(b, "Arrête la gravure. Un CD interrompu en cours d'écriture est inutilisable.")
@@ -604,7 +634,8 @@ def graver_avec_dialogue(parent, device, pistes, infos, reglages):
     t.wait(10000)
     QtWidgets.QApplication.processEvents()          # reçoit le résultat si le dialogue a été fermé avant la fin
     if resultat.get("err"):
-        QtWidgets.QMessageBox.warning(parent, "Graver un CD audio", resultat["err"]); return False
+        QtWidgets.QMessageBox.warning(parent, "Graver un CD audio", resultat["err"])
+        return False
     res = resultat.get("res")
     if res is None:
         return False
@@ -628,7 +659,8 @@ def main(argv):
         fini = QtCore.pyqtSignal(object)
 
         def __init__(self, artiste, album, nb):
-            super().__init__(); self.a = (artiste, album, nb)
+            super().__init__()
+            self.a = (artiste, album, nb)
 
         def run(self):
             try:
@@ -643,19 +675,26 @@ def main(argv):
         def __init__(self, chemins):
             super().__init__()
             self.pistes, self.pochette, self.albums, self.thread = [], None, [], None
-            self.setWindowTitle("Graver un CD audio — Boîte à outils Dolphin"); self.resize(720, 700)
+            self.setWindowTitle("Graver un CD audio — Boîte à outils Dolphin")
+            self.resize(720, 700)
             v = W.QVBoxLayout(self)
             v.addWidget(W.QLabel("<b style='font-size:15px'>Graver un CD audio</b><br><span style='color:" + couleur("muet") + "'>Ajoutez de la musique, vérifiez les titres, puis gravez.</span>"))
             h = W.QHBoxLayout()
-            self.img = W.QLabel("pochette"); self.img.setFixedSize(110, 110); self.img.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.img.setStyleSheet("background:#ddd; border:1px solid #bbb;"); h.addWidget(self.img)
+            self.img = W.QLabel("pochette")
+            self.img.setFixedSize(110, 110)
+            self.img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.img.setStyleSheet("background:#ddd; border:1px solid #bbb;")
+            h.addWidget(self.img)
             f = W.QFormLayout()
             self.artiste, self.album, self.annee = W.QLineEdit(), W.QLineEdit(), W.QLineEdit()
             info_bulle(self.artiste, "Nom de l'artiste, écrit sur le CD (CD-Text) et sur la pochette.")
             info_bulle(self.album, "Titre de l'album, écrit sur le CD (CD-Text) et sur la pochette.")
             info_bulle(self.annee, "Année de l'album (facultatif).")
-            f.addRow("Artiste :", self.artiste); f.addRow("Album :", self.album); f.addRow("Année :", self.annee)
-            h.addLayout(f, 1); v.addLayout(h)
+            f.addRow("Artiste :", self.artiste)
+            f.addRow("Album :", self.album)
+            f.addRow("Année :", self.annee)
+            h.addLayout(f, 1)
+            v.addLayout(h)
             lig = W.QHBoxLayout()
             self.b_fichiers, self.b_dossier = W.QPushButton("Ajouter des fichiers…"), W.QPushButton("Ajouter un dossier…")
             self.b_retirer, self.b_haut, self.b_bas = W.QPushButton("Retirer"), W.QPushButton("Monter"), W.QPushButton("Descendre")
@@ -663,46 +702,76 @@ def main(argv):
                            (self.b_dossier, "Ajoute tous les fichiers audio d'un dossier, par exemple un album déjà extrait."),
                            (self.b_retirer, "Retire de la liste les pistes sélectionnées (les fichiers ne sont pas effacés)."),
                            (self.b_haut, "Remonte la piste sélectionnée d'un cran."), (self.b_bas, "Descend la piste sélectionnée d'un cran.")):
-                info_bulle(b, tip); lig.addWidget(b)
-            lig.addStretch(); v.addLayout(lig)
-            self.table = W.QTableWidget(0, 4); self.table.setAlternatingRowColors(True); self.table.setHorizontalHeaderLabels(["N°", "Titre", "Artiste", "Durée"])
-            self.table.verticalHeader().hide(); self.table.setColumnWidth(0, 40); self.table.setColumnWidth(3, 70)
+                info_bulle(b, tip)
+                lig.addWidget(b)
+            lig.addStretch()
+            v.addLayout(lig)
+            self.table = W.QTableWidget(0, 4)
+            self.table.setAlternatingRowColors(True)
+            self.table.setHorizontalHeaderLabels(["N°", "Titre", "Artiste", "Durée"])
+            self.table.verticalHeader().hide()
+            self.table.setColumnWidth(0, 40)
+            self.table.setColumnWidth(3, 70)
             self.table.horizontalHeader().setSectionResizeMode(1, W.QHeaderView.ResizeMode.Stretch)
             self.table.horizontalHeader().setSectionResizeMode(2, W.QHeaderView.ResizeMode.Stretch)
             self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
             info_bulle(self.table, "Les pistes dans l'ordre de gravure. Double-cliquez sur un titre ou un artiste pour le corriger.")
             v.addWidget(self.table, 1)
-            self.capacite = W.QLabel(""); v.addWidget(self.capacite)
+            self.capacite = W.QLabel("")
+            v.addWidget(self.capacite)
             lig2 = W.QHBoxLayout()
             self.b_chercher, self.b_image, self.b_pdf = (W.QPushButton("Chercher les infos de l'album"), W.QPushButton("Choisir une pochette…"),
                                                          W.QPushButton("Pochette PDF seule…"))
             for b, tip in ((self.b_chercher, "Cherche sur Internet le nom exact de l'album, les titres et la pochette, pour qu'ils s'affichent sur le CD."),
                            (self.b_image, "Choisit vous-même l'image de la pochette (JPG ou PNG)."),
                            (self.b_pdf, "Crée seulement le PDF de la pochette à imprimer, sans graver.")):
-                info_bulle(b, tip); lig2.addWidget(b)
-            lig2.addStretch(); v.addLayout(lig2)
-            self.etat = W.QLabel(""); self.etat.setWordWrap(True); v.addWidget(self.etat)
-            self.c_pdf = W.QCheckBox("Créer la pochette PDF à imprimer (dans le dossier de la musique)"); self.c_pdf.setChecked(True)
-            self.c_ejecter = W.QCheckBox("Éjecter le CD à la fin"); self.c_ejecter.setChecked(True)
-            self.c_cdtext = W.QCheckBox("Écrire les titres sur le CD (CD-Text, affichés par les lecteurs qui le gèrent)"); self.c_cdtext.setChecked(True)
+                info_bulle(b, tip)
+                lig2.addWidget(b)
+            lig2.addStretch()
+            v.addLayout(lig2)
+            self.etat = W.QLabel("")
+            self.etat.setWordWrap(True)
+            v.addWidget(self.etat)
+            self.c_pdf = W.QCheckBox("Créer la pochette PDF à imprimer (dans le dossier de la musique)")
+            self.c_pdf.setChecked(True)
+            self.c_ejecter = W.QCheckBox("Éjecter le CD à la fin")
+            self.c_ejecter.setChecked(True)
+            self.c_cdtext = W.QCheckBox("Écrire les titres sur le CD (CD-Text, affichés par les lecteurs qui le gèrent)")
+            self.c_cdtext.setChecked(True)
             info_bulle(self.c_pdf, "Crée un PDF avec la face avant et le dos du boîtier (liste des pistes), à imprimer et découper.")
             info_bulle(self.c_ejecter, "Ouvre le tiroir quand la gravure est terminée et réussie.")
             info_bulle(self.c_cdtext, "Écrit l'album, l'artiste et les titres sur le disque. Tous les lecteurs ne les affichent pas.")
             for c in (self.c_pdf, self.c_cdtext, self.c_ejecter):
                 v.addWidget(c)
-            lv = W.QHBoxLayout(); self.vitesse = W.QComboBox()
-            self.vitesse.addItem("Automatique", None); self.vitesse.addItem("Lente (la plus compatible)", 4)
+            lv = W.QHBoxLayout()
+            self.vitesse = W.QComboBox()
+            self.vitesse.addItem("Automatique", None)
+            self.vitesse.addItem("Lente (la plus compatible)", 4)
             info_bulle(self.vitesse, "Une gravure lente est parfois mieux lue par les vieux autoradios et chaînes hi-fi.")
-            lv.addWidget(W.QLabel("Vitesse :")); lv.addWidget(self.vitesse); lv.addStretch(); v.addLayout(lv)
-            bas = W.QHBoxLayout(); bas.addStretch()
-            self.b_annuler, self.b_go = W.QPushButton("Fermer"), W.QPushButton("Graver le CD"); self.b_go.setObjectName("primary")
+            lv.addWidget(W.QLabel("Vitesse :"))
+            lv.addWidget(self.vitesse)
+            lv.addStretch()
+            v.addLayout(lv)
+            bas = W.QHBoxLayout()
+            bas.addStretch()
+            self.b_annuler, self.b_go = W.QPushButton("Fermer"), W.QPushButton("Graver le CD")
+            self.b_go.setObjectName("primary")
             self.b_go.setDefault(True)
-            info_bulle(self.b_annuler, "Ferme la fenêtre."); info_bulle(self.b_go, "Convertit les pistes et grave un CD audio sur un CD vierge.")
-            bas.addWidget(self.b_annuler); bas.addWidget(self.b_go); v.addLayout(bas)
-            self.b_fichiers.clicked.connect(self._choisir_fichiers); self.b_dossier.clicked.connect(self._choisir_dossier)
-            self.b_retirer.clicked.connect(self._retirer); self.b_haut.clicked.connect(lambda: self._deplacer(-1)); self.b_bas.clicked.connect(lambda: self._deplacer(1))
-            self.b_chercher.clicked.connect(self._chercher); self.b_image.clicked.connect(self._choisir_image)
-            self.b_pdf.clicked.connect(self._pdf_seul); self.b_go.clicked.connect(self._graver); self.b_annuler.clicked.connect(self.reject)
+            info_bulle(self.b_annuler, "Ferme la fenêtre.")
+            info_bulle(self.b_go, "Convertit les pistes et grave un CD audio sur un CD vierge.")
+            bas.addWidget(self.b_annuler)
+            bas.addWidget(self.b_go)
+            v.addLayout(bas)
+            self.b_fichiers.clicked.connect(self._choisir_fichiers)
+            self.b_dossier.clicked.connect(self._choisir_dossier)
+            self.b_retirer.clicked.connect(self._retirer)
+            self.b_haut.clicked.connect(lambda: self._deplacer(-1))
+            self.b_bas.clicked.connect(lambda: self._deplacer(1))
+            self.b_chercher.clicked.connect(self._chercher)
+            self.b_image.clicked.connect(self._choisir_image)
+            self.b_pdf.clicked.connect(self._pdf_seul)
+            self.b_go.clicked.connect(self._graver)
+            self.b_annuler.clicked.connect(self.reject)
             self.table.itemChanged.connect(self._modifie)
             self.graveur = choisir_graveur()
             if not cdrdao_present():
@@ -733,7 +802,8 @@ def main(argv):
             self._rafraichir()
 
         def _rafraichir(self):
-            self.table.blockSignals(True); self.table.setRowCount(len(self.pistes))
+            self.table.blockSignals(True)
+            self.table.setRowCount(len(self.pistes))
             for i, p in enumerate(self.pistes):
                 for col, txt, edit in ((0, "%02d" % (i + 1), False), (1, p["titre"], True), (2, p["artiste"], True), (3, _duree_piste(p["duree"]), False)):
                     it = W.QTableWidgetItem(txt)
@@ -747,9 +817,11 @@ def main(argv):
             if self.pochette and pm.loadFromData(self.pochette):
                 self.img.setPixmap(pm.scaled(110, 110, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             else:
-                self.img.setPixmap(QtGui.QPixmap()); self.img.setText("pas de pochette")
+                self.img.setPixmap(QtGui.QPixmap())
+                self.img.setText("pas de pochette")
             ok_graver = bool(self.pistes) and not trop and self.graveur is not None and cdrdao_present()
-            self.b_go.setEnabled(ok_graver); self.b_pdf.setEnabled(bool(self.pistes))
+            self.b_go.setEnabled(ok_graver)
+            self.b_pdf.setEnabled(bool(self.pistes))
 
         def _modifie(self, item):
             if item.row() < len(self.pistes) and item.column() in (1, 2):
@@ -780,7 +852,8 @@ def main(argv):
             r, n = lignes[0], lignes[0] + sens
             if 0 <= n < len(self.pistes):
                 self.pistes[r], self.pistes[n] = self.pistes[n], self.pistes[r]
-                self._rafraichir(); self.table.selectRow(n)
+                self._rafraichir()
+                self.table.selectRow(n)
 
         # --- infos, pochette
         def _infos(self):
@@ -788,16 +861,21 @@ def main(argv):
 
         def _chercher(self):
             if not self.pistes:
-                self.etat.setText("Ajoutez d'abord de la musique."); return
+                self.etat.setText("Ajoutez d'abord de la musique.")
+                return
             i = self._infos()
             if not i["album"] and not i["artiste"]:
-                self.etat.setText("Indiquez au moins le nom de l'album ou de l'artiste, puis cliquez de nouveau."); return
-            self.b_chercher.setEnabled(False); self.etat.setText("Recherche en cours…")
+                self.etat.setText("Indiquez au moins le nom de l'album ou de l'artiste, puis cliquez de nouveau.")
+                return
+            self.b_chercher.setEnabled(False)
+            self.etat.setText("Recherche en cours…")
             self.thread = Recherche(i["artiste"], i["album"], len(self.pistes))
-            self.thread.fini.connect(self._recherche_finie); self.thread.start()
+            self.thread.fini.connect(self._recherche_finie)
+            self.thread.start()
 
         def _recherche_finie(self, albums):
-            self.b_chercher.setEnabled(True); self.albums = albums
+            self.b_chercher.setEnabled(True)
+            self.albums = albums
             if not albums:
                 self.etat.setText("Aucun album ne correspond (même nombre de pistes) : %s. Corrigez les noms à la main si besoin." % (
                     "le service n'a pas répondu" if cd_rip.derniere_erreur else "vérifiez l'orthographe"))
@@ -807,16 +885,20 @@ def main(argv):
             if len(noms) > 1:
                 choix, ok_ = W.QInputDialog.getItem(self, "Chercher les infos de l'album", "Plusieurs albums correspondent :", noms, 0, False)
                 if not ok_:
-                    self.etat.setText(""); return
+                    self.etat.setText("")
+                    return
             a = albums[noms.index(choix)]
             if "pochette_octets" not in a:
                 a["pochette_octets"] = cd_rip.pochette_pour(albums, a)
-            self.artiste.setText(a["artiste"]); self.album.setText(a["album"]); self.annee.setText(a["annee"])
+            self.artiste.setText(a["artiste"])
+            self.album.setText(a["album"])
+            self.annee.setText(a["annee"])
             for p, t in zip(self.pistes, a["pistes"], strict=False):
                 p["titre"], p["artiste"] = t["titre"], t.get("artiste") or a["artiste"]
             if a.get("pochette_octets"):
                 self.pochette = a["pochette_octets"]
-            self._rafraichir(); self.etat.setText("<span style='color:" + couleur("ok") + "'>✓ Informations appliquées</span>" + (
+            self._rafraichir()
+            self.etat.setText("<span style='color:" + couleur("ok") + "'>✓ Informations appliquées</span>" + (
                 "" if a.get("pochette_octets") else "<br>Pas de pochette trouvée : « Choisir une pochette… » permet d'en indiquer une."))
 
         def _choisir_image(self):
@@ -827,10 +909,13 @@ def main(argv):
                 with open(f, "rb") as fh:
                     data = fh.read(8_000_000)
             except OSError as e:
-                W.QMessageBox.warning(self, "Pochette", "Lecture impossible : %s" % e); return
+                W.QMessageBox.warning(self, "Pochette", "Lecture impossible : %s" % e)
+                return
             if not (data[:3] == b"\xff\xd8\xff" or data[:8] == b"\x89PNG\r\n\x1a\n"):
-                W.QMessageBox.warning(self, "Pochette", "Ce fichier n'est pas une image JPG ou PNG."); return
-            self.pochette = data; self._rafraichir()
+                W.QMessageBox.warning(self, "Pochette", "Ce fichier n'est pas une image JPG ou PNG.")
+                return
+            self.pochette = data
+            self._rafraichir()
 
         def _dossier_pochette(self):
             d = os.path.dirname(self.pistes[0]["fichier"]) if self.pistes else os.path.expanduser("~")
@@ -849,7 +934,8 @@ def main(argv):
             try:
                 chemin = self._faire_pdf(d)
             except Exception as e:                                       # noqa: BLE001
-                W.QMessageBox.warning(self, "Pochette", "Création impossible : %s" % e); return
+                W.QMessageBox.warning(self, "Pochette", "Création impossible : %s" % e)
+                return
             self.etat.setText("Pochette enregistrée : %s" % chemin)
 
         # --- gravure

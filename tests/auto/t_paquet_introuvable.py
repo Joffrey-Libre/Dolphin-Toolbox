@@ -1,5 +1,8 @@
 """Un paquet introuvable dans les sources de logiciels (cas d'un PC Mageia aux sources incomplètes) ne fait plus échouer
 toute l'étape « paquets système » : on installe ce qui existe, on note le reste pour le résumé final."""
+import os as _os_garde, sys as _sys_garde
+if not _os_garde.path.isfile(_os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "..", "install.sh")):
+    _sys_garde.exit(0)                  # éditeur seul (AppImage) : pas d'installeur, test sans objet
 import os, re, subprocess, tempfile
 ICI = os.path.dirname(os.path.abspath(__file__))
 INSTALL = os.path.join(ICI, "..", "..", "install.sh")

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Lance l'Éditeur de PDF avancé depuis l'AppImage : Python, Qt et les outils (Tesseract, Poppler, qpdf, Ghostscript,
+# ImageMagick, LibreOffice) sont dans le fichier. Rien n'est installé ni modifié sur le système.
+ICI="$(dirname "$(readlink -f "$0")")"
+export APPDIR_EDITEUR="$ICI"
+export PATH="$ICI/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$ICI/usr/lib:$ICI/usr/lib/libreoffice/program:${LD_LIBRARY_PATH:-}"
+export PYTHONHOME="$ICI/usr"
+export PYTHONDONTWRITEBYTECODE=1
+export TESSDATA_PREFIX="$ICI/usr/share/tessdata"
+export GS_LIB="$ICI/usr/share/ghostscript"
+export MAGICK_CONFIGURE_PATH="$(ls -d "$ICI"/usr/share/ImageMagick-6 "$ICI"/usr/share/ImageMagick-6.* 2>/dev/null | tr '\n' ':')"
+for d in "$ICI"/usr/lib/ImageMagick-6*/modules-*/coders; do export MAGICK_CODER_MODULE_PATH="$d"; done
+for d in "$ICI"/usr/lib/ImageMagick-6*/modules-*/filters; do export MAGICK_FILTER_MODULE_PATH="$d"; done
+export QT_LOGGING_RULES="qt.qpa.services=false${QT_LOGGING_RULES:+;$QT_LOGGING_RULES}"   # avertissement sans conséquence du portail du bureau (AppImage non « installée »)
+export QT_PLUGIN_PATH="$ICI/usr/lib/python3.13/site-packages/PyQt6/Qt6/plugins"
+exec "$ICI/usr/bin/python3" "$ICI/usr/share/editeur-pdf-avance/pdf_page_picker.py" "$@"

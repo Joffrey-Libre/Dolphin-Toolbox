@@ -55,7 +55,7 @@ except ImportError:
         HAS_PYMUPDF = False
 
 try:
-    from PyQt6.QtSvg import QSvgRenderer
+    __import__("PyQt6.QtSvg")          # on veut seulement savoir si QtSvg est là
     HAS_SVG = True
 except ImportError:      # icônes alors prises dans le thème d'icônes du système
     HAS_SVG = False
@@ -210,7 +210,7 @@ def short_path_id(path):
     """Identifiant court et STABLE d'un chemin (md5) pour nommer les fichiers
     de travail. hash() de Python change à chaque lancement et, réduit
     modulo 100000, peut produire des collisions entre deux chemins."""
-    return hashlib.md5(path.encode()).hexdigest()[:10]
+    return hashlib.md5(path.encode(), usedforsecurity=False).hexdigest()[:10]
 
 
 def get_pdf_page_count(pdf_path):
@@ -356,7 +356,7 @@ def render_single_page_highres(pdf_path, page_num, work_dir, dpi=None, nice=Fals
     # d'avoir pu être utilisé (bug réel rencontré avec la fusion
     # recto/verso de deux PDF d'une seule page chacun).
     dpi = dpi or pdf_page_dpi(pdf_path, page_num)
-    source_id = hashlib.md5(pdf_path.encode()).hexdigest()[:10]
+    source_id = hashlib.md5(pdf_path.encode(), usedforsecurity=False).hexdigest()[:10]
     prefix = os.path.join(work_dir, f"preview-{source_id}-{page_num}-{dpi}")
     deja = prefix + ".jpg"
     attente = _EN_COURS.get(prefix)

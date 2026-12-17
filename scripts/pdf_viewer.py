@@ -7,9 +7,6 @@ texte), avec annulation pas à pas. Les retouches sont enregistrées dans la pag
 Ce module a été sorti de pdf_page_picker.py sans changer le code de la classe (version 0.13.72)."""
 import sys
 import os
-import re
-import subprocess
-import shutil
 import math
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -46,36 +43,20 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import (
-        QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QWidget, QGridLayout,
-        QCheckBox, QDoubleSpinBox, QFrame, QMessageBox, QFileDialog, QButtonGroup, QComboBox, QToolButton,
-        QSizePolicy, QStackedWidget, QSlider, QColorDialog, QDialogButtonBox, QPlainTextEdit, QTextEdit, QLineEdit, QSpinBox, QMenu, QSplitter
+        QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QWidget, QGridLayout, QCheckBox, QFrame, QMessageBox, QFileDialog, QButtonGroup, QComboBox, QToolButton, QSizePolicy, QStackedWidget, QSlider, QColorDialog, QPlainTextEdit, QTextEdit, QLineEdit, QSpinBox, QMenu, QSplitter
     )
     from PyQt6.QtCore import Qt, QTimer, QRect, QSize, QPointF, QRectF
-    from PyQt6.QtGui import QPixmap, QTransform, QPainter, QImageReader, QColor, QImage, QPen
+    from PyQt6.QtGui import QPixmap, QTransform, QPainter, QColor, QImage, QPen
     from PyQt6.QtGui import QFontMetricsF
-    from PyQt6.QtPrintSupport import QPrinter
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
 try:
     from i18n import tr
@@ -83,23 +64,19 @@ except ImportError:
     def tr(x):
         return x
 
-from pdf_ui import set_tooltip, ask_text, ask_edit_text, bg_call, Busy, theme_colors, _CURRENT, tool_icon, APP_VERSION
+from pdf_ui import set_tooltip, ask_text, Busy, theme_colors, _CURRENT, tool_icon, APP_VERSION
 from pdf_render import pdf_page_dpi
-from pdf_fixtext import (
-    fix_words_pdf_many, guess_font_family, _same_text_line, fix_font_runs, fix_words_and_fonts, resolve_pdf_font,
-    merge_sparse_words, join_words_in_lines, fix_words_image, fix_sample_colors, human_size, paint_erase, erase_blended, erase_cloned,
-    ask_fix_text
-)
-from pdf_scanclean import clean_fold_region, clean_image
+from pdf_fixtext import human_size
+from pdf_scanclean import clean_image
 from pdf_annot import (
-    DEFAULT_PARAMS, FILTER_CHOICES, params_are_default, render_pipeline, paper_color, ALPHA_TYPES, LINE_STEP, ANNOT_COLORS, HIGHLIGHT_COLORS, HIGHLIGHT_SHAPES,
-    ANNOT_DEFAULT_SIZE, ANNOT_DEFAULT_COLOR, image_handles, image_resize, MARK_SHAPES, stamp_items, stamp_text, annot_font, annot_baseline_offset,
-    annot_bounds, ROTATABLE, annot_local_point, rotation_handle, annot_rotate_to, snap_line_end, annot_move, paint_annots, table_even, list_signatures, load_signature
+    DEFAULT_PARAMS, FILTER_CHOICES, params_are_default, render_pipeline, paper_color, ALPHA_TYPES, LINE_STEP,
+    ANNOT_COLORS, HIGHLIGHT_COLORS, HIGHLIGHT_SHAPES, ANNOT_DEFAULT_SIZE, ANNOT_DEFAULT_COLOR, image_handles,
+    image_resize, MARK_SHAPES, stamp_items, stamp_text, annot_font, annot_bounds, ROTATABLE,
+    annot_local_point, rotation_handle, annot_rotate_to, snap_line_end, annot_move, paint_annots, table_even,
+    list_signatures, load_signature
 )
 from pdf_canvas import ImageCanvas
-from pdf_dialogs import (
-    CropPreview, SignatureDialog, AutoMaskDialog, CleanTrimDialog, StraightenDialog, ImageExportDialog
-)
+from pdf_dialogs import SignatureDialog, CleanTrimDialog, StraightenDialog, ImageExportDialog
 
 
 
@@ -143,7 +120,20 @@ def formats_image_lisibles(extensions=False):
     return noms
 
 
-class PageViewer(QDialog):
+from pdf_viewer_ia import IaMixin                # Visionneuse : masquage automatique et fonctions de l'assista
+
+
+from pdf_viewer_texte import (
+    TexteMixin
+)
+
+
+from pdf_viewer_gomme import (
+    GommeMixin
+)
+
+
+class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
     """Visionneuse d'une page : voir en grand (zoom, déplacement), passer à la
     page précédente/suivante, et retoucher la page - pivoter, retourner,
     redresser, filtres, luminosité/contraste, rogner le blanc, rogner à la main ou
@@ -262,7 +252,9 @@ class PageViewer(QDialog):
         self.page_label.setMinimumWidth(110)
         self.page_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tb.addWidget(self.page_label)
-        tb.addSpacing(4); tb.addWidget(self._sep()); tb.addSpacing(4)
+        tb.addSpacing(4)
+        tb.addWidget(self._sep())
+        tb.addSpacing(4)
 
         tb.addWidget(self._tb("Zoom −", "zoom_out", lambda: self.zoom_step(-1), "Réduit l'image (ou Ctrl + molette)", width=62))
         self.zoom_label = QLabel("100 %")
@@ -271,7 +263,9 @@ class PageViewer(QDialog):
         tb.addWidget(self.zoom_label)
         tb.addWidget(self._tb("Zoom +", "zoom_in", lambda: self.zoom_step(1), "Agrandit l'image (ou Ctrl + molette). Glissez l'image pour la déplacer.", width=62))
         tb.addWidget(self._tb("Ajuster", "fit", self.zoom_to_fit, "Adapte l'image à la fenêtre", width=62))
-        tb.addSpacing(4); tb.addWidget(self._sep()); tb.addSpacing(4)
+        tb.addSpacing(4)
+        tb.addWidget(self._sep())
+        tb.addSpacing(4)
 
         self.btn_rotate = self._tb("Pivoter", "rot", self.rotate, "Fait pivoter cette page de 90° à chaque clic (R). S'applique au PDF final.", width=62)
         self.btn_straighten = self._tb("Redresser", "straighten", self.straighten,
@@ -305,7 +299,16 @@ class PageViewer(QDialog):
         for b in (self.btn_rotate, self.btn_straighten, self.btn_flip, self.btn_filters, self.btn_paper, self.btn_trim, self.btn_capture,
                   self.btn_erase, self.btn_copytext, self.btn_copyzone, self.btn_paste, self.btn_insert):
             tb.addWidget(b)
-        tb.addSpacing(4); tb.addWidget(self._sep()); tb.addSpacing(4)
+        tb.addSpacing(4)
+        tb.addWidget(self._sep())
+        tb.addSpacing(4)
+        outer, page_zone, side, sl = self._construire_barre_haut(bar, root, tb)
+
+        bottom = self._construire_outils_zone(outer, page_zone, root, side, sl)
+        self._construire_ia_et_fin(bottom, root)
+
+    def _construire_barre_haut(self, bar, root, tb):
+        """Barre du haut : Annuler / Rétablir, navigation, zoom et outils de la page."""
         # Annuler / Rétablir en haut, bien visibles (même effet que Ctrl+Z / Ctrl+Maj+Z)
         self.btn_undo = self._tb("Annuler", "undo", self.undo, "Annule la dernière action, une par une (Ctrl+Z)", width=62)
         self.btn_redo = self._tb("Rétablir", "redo", self.redo, "Rétablit l'action annulée (Ctrl+Maj+Z)", width=62)
@@ -376,7 +379,10 @@ class PageViewer(QDialog):
         sl = QVBoxLayout(page_zone)
         sl.setContentsMargins(2, 4, 2, 0)
         sl.setSpacing(6)
+        return outer, page_zone, side, sl
 
+    def _construire_outils_zone(self, outer, page_zone, root, side, sl):
+        """Options de « Gommer » et des autres outils de zone, panneaux de réglage."""
         # options de « Gommer » : rectangle ou pinceau (visibles seulement quand Gommer est actif)
         self.erase_mode = "rect"
         self.erase_box = QWidget()
@@ -521,6 +527,10 @@ class PageViewer(QDialog):
                 "Attention : le formulaire est lu depuis le fichier d'origine, donc les retouches faites ici "
                 "(annotations, rotation, filtres) n'y apparaissent pas.", width=62)
         self.btn_ai = self.btn_automask = self.btn_proof = self.btn_translate = None
+        return bottom
+
+    def _construire_ia_et_fin(self, bottom, root):
+        """Boutons de l'assistant IA ou du masquage automatique, puis mise en place finale."""
         # Assistant IA installé et activé (case de l'installeur) : un seul bouton « IA » regroupe masquage, relecture,
         # traduction et résumé ; sans l'assistant, il reste le masquage automatique (formats connus).
         ai_on = pdf_ai is not None and hasattr(pdf_ai, "OllamaClient") and pdf_ai.ai_enabled()
@@ -538,7 +548,8 @@ class PageViewer(QDialog):
                         "<br>• <b>Résumer le document</b> : l'essentiel, les points importants et les petites lignes à "
                         "surveiller, avec les pages citées ; exportable en PDF.")
             elif hasattr(pdf_ai, "OllamaClient"):
-                tip += "<br>Avec l'assistant IA (option de l'installeur), il chercherait aussi les noms et adresses."
+                tip += ("<br>Avec l'assistant IA (non inclus dans l'AppImage), il chercherait aussi les noms et adresses."
+                        if projet.APPIMAGE else "<br>Avec l'assistant IA (option de l'installeur), il chercherait aussi les noms et adresses.")
             self.btn_ai = self._tb("IA" if ai_on else "Masquage auto", "ai" if ai_on else "automask", None, tip, width=78)
             menu = QMenu(self.btn_ai)
 
@@ -1215,53 +1226,6 @@ class PageViewer(QDialog):
         self.refresh_annot_cursor()
         self.canvas.update()
 
-    def _ensure_fix_boxes(self, quiet=False):
-        """Repère les mots de la page (texte du PDF, sinon OCR) pour l'outil « Corriger ».
-        quiet : pas de petite fenêtre « Détection du texte » (une fenêtre de progression est déjà ouverte)."""
-        if self.base_pix is None:
-            return
-        key = (self.entry_id, self.base_pix.cacheKey())
-        if key == self._fix_key:
-            return
-        self._fix_key = key
-        self._fix_boxes = []
-        self._fix_runs = []
-        self._fix_source = "pdf"
-        entry = self.win.page_entries.get(self.entry_id) or {}
-        busy = None if quiet else Busy(self)
-        if busy is not None:
-            busy.show("Détection du texte de la page...\nMerci de patienter.")
-        try:
-            words = []
-            if entry and not entry.get("is_image") and not self.pixel_dirty:
-                words, self._fix_runs = bg_call(fix_words_and_fonts, entry["source_path"], entry["source_page"],
-                                                self.base_pix.width(), self.base_pix.height())
-            if not words:
-                self._fix_source = "ocr"
-                tmp = os.path.join(self.win.work_dir_obj.name, "fix-ocr.png")
-                self.base_pix.save(tmp, "PNG")
-                words = bg_call(fix_words_image, tmp)
-                if entry and not entry.get("is_image") and entry.get("source_path") and not (self.rotation % 360):
-                    # Page déjà retouchée (ou sans texte exploitable) : les mots viennent de l'OCR,
-                    # mais les polices peuvent encore être lues dans le PDF d'origine (même taille de page).
-                    self._fix_runs = bg_call(fix_font_runs, entry["source_path"], entry["source_page"],
-                                             self.base_pix.width(), self.base_pix.height())
-            self._fix_boxes = words
-            if not words:
-                self._fix_runs = []
-        finally:
-            if busy is not None:
-                busy.hide()
-        if not self._fix_boxes and shutil.which("tesseract") is None and not getattr(self.win, "_warned_no_ocr", False):
-            self.win._warned_no_ocr = True           # une seule fois par session
-            QMessageBox.information(
-                self, "Corriger le texte",
-                "Aucun texte lisible directement sur cette page : c'est une image (scan, ou page imprimée en image).\n\n"
-                "Pour corriger du texte dans une image, il faut l'OCR (reconnaissance de texte) : "
-                "installez le paquet « tesseract » et sa langue française (relancez install.sh, il s'en charge), "
-                "puis rouvrez l'outil.\n\n"
-                "En attendant, glissez un rectangle sur la zone pour écrire par-dessus.")
-
     def sync_annot_panel(self):
         """Remet curseur de taille et libellés d'accord avec l'outil ou la sélection."""
         size = self.sel["size"] if self.sel is not None else self.tool_size[self.annot_tool]
@@ -1654,329 +1618,7 @@ class PageViewer(QDialog):
             return True
         return False
 
-    def _fix_finish(self):
-        """« Corriger le texte » : fin du clic ou du glissé (voir _fix_finish_inner). Si on corrige une ligne
-        déjà corrigée, l'ancienne correction est retirée le temps de la fenêtre ; elle revient si on annule."""
-        self._fix_removed = []
-        try:
-            self._fix_finish_inner()
-        finally:
-            rem = getattr(self, "_fix_removed", [])
-            if rem:
-                for i, b in rem:
-                    self.annots.insert(min(i, len(self.annots)), b)
-                self._fix_removed = []
-                self.canvas.update()
-
-    def _fix_finish_inner(self):
-        """« Corriger le texte » : fin du clic ou du glissé. Trouve le ou les mots visés,
-        la police d'origine, ouvre la fenêtre de correction et applique le résultat."""
-        r = self._fix_rect if self._fix_rect is not None else QRectF()
-        self._fix_start, self._fix_rect = None, None
-        self.canvas.update()
-        sc = self._scale() or 1.0
-        words = self._fix_boxes or []
-        if r.width() * sc < 6 and r.height() * sc < 6:          # simple clic : le mot touché
-            hit = [w for w in words if w[0].adjusted(-3, -3, 3, 3).contains(r.center())]
-            if not hit:
-                return
-            # Les rectangles de lignes serrées se chevauchent : on prend le mot dont le centre est le plus proche du clic.
-            box, old = min(hit, key=lambda w: (w[0].center().y() - r.center().y()) ** 2 + (w[0].center().x() - r.center().x()) ** 2 * 0.05)
-        else:                                                    # glissé : tous les mots entourés
-            sel = []
-            for rr, t in words:
-                inter = rr.intersected(r)
-                if inter.width() * inter.height() >= 0.5 * rr.width() * rr.height():
-                    sel.append((rr, t))
-            if sel:
-                sel.sort(key=lambda w: (round(w[0].center().y() / max(w[0].height() * 0.6, 1)), w[0].x()))
-                box = sel[0][0]
-                for rr, _t in sel[1:]:
-                    box = box.united(rr)
-                old = " ".join(t for _r, t in sel)
-            else:
-                box, old = r, ""
-        # Un texte déjà corrigé est visé : on repart de la page d'origine (l'ancienne correction est retirée
-        # le temps de la fenêtre) avec le texte déjà écrit pré-rempli, au lieu de lire du texte qui n'existe plus.
-        prev, prev_text = None, None
-        c0 = r.center()
-        for a0 in reversed(self.annots):
-            if a0.get("fix") and a0.get("type") == "text" and a0.get("grp") and annot_bounds(a0).adjusted(-3, -3, 3, 3).contains(c0):
-                prev = a0
-                break
-        if prev is not None:
-            group = [(i, b) for i, b in enumerate(self.annots) if b.get("grp") == prev["grp"]]
-            zone = annot_bounds(prev)
-            for _i, b in group:
-                zone = zone.united(annot_bounds(b))
-            ws = self._fix_words_in(zone)
-            if ws:
-                ws.sort(key=lambda w: (round(w[0].center().y() / max(w[0].height() * 0.6, 1)), w[0].x()))
-                box = ws[0][0]
-                for rr, _t in ws[1:]:
-                    box = box.united(rr)
-                old = " ".join(t for _r, t in ws)
-                prev_text = prev["text"]
-                self._fix_removed = group
-                ids = {id(b) for _i, b in group}
-                self.annots[:] = [b for b in self.annots if id(b) not in ids]
-            else:
-                prev = None
-        modes = [("Ce texte", box, old)]
-        line = self._fix_line_of(box) if prev is None else None
-        if line is not None and line[1].strip() != old.strip():
-            modes.append(("Toute la ligne", line[0], line[1]))
-        if self.base_pix is not None:
-            # Image de travail = la page telle qu'elle apparaît (avec les corrections déjà faites) :
-            # les couleurs, l'aperçu « Avant » et l'encre des lignes voisines en tiennent compte.
-            self._fix_img = self._fix_work_image()
-        det = self._fix_font_at(box)
-        default_font, init_bold, det_name = False, False, None
-        self._fix_italic = False
-        self._fix_light = False
-        self._fix_color = None
-        self._fix_cc = {}
-        self._fix_ink = {}
-        self._fix_weight = 0
-        font_raw = None
-        font_note = "Police d'origine non détectée (scan, ou texte illisible dans cette page) : choisissez-la dans la liste si besoin."
-        if det is not None:
-            family, serif_guess, init_bold, self._fix_italic, self._fix_color, self._fix_light, raw_name = det
-            default_font = family if family else serif_guess      # famille installée, sinon Times/Arial
-            det_name = family
-            font_raw = None if family else raw_name
-            font_note = None if family else (
-                f"La police d'origine ({re.sub('^[A-Z]{6}[+]', '', raw_name)}) n'est pas installée sur cet ordinateur : "
-                "la plus proche est utilisée. L'installer donnerait un résultat identique.")
-        if prev is not None:                 # on garde la police, le gras et l'italique choisis la première fois
-            det_name, default_font = None, (prev.get("family") or bool(prev.get("serif")))
-            init_bold = bool(prev.get("bold"))
-            self._fix_italic = bool(prev.get("italic"))
-            self._fix_light = bool(prev.get("light"))
-            self._fix_color = None
-            font_note, font_raw = None, None
-        estimated = False
-        g_others = []
-        if (det is None or det[0] is None) and self._fix_img is not None and prev is None:
-            # Police inconnue (scan) ou non installée : on cherche, parmi TOUTES les polices de l'ordinateur,
-            # celle dont le dessin ressemble le plus au texte de la page.
-            busy = Busy(self)
-            busy.title = "Recherche de la police"
-            busy.show("Recherche de la police la plus ressemblante...\nMerci de patienter.")
-            gbox, gold = box, old
-            if not old.strip():
-                ref_near = self._fix_ref_words(box)      # mot non détecté : on imite la police du mot voisin
-                if ref_near:
-                    gbox, gold = ref_near[0]
-            try:
-                guess = self._fix_guess_font(gbox, gold)
-            finally:
-                busy.hide()
-            if guess:
-                g_fam, g_bold, g_italic, g_others = guess
-                det_name, default_font, estimated = g_fam, g_fam, True
-                init_bold = init_bold or g_bold
-                self._fix_italic = self._fix_italic or g_italic
-                what = f"« {g_fam} »" + (" en gras" if g_bold else "") + (" italique" if g_italic else "")
-                near = f" Autres proches : {', '.join(g_others)}." if g_others else ""
-                if det is None:
-                    font_note = ("Police d'origine non détectée (scan, ou texte illisible dans cette page) : "
-                                 f"{what} est la plus ressemblante parmi toutes les polices de votre ordinateur.{near} "
-                                 "Changez-la dans la liste si besoin.")
-                else:
-                    font_note = (font_note or "") + (f" En attendant : {what} est la plus ressemblante parmi les polices installées.{near}")
-        try:
-            answer = ask_fix_text(self, modes, self._fix_preview, det_name, default_font, init_bold, self._fix_light,
-                                  font_note, font_raw, estimated, self._fix_guess_font if self._fix_img is not None else None,
-                                  g_others if estimated else None, prev_text)
-        finally:
-            self._fix_img = None
-            self._fix_cc = None
-            self._fix_ink = None
-        if answer is None:
-            self._fix_weight = 0
-            return
-        new, bold, serif, mode = answer
-        _label, box, old = modes[mode]
-        if new == old and bold == init_bold and serif == default_font and not self._fix_weight:
-            self._fix_italic = False
-            self._fix_weight = 0
-            return
-        if not old and not new.strip():
-            return
-        self._fix_apply(box, new, bold, serif, old)
-        self._fix_italic = False
-        self._fix_weight = 0
-
     # ---------- masquage automatique ----------
-
-    def _ai_client(self):
-        """(client Ollama prêt, '') ou (None, explication) : l'IA est facultative."""
-        if not hasattr(pdf_ai, "OllamaClient"):
-            return None, ""                  # assistant IA absent ou désactivé : formats connus seulement, rien à signaler
-        if not pdf_ai.ai_enabled():
-            return None, ("L'assistant IA n'est pas installé : seules les données à format connu sont cherchées "
-                          "(les noms et adresses demandent l'assistant IA, option de l'installeur).")
-        c = pdf_ai.OllamaClient(model=pdf_ai.ai_model())
-        try:
-            c.check()
-        except pdf_ai.OllamaError as e:
-            return None, f"Assistant IA indisponible ({e}) : seules les données à format connu sont cherchées."
-        return c, ""
-
-    def _automask_scan_current(self, client, busy=None):
-        """Éléments sensibles de la page affichée : [{kind, text, boxes normalisées}] (coordonnées 0-1)."""
-        if not self._prepare_annot():
-            return [], None
-        self._ensure_fix_boxes()
-        boxes = list(self._fix_boxes)
-        if boxes and self._fix_source == "ocr" and shutil.which("tesseract"):
-            # Scan : seconde lecture « texte épars », qui retrouve ce que la lecture normale saute sur un
-            # formulaire à cases (adresse, nom écrits dans un cadre) ; seuls les mots manquants sont ajoutés.
-            try:
-                tmp = os.path.join(self.win.work_dir_obj.name, "mask-ocr.png")
-                self.base_pix.save(tmp, "PNG")
-                extra = (busy.call if busy is not None else bg_call)(fix_words_image, tmp, 11)
-                boxes, _n = merge_sparse_words(boxes, extra)
-            except Exception:       # noqa: BLE001 - la lecture complémentaire est un plus, jamais un blocage
-                pass
-        words = [((r.x(), r.y(), r.width(), r.height()), t) for r, t in boxes]
-        if not words:
-            return [], None
-        items, err = (busy.call if busy is not None else bg_call)(pdf_ai.detect_page, words, client)
-        w, h = float(self.base_pix.width()), float(self.base_pix.height())
-        for it in items:
-            it["boxes"] = [(x / w, y / h, bw / w, bh / h) for x, y, bw, bh in it["boxes"]]
-        return items, err
-
-    def _automask_show(self, item):
-        """Aperçu rouge de l'élément choisi dans la fenêtre de validation (change de page si besoin)."""
-        if item["eid"] != self.entry_id:
-            self.commit()
-            self.load_entry(item["eid"], keep_zoom=True)
-        w, h = self.base_pix.width(), self.base_pix.height()
-        self._mask_preview = [QRectF(x * w, y * h, bw * w, bh * h) for x, y, bw, bh in item["boxes"]]
-        self.canvas.update()
-
-    def auto_mask(self, all_pages=False):
-        if pdf_ai is None or self.base_pix is None:
-            return
-        start = self.entry_id
-        eids = list(self.win.grid_order) if all_pages else [start]
-        busy = Busy(self)
-        busy.title = "Masquage automatique"
-        busy.show("Recherche de l'assistant IA...\nMerci de patienter.")
-        client, note = self._ai_client()
-        found, ai_err = [], None
-        try:
-            for k, eid in enumerate(eids, 1):
-                # Message clair sur ce qui se passe : au premier passage l'IA charge son modèle en mémoire.
-                hint = ""
-                if client is not None:
-                    hint = ("\n\nL'assistant IA lit le texte. Au premier passage, il charge son modèle en mémoire : "
-                            "cela peut prendre quelques secondes." if k == 1 else "\n\nL'assistant IA lit le texte.")
-                busy.stage(f"Recherche des informations personnelles : page {k} sur {len(eids)}...{hint}\n"
-                           "Merci de patienter.", 100.0 * (k - 1) / len(eids), 100.0 * k / len(eids))
-                if eid != self.entry_id:
-                    self.commit()
-                    self.load_entry(eid, keep_zoom=True)
-                order = self.win.grid_order
-                items, err = self._automask_scan_current(client, busy)
-                ai_err = ai_err or err
-                for it in items:
-                    it["eid"] = eid
-                    it["page"] = order.index(eid) + 1 if eid in order else 0
-                    it["on"] = pdf_ai.KIND_DEFAULT_ON.get(it["kind"], True)
-                    found.append(it)
-            busy.hide()                      # fermée avant toute boîte de dialogue
-            if ai_err is not None:
-                note = (note + " " if note else "") + f"L'assistant IA a rencontré un problème ({ai_err}) : résultats sans IA."
-            if not found:
-                if start != self.entry_id:
-                    self.commit()
-                    self.load_entry(start, keep_zoom=True)
-                QMessageBox.information(self, "Masquage automatique",
-                    "Aucune information personnelle reconnue." + (("\n\n" + note) if note else ""))
-                return
-            dlg = AutoMaskDialog(self, found, note, self._automask_show)
-            ok = dlg.exec() == QDialog.DialogCode.Accepted
-            self._mask_preview = []
-            chosen = dlg.checked() if ok else []
-            by_page = {}
-            for it in chosen:
-                by_page.setdefault(it["eid"], []).append(it)
-            before = {}
-            if by_page:
-                self.commit()                # état de la page affichée enregistré avant de prendre la photo « avant »
-                before = {e: dict(self.win.page_entries[e]) for e in by_page if e in self.win.page_entries}
-            for eid, its in by_page.items():
-                if eid != self.entry_id:
-                    self.commit()
-                    self.load_entry(eid, keep_zoom=True)
-                if not self._prepare_annot():
-                    continue
-                self.push_history()
-                w, h = self.base_pix.width(), self.base_pix.height()
-                u = self._u()
-                for it in its:
-                    for x, y, bw, bh in it["boxes"]:
-                        self.annots.append({"type": "redact", "color": "#000000", "size": 4, "u": u,
-                                            "pts": [QPointF(x * w, y * h), QPointF((x + bw) * w, (y + bh) * h)]})
-                self.update_buttons()
-            if start != self.entry_id:
-                self.commit()
-                self.load_entry(start, keep_zoom=True)
-            self.canvas.update()
-            if chosen:
-                npages = len(by_page)
-                if npages > 1:
-                    self.win.status_saved.setText(
-                        f"✓ Masquage automatique : {len(chosen)} élément(s) masqué(s) sur {npages} pages "
-                        "(bouton « Annuler le masquage » à côté, une fois la visionneuse fermée)")
-                    self.win.offer_bulk_undo("Annuler le masquage", before)
-                else:
-                    self.win.status_saved.setText(f"✓ Masquage automatique : {len(chosen)} élément(s) masqué(s) "
-                                                  "(Annuler pour revenir en arrière)")
-        finally:
-            busy.hide()
-            self._mask_preview = []
-            self.canvas.update()
-
-    def _ai_page_words(self, quiet=False):
-        """Mots de la page affichée [((x, y, w, h), texte)] et leur origine (« pdf » : vrai texte, « ocr »)."""
-        self._ensure_fix_boxes(quiet=quiet)
-        return [((r.x(), r.y(), r.width(), r.height()), t) for r, t in self._fix_boxes], self._fix_source
-
-    def _fast_words(self, eids, busy, label):
-        """Texte des pages d'un PDF numérique, lu directement dans le PDF (un seul passage en arrière-plan) sans afficher
-        les pages dans la visionneuse : plus de clignotement, plus de ralentissement. Renvoie {id de page : mots} pour les
-        pages qui ont du vrai texte ; les autres (scans, pages retouchées, page affichée) se lisent page par page."""
-        jobs = []
-        for eid in eids:
-            e = self.win.page_entries.get(eid) or {}
-            if eid == self.entry_id or e.get("is_image") or not e.get("source_path") or not e.get("thumb_path"):
-                continue
-            size = QImageReader(e["thumb_path"]).size()
-            if size.isValid():
-                jobs.append((eid, e["source_path"], e["source_page"], size.width(), size.height()))
-        done, prog = {}, [0]
-
-        def work():
-            by_file = {}
-            for eid, path, page, w, h in jobs:
-                by_file.setdefault(path, []).append((eid, page, w, h))
-            base = 0
-            for path, items in by_file.items():                       # une seule lecture par fichier source
-                found = fix_words_pdf_many(path, [(pg, w, h) for _e, pg, w, h in items],
-                                           progress=lambda n, b=base: prog.__setitem__(0, b + n))
-                base += len(items)
-                for eid, pg, _w, _h in items:
-                    words = found.get(pg)
-                    if words:
-                        done[eid] = [((r.x(), r.y(), r.width(), r.height()), t) for r, t in words]
-        if jobs:
-            bg_call(work, _tick=lambda: busy.show(f"{label} : page {min(prog[0] + 1, len(jobs))} sur {len(jobs)}..."))
-        return done
 
     def open_form(self):
         """Bouton « Formulaire » de la visionneuse : ferme la visionneuse (retouches enregistrées) puis ouvre le
@@ -1992,740 +1634,6 @@ class PageViewer(QDialog):
             return
         self.accept()
         QTimer.singleShot(0, lambda: win.open_form_dialog(path, page))
-
-    def ai_proofread(self, all_pages=False):
-        """Bouton « Relire (IA) » : relecture de l'OCR des scans, dans une fenêtre à deux volets."""
-        title = "Relecture de l'OCR"
-        if pdf_ai_review is None or self.base_pix is None:
-            return
-        client, note = self._ai_client()
-        if client is None:
-            QMessageBox.information(self, title, note or "L'assistant IA n'est pas disponible.")
-            return
-        start = self.entry_id
-        eids = list(self.win.grid_order) if all_pages else [start]
-        busy = Busy(self)
-        busy.title = title
-        pages, skipped, err = [], 0, None
-        try:
-            for k, eid in enumerate(eids, 1):
-                busy.stage(f"Lecture et relecture du texte : page {k} sur {len(eids)}...\n\nL'OCR lit d'abord la "
-                           "page, puis l'assistant IA relit le texte. Au premier passage, il charge son modèle en "
-                           "mémoire : cela peut prendre quelques secondes.\nMerci de patienter.", 100.0 * (k - 1) / len(eids), 100.0 * k / len(eids))
-                if eid != self.entry_id:
-                    self.commit()
-                    self.load_entry(eid, keep_zoom=True)
-                words, source = self._ai_page_words(quiet=True)
-                if source != "ocr" or not words:
-                    skipped += 1
-                    continue
-                text, pos = pdf_ai.words_text(words)
-                corrections = busy.call(pdf_ai.ai_ocr_corrections, text, client)
-                order = self.win.grid_order
-                pages.append({"label": f"Page {order.index(eid) + 1 if eid in order else k}", "text": text,
-                              "corrections": corrections, "words": words, "pos": pos,
-                              "image": self.base_pix.toImage()})
-        except pdf_ai.OllamaError as e:
-            err = str(e)
-        finally:
-            busy.hide()
-            if start != self.entry_id:
-                self.commit()
-                self.load_entry(start, keep_zoom=True)
-        if err:
-            QMessageBox.warning(self, title, f"L'assistant IA a rencontré un problème : {err}")
-            return
-        if not pages:
-            QMessageBox.information(
-                self, title, "Cette page contient du vrai texte (elle n'est pas un scan) : son texte est exact, "
-                "il n'y a rien à relire." if len(eids) == 1 else
-                "Aucune de ces pages n'est un scan : leur texte est exact, il n'y a rien à relire.")
-            return
-        dlg = pdf_ai_review.ReviewDialog(self, pages, single=(len(pages) == 1))
-        if dlg.exec() != QDialog.DialogCode.Accepted:
-            return
-        base = os.path.splitext(os.path.basename(self.win.pdf_path or "document.pdf"))[0] or "document"
-        folder = os.path.dirname(os.path.abspath(self.win.pdf_path)) if self.win.pdf_path else ""
-        path = pdf_ai_review.save_text_as(self, dlg.result_text(), base + "-texte-corrigé", folder, bg_call)
-        if path:
-            self.win.status_saved.setText(f"✓ Texte relu enregistré : {os.path.basename(path)}")
-
-    def ai_translate(self, all_pages=False):
-        """Bouton « Traduire (IA) » : traduction du texte de la page (ou de toutes), langue au choix."""
-        title = "Traduction"
-        if pdf_ai_review is None or self.base_pix is None:
-            return
-        client, note = self._ai_client()
-        if client is None:
-            QMessageBox.information(self, title, note or "L'assistant IA n'est pas disponible.")
-            return
-        start = self.entry_id
-        eids = list(self.win.grid_order) if all_pages else [start]
-        busy = Busy(self)
-        busy.title = title
-        busy.show("Lecture du texte de la page...\nMerci de patienter.")
-        paragraphs, source, err = [], ("", ""), None
-        try:
-            fast = self._fast_words(eids, busy, "Lecture du texte") if len(eids) > 1 else {}
-            for k, eid in enumerate(eids, 1):
-                busy.show(f"Lecture du texte : page {k} sur {len(eids)}...\nMerci de patienter.")
-                if eid in fast:
-                    words = fast[eid]
-                else:
-                    if eid != self.entry_id:
-                        self.commit()
-                        self.load_entry(eid, keep_zoom=True)
-                    words, _src = self._ai_page_words(quiet=True)
-                paragraphs += pdf_ai.split_paragraphs(pdf_ai.paragraph_text(words))
-            if paragraphs:
-                busy.show("L'assistant IA reconnaît la langue du document...\nAu premier passage, il charge son "
-                          "modèle en mémoire : cela peut prendre quelques secondes.")
-                try:
-                    source = busy.call(pdf_ai.ai_detect_language, "\n\n".join(paragraphs), client)
-                except pdf_ai.OllamaError as e:
-                    err = str(e)
-        finally:
-            busy.hide()
-            if start != self.entry_id:
-                self.commit()
-                self.load_entry(start, keep_zoom=True)
-        if err:
-            QMessageBox.warning(self, title, f"L'assistant IA a rencontré un problème : {err}")
-            return
-        if not paragraphs:
-            QMessageBox.information(self, title, "Aucun texte trouvé à traduire sur cette page (ou ces pages).")
-            return
-        default, auto = "en", False
-        if source[0] and source[0] != "fr":
-            box = QMessageBox(self)
-            box.setWindowTitle(title)
-            box.setIcon(QMessageBox.Icon.Question)
-            box.setText(f"Ce document est en {source[1].lower()}.\n\nVeux-vous le traduire en français ?")
-            yes = box.addButton("Traduire en français", QMessageBox.ButtonRole.AcceptRole)
-            other = box.addButton("Choisir une autre langue…", QMessageBox.ButtonRole.ActionRole)
-            box.addButton("Annuler", QMessageBox.ButtonRole.RejectRole)
-            box.exec()
-            if box.clickedButton() is yes:
-                default, auto = "fr", True
-            elif box.clickedButton() is other:
-                default = "fr"
-            else:
-                return
-        base = os.path.splitext(os.path.basename(self.win.pdf_path or "document.pdf"))[0] or "document"
-        folder = os.path.dirname(os.path.abspath(self.win.pdf_path)) if self.win.pdf_path else ""
-        dlg = pdf_ai_review.TranslateDialog(self, paragraphs, source, client, bg_call, default,
-                                            base, folder)
-        if auto:
-            QTimer.singleShot(200, dlg.start)
-        dlg.exec()
-
-    def ai_summarize(self):
-        """Menu IA > « Résumer le document… » : lit le texte de toutes les pages, propose le type de document
-        détecté, puis ouvre la fenêtre du résumé (pages citées cliquables, export en PDF)."""
-        title = "Résumer le document"
-        if pdf_ai_review is None or self.base_pix is None:
-            return
-        client, note = self._ai_client()
-        if client is None:
-            QMessageBox.information(self, title, note or "L'assistant IA n'est pas disponible.")
-            return
-        start = self.entry_id
-        eids = list(self.win.grid_order)
-        pages, err, kind = [], None, "autre"
-        busy = Busy(self)
-        busy.title = title
-        busy.show("Lecture du texte du document...\nMerci de patienter.")
-        try:
-            fast = self._fast_words(eids, busy, "Lecture du texte")
-            for k, eid in enumerate(eids, 1):
-                busy.show(f"Lecture du texte : page {k} sur {len(eids)}...\nSur un scan, la lecture (OCR) prend "
-                          "quelques secondes par page.")
-                if eid in fast:
-                    words = fast[eid]
-                else:
-                    if eid != self.entry_id:
-                        self.commit()
-                        self.load_entry(eid, keep_zoom=True)
-                    words, _src = self._ai_page_words(quiet=True)
-                pages.append((k, pdf_ai.paragraph_text(words)))
-            sample = "\n\n".join(t for _n, t in pages if t.strip())[:3500]
-            if sample.strip():
-                busy.show("L'assistant IA reconnaît le type de document...\nAu premier passage, il charge son modèle "
-                          "en mémoire : cela peut prendre quelques secondes.")
-                try:
-                    kind = busy.call(pdf_ai.ai_detect_doc_type, sample, client)
-                except pdf_ai.OllamaError as e:
-                    err = str(e)
-        finally:
-            busy.hide()
-            if start != self.entry_id:
-                self.commit()
-                self.load_entry(start, keep_zoom=True)
-        if err:
-            QMessageBox.warning(self, title, f"L'assistant IA a rencontré un problème : {err}")
-            return
-        if sum(len(t.strip()) for _n, t in pages) < 40:
-            QMessageBox.information(self, title, "Aucun texte lisible n'a été trouvé dans ce document : il n'y a rien à résumer.")
-            return
-        names = pdf_ai.DOC_TYPES
-        opt = pdf_ai_review.SummaryOptionsDialog(
-            self, kind, tr("L'IA pense que ce document est : « %s ». "
-                           "Si ce n'est pas le cas, choisissez le bon type ci-dessous.") % tr(names.get(kind, names['autre'])), len(eids))
-        if opt.exec() != QDialog.DialogCode.Accepted:
-            return
-        doc_type, length = opt.choice()
-        rubriques = opt.rubriques()
-        if doc_type == "perso" and not rubriques:
-            QMessageBox.information(self, title, "Écris au moins une rubrique (une par ligne) pour le type « Personnalisé ».")
-            return
-        base = os.path.splitext(os.path.basename(self.win.pdf_path or "document.pdf"))[0] or "document"
-        folder = os.path.dirname(os.path.abspath(self.win.pdf_path)) if self.win.pdf_path else ""
-
-        def goto(n):
-            if 1 <= n <= len(eids) and eids[n - 1] != self.entry_id:
-                self.commit()
-                self.load_entry(eids[n - 1], keep_zoom=True)
-
-        dlg = pdf_ai_review.SummaryDialog(self, pages, doc_type, length, client, bg_call, base, folder, goto, len(eids),
-                                          rubriques)
-        self._summary_dlg = dlg                      # fenêtre non bloquante : la visionneuse reste utilisable derrière
-        dlg.show()
-        QTimer.singleShot(200, dlg.start)
-
-    def _fix_neighbour_ink(self, cover, box, bg, img):
-        """Encre des lignes voisines que la zone effacée (cover) recouvrirait à tort.
-
-        Le rectangle d'un mot (donné par le PDF) est souvent plus haut que l'interligne : sur un
-        texte serré, il déborde sur la ligne du dessus ou du dessous (points des i, hampes des
-        l, queues des p…). On repère ces morceaux d'encre pour les remettre par-dessus l'effacement.
-        En bas : tout ce qui, sous la ligne de base, n'est pas relié aux lettres de la ligne
-        (queues de p, g, y…) appartient à la ligne du dessous. En haut : ce qui vient d'en haut
-        sans toucher nos lettres appartient à la ligne du dessus.
-        Renvoie (QImage transparente avec l'encre à restituer, coin haut-gauche) ou None."""
-        words = getattr(self, "_fix_boxes", None) or []
-        has_up = has_down = False
-        for rr, _t in words:
-            if rr.right() < box.left() or rr.left() > box.right():
-                continue
-            if rr.center().y() < box.center().y() - 0.25 * box.height() and rr.bottom() > box.top():
-                has_up = True
-            elif rr.center().y() > box.center().y() + 0.25 * box.height() and rr.top() < box.bottom():
-                has_down = True
-        if not (has_up or has_down):
-            return None
-        W, H = img.width(), img.height()
-        X0, X1 = max(0, int(cover.left())), min(W - 1, int(math.ceil(cover.right())))
-        Y0, Y1 = max(0, int(cover.top())), min(H - 1, int(math.ceil(cover.bottom())) - 1)
-        if X1 <= X0 or Y1 <= Y0:
-            return None
-        bgl = bg.lightness()
-
-        def lum(px):
-            """Luminosité 0..255 d'un pixel (même définition que QColor.lightness), sans objet QColor."""
-            r, g, b = (px >> 16) & 255, (px >> 8) & 255, px & 255
-            return (max(r, g, b) + min(r, g, b)) // 2
-
-        # Profil d'encre par rangée (échantillonné) pour situer le corps des lettres.
-        step = max(1, (X1 - X0) // 400)
-        cols = range(X0, X1 + 1, step)
-        ink = {y: sum(1 for x in cols if abs(lum(img.pixel(x, y)) - bgl) > 70)
-               for y in range(Y0, Y1 + 1)}
-        peak = max(ink.values())
-        if peak <= 0:
-            return None
-        # Centre de NOTRE ligne : la rangée la plus chargée près du milieu du rectangle.
-        c0 = int(box.center().y())
-        near = [y for y in range(max(Y0, c0 - int(box.height() * 0.25)), min(Y1, c0 + int(box.height() * 0.25)) + 1)]
-        mid = max(near, key=lambda y: ink[y]) if near else min(max(c0, Y0), Y1)
-
-        def body_end(rows):
-            """Rangée où finit le corps de nos lettres, en s'éloignant du centre (rows). Entre deux
-            lignes il y a un creux d'encre (queues de lettres, espace) ; on y repère la sortie du corps."""
-            vals = [ink[y] for y in rows]
-            low = min(vals[0], peak)
-            entered = False
-            for n in vals:
-                if n < 0.3 * peak:
-                    entered = True
-                if entered and n > 0.6 * peak:
-                    break                       # on entre dans le corps de la ligne voisine
-                low = min(low, n)
-            if not entered:
-                return None                     # le corps des lettres couvre toute la zone
-            for y, n in zip(rows, vals, strict=False):
-                if n <= low + 0.12 * (peak - low) and n < 0.3 * peak:
-                    return y
-            return None
-
-        base = body_end(list(range(mid, Y1 + 1)))
-        xtop = body_end(list(range(mid, Y0 - 1, -1)))
-
-        def components(ya, yb):
-            """Composantes d'encre (8 voisins) dans les rangées ya..yb : liste de (pixels, touche_haut, touche_bas)."""
-            dark = set()
-            for y in range(ya, yb + 1):
-                for x in range(X0, X1 + 1):
-                    if abs(lum(img.pixel(x, y)) - bgl) > 40:
-                        dark.add((x, y))
-            comps = []
-            while dark:
-                seed = dark.pop()
-                stack, pix = [seed], [seed]
-                while stack:
-                    cx, cy = stack.pop()
-                    for dx in (-1, 0, 1):
-                        for dy in (-1, 0, 1):
-                            q = (cx + dx, cy + dy)
-                            if q in dark:
-                                dark.discard(q)
-                                stack.append(q)
-                                pix.append(q)
-                comps.append((pix, any(y == ya for _x, y in pix), any(y == yb for _x, y in pix)))
-            return comps
-
-        theirs = []
-        if has_down and base is not None and base < Y1:
-            for pix, top, _bot in components(base, Y1):
-                if not top:                 # pas relié au corps de notre ligne : c'est la ligne du dessous
-                    theirs += pix
-        if has_up and xtop is not None and xtop > Y0:
-            for pix, top, bot in components(Y0, xtop):
-                if top and not bot:         # arrive d'en haut sans toucher nos lettres : ligne du dessus
-                    theirs += pix
-        if not theirs:
-            return None
-        out = QImage(X1 - X0 + 1, Y1 - Y0 + 1, QImage.Format.Format_ARGB32)
-        out.fill(0)
-        for (px, py) in theirs:             # l'encre + 1 pixel autour (bords adoucis)
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    x, y = px + dx, py + dy
-                    if X0 <= x <= X1 and Y0 <= y <= Y1:
-                        out.setPixel(x - X0, y - Y0, img.pixel(x, y) | 0xFF000000)
-        return out, QPointF(X0, Y0)
-
-    def _fix_room_right(self, box):
-        """Largeur disponible à partir du bord gauche de box, sur sa ligne : jusqu'au mot
-        suivant (moins un espace) ou, s'il n'y en a pas, jusqu'à la marge de droite."""
-        words = self._fix_boxes or []
-        gap = max(3.0, box.height() * 0.25)
-        limit = None
-        for rr, t in words:
-            if not re.search(r"\w", t) or rr.width() < 0.35 * rr.height():
-                continue            # tache ou point isolé reconnu comme un « mot » sur un scan : ce n'est pas un obstacle
-            same_line = _same_text_line(rr, box)
-            if same_line and rr.left() >= box.right() - 1 and (limit is None or rr.left() < limit):
-                limit = rr.left()
-        if limit is not None:
-            return max(box.width(), limit - gap - box.x())
-        page_w = self.base_pix.width() if self.base_pix is not None else box.right()
-        # Rien à droite sur la ligne : on peut écrire jusqu'au bord de la page (petite marge), pas seulement
-        # jusqu'à la fin de la ligne la plus longue. Le texte garde ainsi la taille du reste du document.
-        right = page_w - max(6.0, page_w * 0.02)
-        return max(box.width(), right - box.x())
-
-    def edit_text_annot(self, a):
-        """Modifie un texte ou un tampon déjà posé : texte, gras, police à petits traits,
-        avec effet immédiat sur la page ; Annuler remet tout comme avant."""
-        orig = {k: a.get(k) for k in ("text", "bold", "serif", "family", "size")}
-        before = self.snapshot()
-
-        def live(text, bold, serif):
-            a["text"] = text if text.strip() else orig["text"]
-            if a["type"] != "stamp":
-                a["bold"] = bold
-            a["serif"] = serif if isinstance(serif, bool) else False
-            if isinstance(serif, str):
-                a["family"] = serif
-            else:
-                a.pop("family", None)
-            self.canvas.update()
-
-        def live_size(n):
-            a["size"] = n
-            self.canvas.update()
-
-        res = ask_edit_text(self, a, live, live_size)
-        if res is None or not res[0].strip():
-            for k, v in orig.items():
-                if v is None:
-                    a.pop(k, None)
-                else:
-                    a[k] = v
-            self.canvas.update()
-            return
-        if all((a.get(k) or None) == (orig[k] or None) for k in orig):
-            return          # rien n'a changé : pas d'entrée d'historique
-        after = {k: a.get(k) for k in orig}
-        for k, v in orig.items():          # l'historique garde l'état d'avant
-            if v is None:
-                a.pop(k, None)
-            else:
-                a[k] = v
-        self.history.append(before)
-        self._trim_history()
-        self.redo_stack.clear()
-        for k, v in after.items():
-            if v is not None:
-                a[k] = v
-        self.update_buttons()
-        self.canvas.update()
-
-    def _fix_guess_font(self, box, old):
-        """Police installée la plus ressemblante au texte de la zone (voir guess_font_family), d'après ses mots
-        les plus larges. Sert pour un scan (police inconnue) comme pour un PDF dont la police n'est pas installée."""
-        img = self._fix_img
-        words = self._fix_words_in(box)
-        cand = [(rr, t) for rr, t in words if len(t) >= 4 and t.isalpha()]
-        cand.sort(key=lambda w: -w[0].width())
-        if not cand and len(words) == 1 and len(old.strip()) >= 3:
-            cand = words
-        if not cand:
-            return None
-        try:
-            bg, _fg = fix_sample_colors(img, cand[0][0])
-            items = []
-            for rr, t in cand[:3]:
-                base = self._fix_baseline_of(rr, bg, img)
-                if base is not None:
-                    items.append((rr, t, base))
-            return guess_font_family(img, items, bg) if items else None
-        except Exception:
-            return None
-
-    def _fix_work_image(self):
-        """Page telle qu'elle apparaît (corrections déjà faites comprises), en RGB32."""
-        img = self.base_pix.toImage().convertToFormat(QImage.Format.Format_RGB32)
-        if self.annots:
-            pt = QPainter(img)
-            paint_annots(pt, self.annots, 1.0)
-            pt.end()
-        return img
-
-    def _fix_baseline_of(self, rect, bg, img):
-        """Rangée de la ligne de base du texte dans rect (dernière rangée bien chargée en encre), ou None."""
-        W, H = img.width(), img.height()
-        xa, xb = max(0, int(rect.left())), min(W - 1, int(math.ceil(rect.right())))
-        ya, yb = max(0, int(rect.top()) - 2), min(H - 1, int(math.ceil(rect.bottom())) + 2)
-        if xb <= xa or yb <= ya:
-            return None
-        bgl = bg.lightness()
-        counts = []
-        for y in range(ya, yb + 1):
-            counts.append(sum(1 for x in range(xa, xb + 1) if abs(QColor(img.pixel(x, y)).lightness() - bgl) > 70))
-        top = max(counts)
-        if top <= 0:
-            return None
-        last = max(i for i, n in enumerate(counts) if n >= 0.4 * top)
-        return ya + last + 1.0
-
-    def _fix_words_in(self, box):
-        """Mots (rectangle, texte) de la page dont le centre est dans box."""
-        zone = box.adjusted(-2, -2, 2, 2)
-        words = [(rr, t) for rr, t in (self._fix_boxes or []) if zone.contains(rr.center())]
-        if len(words) >= 3:
-            # Sur un rectangle haut (icônes), le bord d'une ligne voisine peut entrer dans la zone :
-            # on ne garde que les mots alignés sur la ligne majoritaire.
-            tops = sorted(rr.top() for rr, _t in words)
-            hs = sorted(rr.height() for rr, _t in words)
-            mt, mh = tops[len(tops) // 2], hs[len(hs) // 2]
-            words = [(rr, t) for rr, t in words if abs(rr.top() - mt) <= 0.45 * mh]
-        return words
-
-    def _fix_ref_words(self, box):
-        """Mots de référence quand le rectangle tracé à la main ne contient AUCUN mot détecté (chiffre manqué
-        par l'OCR…) : les mots voisins de la même ligne, les plus proches d'abord. Ils donnent la taille du
-        texte, la ligne de base et la police à imiter."""
-        words = [(rr, t) for rr, t in (self._fix_boxes or [])
-                 if len(t.strip()) >= 2 and not rr.intersects(box) and _same_text_line(rr, box)]
-        words.sort(key=lambda w: abs(w[0].center().x() - box.center().x()))
-        return words[:6]
-
-    def _fix_typical_box(self, box, words=None):
-        """Rectangle du TEXTE de la zone, sans les pastilles d'icônes. Quand une ligne contient de
-        petites images (touches « shift », « EXE »…) leur rectangle est plus haut que les lettres :
-        l'union de tous les mots dépasse sur les lignes voisines. Ici on prend la hauteur et la
-        position habituelles (médianes) des mots, pour régler la taille et la place du nouveau texte."""
-        words = self._fix_words_in(box) if words is None else words
-        if len(words) < 3:
-            return QRectF(box)
-        tops = sorted(rr.top() for rr, _t in words)
-        heights = sorted(rr.height() for rr, _t in words)
-        top, height = tops[len(tops) // 2], heights[len(heights) // 2]
-        if height <= 0 or height >= box.height():
-            return QRectF(box)
-        # Rectangles de texte numérique : presque tous de la même hauteur. Sur un scan (OCR), chaque
-        # mot est cerné au plus près de ses lettres et les hauteurs varient : on garde alors la zone entière.
-        same = sum(1 for h in heights if abs(h - height) <= 0.06 * height)
-        if same < 0.6 * len(heights):
-            return QRectF(box)
-        return QRectF(box.x(), top, box.width(), height)
-
-    def _fix_build(self, box, new, bold=False, serif=False, old="", grp=0, img=None, italic=False):
-        """Prépare les deux annotations d'une correction (zone effacée + nouveau texte)
-        sans rien modifier à la page : sert à l'appliquer et à l'aperçu en direct."""
-        if img is None:
-            img = self._fix_work_image()
-        italic = italic or getattr(self, "_fix_italic", False)
-        cache = getattr(self, "_fix_cc", None)
-        ckey = (round(box.x()), round(box.y()), round(box.width()), round(box.height()))
-        if cache is not None and ckey in cache:
-            bg, fg = cache[ckey]            # couleurs déjà mesurées pour cette zone : pas besoin de relire les pixels
-        else:
-            bg, fg = fix_sample_colors(img, box)
-            if cache is not None:
-                cache[ckey] = (bg, fg)
-        exact = getattr(self, "_fix_color", None)      # couleur exacte lue dans le PDF numérique
-        if exact:
-            fg = QColor(exact)
-        cover = QRectF(box).adjusted(-1.5, -1, 1.5, 1)
-        line_words = self._fix_words_in(box)
-        tb = self._fix_typical_box(box, line_words)          # hauteur du texte, sans les rectangles trop hauts des icônes
-        ref_words = self._fix_ref_words(box) if (not old.strip() and not line_words) else []
-        tbt = tb                                             # rectangle du NOUVEAU texte (le blanc effacé reste tb)
-        if ref_words:
-            # Mot non détecté, rectangle tracé à la main : le texte prend la hauteur des mots voisins de la ligne
-            # (et non celle du rectangle, souvent plus haut que les chiffres).
-            hs = sorted(rr.height() for rr, _t in ref_words)
-            tps = sorted(rr.top() for rr, _t in ref_words)
-            tbt = QRectF(box.x(), tps[len(tps) // 2], box.width(), hs[len(hs) // 2])
-        if tb.height() < box.height():
-            pad_v = max(1.0, tb.height() * 0.12)
-            cover.setTop(max(cover.top(), tb.top() - pad_v))
-            cover.setBottom(min(cover.bottom(), tb.bottom() + pad_v))
-        u = self._u()
-        self._fix_last_shrink = 1.0              # lu par la fenêtre : avertit quand le texte doit être réduit
-        self._fix_last_overflow = False
-        made = [{"type": "redact", "pts": [cover.topLeft(), cover.bottomRight()],
-                 "color": bg.name(), "size": 4, "u": u, "grp": grp}]
-        if new.strip():
-            a = {"type": "text", "pos": QPointF(box.x(), tbt.y()), "text": new, "color": fg.name(),
-                 "size": max(6.0, tbt.height() * 0.9) / u, "u": u, "grp": grp,
-                 "bold": bold, "serif": serif if isinstance(serif, bool) else False, "fix": True}
-            if isinstance(serif, str):
-                a["family"] = serif
-            if italic:
-                a["italic"] = True
-            if getattr(self, "_fix_light", False):
-                a["light"] = True
-            old_w = box.width()
-            if ref_words:
-                # Pas d'ancien texte à mesurer : on règle la taille d'après les mots voisins, comme pour une ligne détectée.
-                fm0 = QFontMetricsF(annot_font(a))
-                ratios = sorted(rr.width() / fm0.horizontalAdvance(t) for rr, t in ref_words
-                                if len(t) >= 3 and fm0.horizontalAdvance(t) > 0)
-                if len(ratios) >= 2:
-                    a["size"] *= min(1.6, max(0.75, ratios[len(ratios) // 2]))
-            elif old.strip() and old_w > 0:
-                # Calibrage : on règle la taille pour que l'ANCIEN texte, écrit dans la police
-                # choisie, ait la largeur qu'il avait. Le nouveau texte prend alors la même taille
-                # réelle que le reste de la ligne (au plus ±25 % de l'estimation).
-                fm0 = QFontMetricsF(annot_font(a))
-                ratios = sorted(rr.width() / fm0.horizontalAdvance(t) for rr, t in line_words
-                                if len(t) >= 3 and fm0.horizontalAdvance(t) > 0)
-                if len(line_words) >= 3 and len(ratios) >= 2:
-                    k = ratios[len(ratios) // 2]      # plusieurs mots : médiane, car les icônes faussent la largeur totale
-                else:
-                    w_old = fm0.horizontalAdvance(old.strip())
-                    k = old_w / w_old if w_old > 0 else 1.0
-                # Sur un scan, le rectangle d'un mot est collé aux lettres (sans la place des hampes) : l'estimation
-                # de départ est trop petite, d'où une marge de correction plus large qu'avant (0,8 – 1,25).
-                a["size"] *= min(1.6, max(0.75, k))
-            # Épaisseur : mesurée UNE fois à la taille calibrée (avant tout rétrécissement dû à un texte plus long),
-            # pour que la frappe reste fluide (la mesure coûte ~0,5 s sur une ligne entière).
-            if old.strip():
-                ibox, iold = box, old                  # mesure sur le mot le plus large (pas sur les icônes ni les flèches)
-                cand = [(rr, t) for rr, t in line_words if len(t) >= 4 and t.isalpha()]
-                if len(line_words) >= 3 and cand:
-                    ibox, iold = max(cand, key=lambda w: w[0].width())
-                ratio = self._fix_ink_ratio(ibox, iold, a, bg, QColor(a["color"]), img)
-                if ratio > 1.1 and a.get("light"):
-                    # Notre texte « Light » est plus pâle que l'original : on passe en graisse normale.
-                    a.pop("light", None)
-                    ratio = self._fix_ink_ratio(ibox, iold, a, bg, QColor(a["color"]), img)
-                if ratio < 0.85:      # notre police trace des traits nettement plus épais : on allège un peu l'encre
-                    k = max(0.8, ratio)
-                    c0 = QColor(a["color"])
-                    a["color"] = QColor(round(bg.red() + (c0.red() - bg.red()) * k),
-                                        round(bg.green() + (c0.green() - bg.green()) * k),
-                                        round(bg.blue() + (c0.blue() - bg.blue()) * k)).name()
-            width = QFontMetricsF(annot_font(a)).horizontalAdvance(new)
-            if old_w and width > old_w * 1.02:
-                # Texte plus long que l'ancien : on agrandit la zone effacée vers la droite,
-                # jusqu'au mot suivant de la ligne (ou à la marge de droite de la page).
-                avail = self._fix_room_right(box)
-                if width <= avail:
-                    cover.setRight(box.x() + width + 1.5)
-                else:                         # vraiment pas la place : on réduit (au plus de moitié)
-                    self._fix_last_shrink = max(0.5, avail / width)
-                    self._fix_last_overflow = avail / width < 0.5
-                    a["size"] *= max(0.5, avail / width)
-                    width = QFontMetricsF(annot_font(a)).horizontalAdvance(new)
-                    cover.setRight(box.x() + min(width, avail) + 1.5)
-                made[0]["pts"] = [cover.topLeft(), cover.bottomRight()]
-            fm = QFontMetricsF(annot_font(a))
-            a["pos"] = QPointF(box.x(), tbt.y() + (tbt.height() - fm.height()) / 2)
-            ibox = ibox if old.strip() else (ref_words[0][0] if ref_words else box)    # mot dont on copie la ligne de base
-            if old.strip() or ref_words:
-                # Même ligne de base que l'ancien texte (mesurée sur l'image), au lieu d'un simple centrage :
-                # sinon un texte un peu plus haut ou plus bas que l'original chevauche la ligne voisine.
-                bkey = ("base", ckey)
-                if cache is not None and bkey in cache:
-                    base = cache[bkey]
-                else:
-                    base = self._fix_baseline_of(ibox, bg, img)
-                    if cache is not None:
-                        cache[bkey] = base
-                if base is not None:
-                    a["pos"] = QPointF(box.x(), base - annot_baseline_offset(a))
-            wt = getattr(self, "_fix_weight", 0)       # curseur « Épaisseur » de la fenêtre (-5 … +5)
-            if wt > 0:
-                a["embolden"] = wt * 0.004 * max(4, round(a["size"] * a["u"]))
-            elif wt < 0:
-                c0 = QColor(a["color"])
-                k = 1 + wt * 0.1
-                a["color"] = QColor(round(bg.red() + (c0.red() - bg.red()) * k),
-                                    round(bg.green() + (c0.green() - bg.green()) * k),
-                                    round(bg.blue() + (c0.blue() - bg.blue()) * k)).name()
-            made.append(a)
-        # Sur un texte serré, ne pas effacer l'encre des lignes voisines (voir _fix_neighbour_ink).
-        fin = QRectF(made[0]["pts"][0], made[0]["pts"][1]).normalized()
-        fin.setRight(max(fin.right(), box.x() + self._fix_room_right(box) + 1.5))   # étendue maximale : calcul fait une seule fois
-        kkey = ("keep", ckey)
-        if cache is not None and kkey in cache:
-            keep = cache[kkey]
-        else:
-            keep = self._fix_neighbour_ink(fin, tb, bg, img)
-            if cache is not None:
-                cache[kkey] = keep
-        if keep:
-            made[0]["keep"], made[0]["keep_pos"] = keep
-        return made
-
-    def _fix_ink_ratio(self, box, old, a, bg, fg, img):
-        """Quantité d'encre de l'ancien mot (dans l'image) / quantité d'encre du même mot
-        écrit avec notre police. < 1 : notre texte serait plus gras que l'original."""
-        cache = getattr(self, "_fix_ink", None)
-        key = (round(box.x()), round(box.y()), round(box.width()), round(box.height()),
-               a.get("family"), bool(a.get("bold")), bool(a.get("light")), bool(a.get("italic")),
-               round(a["size"], 2), old)
-        if cache is not None and key in cache:
-            return cache[key]
-        ratio = 1.0
-        try:
-            bw = max(1, int(math.ceil(box.width())) + 2)
-            bh = max(1, int(math.ceil(box.height())) + 2)
-            def ink(im, ref):
-                tot = 0
-                step = max(1, int(math.sqrt(bw * bh / 40000.0)))
-                for y in range(0, im.height(), step):
-                    for x in range(0, im.width(), step):
-                        c = QColor(im.pixel(x, y))
-                        tot += max(0, ref.lightness() - c.lightness())
-                return tot
-            x0, y0 = int(box.x()) - 1, int(box.y()) - 1
-            orig = img.copy(x0, y0, bw, bh)
-            ref = QImage(bw, bh, QImage.Format.Format_RGB32)
-            ref.fill(bg)
-            b = dict(a); b["text"] = old.strip(); b["pos"] = QPointF(1, 1 + (box.height() - QFontMetricsF(annot_font(a)).height()) / 2)
-            pt = QPainter(ref)
-            paint_annots(pt, [b], 1.0)
-            pt.end()
-            i_old, i_new = ink(orig, bg), ink(ref, bg)
-            if i_new > 0 and i_old > 0:
-                ratio = i_old / i_new
-        except Exception:
-            ratio = 1.0
-        if cache is not None:
-            cache[key] = ratio
-        return ratio
-
-    def _fix_font_at(self, box):
-        """Police d'origine du texte sous box, ou None si inconnue. Sinon un tuple :
-        (famille installée ou None, petits traits ?, gras, italique, couleur exacte
-        ou None, fine (Light), nom de la police dans le PDF)."""
-        c = box.center()
-        for rect, fam, is_bold, is_italic, color in getattr(self, "_fix_runs", []) or []:
-            if rect.adjusted(-2, -2, 2, 2).contains(c):
-                family, serif = resolve_pdf_font(fam)
-                low = fam.lower()
-                is_bold = is_bold or any(k in low for k in ("bold", "black", "heavy", "semibold"))
-                light = any(k in low for k in ("light", "thin", "extralight", "ultralight")) and not is_bold
-                return family, serif, is_bold, is_italic or ("italic" in low or "oblique" in low), color, light, fam
-        return None
-
-    def _fix_line_of(self, box):
-        """Toute la ligne qui contient la zone box : (rectangle, texte), ou None.
-        On s'arrête aux grands vides (autre colonne)."""
-        words = [(rr, t) for rr, t in (self._fix_boxes or [])
-                 if _same_text_line(rr, box)]
-        if not words:
-            return None
-        words.sort(key=lambda w: w[0].left())
-        maxgap = 2.5 * max(box.height(), 1.0)
-        idx = [i for i, (rr, _t) in enumerate(words) if rr.intersects(box)]
-        if not idx:
-            return None
-        lo = hi = idx[0]
-        for i in idx:
-            lo, hi = min(lo, i), max(hi, i)
-        while lo > 0 and words[lo][0].left() - words[lo - 1][0].right() <= maxgap:
-            lo -= 1
-        while hi < len(words) - 1 and words[hi + 1][0].left() - words[hi][0].right() <= maxgap:
-            hi += 1
-        part = words[lo:hi + 1]
-        rect = part[0][0]
-        for rr, _t in part[1:]:
-            rect = rect.united(rr)
-        return rect, " ".join(t for _r, t in part)
-
-    def _fix_preview(self, box, new, bold, serif, old):
-        """Images « avant » et « après » du passage corrigé, pour l'aperçu en direct."""
-        if self.base_pix is None:
-            return None, None
-        tb = self._fix_typical_box(box)                  # seulement la ligne, sans déborder sur les voisines
-        pad = max(3.0, tb.height() * 0.12)
-        made = self._fix_build(box, new, bold, serif, old, 0, getattr(self, "_fix_img", None))
-        right = box.right()
-        for a in made:
-            right = max(right, annot_bounds(a).right())
-        # En bas : juste de quoi montrer les queues des lettres (j, p, g, virgule…) du nouveau texte, sans
-        # aller jusqu'à la ligne du dessous (qui est toute proche).
-        low = tb.bottom()
-        for a in made:
-            if a["type"] == "text":
-                low = max(low, annot_bounds(a).bottom() - 0.1 * tb.height())
-        extra = min(max(2.0, low - tb.bottom() + 2), max(4.0, 0.3 * tb.height()))
-        crop = QRectF(box.left() - pad, tb.top() - pad, right - box.left() + 2 * pad,
-                      tb.height() + pad + extra).intersected(QRectF(self.base_pix.rect()))
-        cr = crop.toAlignedRect()
-        cur = getattr(self, "_fix_img", None)
-        before = QPixmap.fromImage(cur.copy(cr)) if cur is not None else self.base_pix.copy(cr)
-        after = QPixmap(before)
-        painter = QPainter(after)
-        painter.translate(-cr.x(), -cr.y())
-        paint_annots(painter, made, 1.0)
-        painter.end()
-        return before, after
-
-    def _fix_apply(self, box, new, bold=False, serif=False, old=""):
-        """Efface la zone (couleur du fond) et écrit le nouveau texte par-dessus, à la
-        même taille et à la même couleur. Deux annotations liées : une seule annulation."""
-        self._grp += 1
-        made = self._fix_build(box, new, bold, serif, old, self._grp)
-        rem = getattr(self, "_fix_removed", [])
-        if rem:                                  # correction d'un texte déjà corrigé : l'ancienne remplace-t-elle la nouvelle
-            for i, b in rem:
-                self.annots.insert(min(i, len(self.annots)), b)
-            self._fix_removed = []
-        self.push_history()
-        if rem:
-            ids = {id(b) for _i, b in rem}
-            self.annots[:] = [b for b in self.annots if id(b) not in ids]
-        self.annots += made
-        self.sel = made[-1]
-        self.sync_annot_panel()             # l'outil reste actif : c'est l'utilisateur qui en change
-        self.update_buttons()
 
     def _place(self, tool, ip, img=None, size=None):
         """Pose un texte, un tampon ou une signature au point ip (clic de l'utilisateur)."""
@@ -2835,7 +1743,8 @@ class PageViewer(QDialog):
         vp = self.scroll.viewport()
         sc = self._scale() or 1.0
         c = self.canvas.mapFrom(vp, vp.rect().center())
-        cx = min(max(c.x(), 0), self.canvas.width()); cy = min(max(c.y(), 0), self.canvas.height())
+        cx = min(max(c.x(), 0), self.canvas.width())
+        cy = min(max(c.y(), 0), self.canvas.height())
         self._place("image", QPointF(cx / sc, cy / sc), img=img, size=size)
         placed = self.annots[-1] if self.annots and self.annots[-1]["type"] == "image" else None
         self.set_annot_tool("select")
@@ -2855,7 +1764,8 @@ class PageViewer(QDialog):
         vp = self.scroll.viewport()
         sc = self._scale() or 1.0
         c = self.canvas.mapFrom(vp, vp.rect().center())           # centre de la partie visible, dans le repère de la page
-        cx = min(max(c.x(), 0), self.canvas.width()); cy = min(max(c.y(), 0), self.canvas.height())
+        cx = min(max(c.x(), 0), self.canvas.width())
+        cy = min(max(c.y(), 0), self.canvas.height())
         self._place("image", QPointF(cx / sc, cy / sc))
         placed = self.annots[-1] if self.annots and self.annots[-1]["type"] == "image" else None
         self.set_annot_tool("select")
@@ -3363,501 +2273,9 @@ class PageViewer(QDialog):
         finally:
             busy.hide()
 
-    def _mode_button(self, text, icon_name, tip):
-        """Petit bouton à icône du panneau de droite (choix rectangle / pinceau)."""
-        btn = QToolButton()
-        btn.setObjectName("tool")
-        btn.setText(text)
-        btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        btn.setIconSize(QSize(20, 20))
-        btn.setCheckable(True)
-        btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        set_tooltip(btn, tip)
-        self._tool_buttons.append((btn, icon_name, "tool"))
-        return btn
-
-    def _zone_tool_on(self):
-        """Vrai si « Rogner », « Gommer » ou « Copier le texte » est actif."""
-        return (self.btn_capture.isChecked() or self.btn_erase.isChecked() or self.btn_copytext.isChecked()
-                or self.btn_copyzone.isChecked())
-
-    def _zone_hint(self):
-        """Texte d'aide sous le panneau, selon l'outil de zone actif."""
-        if self.btn_capture.isChecked():
-            return "Cliquez-glissez sur l'image pour tracer le cadre à garder ; vous pourrez l'affiner ensuite."
-        if self.btn_copytext.isChecked():
-            return "Cliquez-glissez autour du texte ou du numéro à copier."
-        if self.btn_copyzone.isChecked():
-            return "Cliquez-glissez autour de la partie de la page à copier ; puis « Coller » sur une autre page."
-        if self.btn_erase.isChecked():
-            if self.erase_mode == "brush":
-                return ("Passe sur ce que vous voulez effacer en gardant le bouton enfoncé. "
-                        "Le pinceau prend la couleur du fond autour.")
-            return "Cliquez-glissez sur l'image pour délimiter la zone à effacer."
-        return ""
-
-    def _apply_zone_mode(self):
-        """Met la zone d'image, le panneau et l'aide en accord avec l'outil actif."""
-        erase = self.btn_erase.isChecked()
-        brush = erase and self.erase_mode == "brush"
-        self.canvas.eraser_cursor = erase and not brush and not self.btn_capture.isChecked() and not self.btn_copytext.isChecked() and not self.btn_copyzone.isChecked()
-        self.canvas.set_select_mode(self.btn_capture.isChecked() or self.btn_copytext.isChecked() or self.btn_copyzone.isChecked() or (erase and not brush))
-        self.canvas.set_brush_mode(brush)
-        self.erase_box.setVisible(erase)
-        self.erase_rect_opts.setVisible(erase and not brush)
-        self.brush_size_box.setVisible(brush)
-        self.hint_label.setText(self._zone_hint())
-
-    def set_erase_mode(self, mode):
-        """Choix « Rectangle » ou « Pinceau » pour Gommer (retenu jusqu'à la fermeture)."""
-        self.erase_mode = mode
-        self.btn_mode_rect.setChecked(mode == "rect")
-        self.btn_mode_brush.setChecked(mode == "brush")
-        self._apply_zone_mode()
-
-    def set_tool(self, tool, checked):
-        """Active ou coupe « Rogner » / « Gommer » (un seul des deux à la fois)."""
-        self._erase_accept()                                  # une zone posée est validée en changeant d'outil
-        if checked:
-            self.set_side_tab(0)
-            mine = {"capture": self.btn_capture, "erase": self.btn_erase, "copytext": self.btn_copytext, "copyzone": self.btn_copyzone}[tool]
-            for other in (self.btn_capture, self.btn_erase, self.btn_copytext, self.btn_copyzone):
-                if other is not mine:
-                    other.blockSignals(True)
-                    other.setChecked(False)
-                    other.blockSignals(False)
-            self.tool = tool
-        elif not self._zone_tool_on():
-            self.tool = None
-            if self._side_n == 0:
-                self.set_side_tab(self._last_tab)          # fin de Rogner / Gommer : retour à l'onglet d'avant
-                return
-        self._apply_zone_mode()
-
-    # --- Gommer (rectangle) : la zone posée reste ajustable (curseur de fondu en direct) jusqu'à validation ---
-    def _erase_apply(self, rect, fold, blend, clone=None):
-        """Gomme la zone `rect` (pixels du canevas) avec le fondu `blend` ; renvoie les fractions de la page (x, y, l, h)
-        si c'est fait, sinon None. Une action annulable."""
-        frac = {}
-
-        def map_rect(pix):
-            kx, ky = pix.width() / self.canvas.width(), pix.height() / self.canvas.height()
-            return QRect(int(rect.x() * kx), int(rect.y() * ky), int(rect.width() * kx), int(rect.height() * ky)).intersected(pix.rect())
-
-        def do_erase(pix):
-            # remplie avec la couleur du fond tout autour de la zone (blanc sur du blanc, rose sur du rose...)
-            area = map_rect(pix)
-            frac["r"] = (area.x() / pix.width(), area.y() / pix.height(), area.width() / pix.width(), area.height() / pix.height())
-            if fold:
-                return QPixmap.fromImage(clean_fold_region(pix.toImage(), area, self.current_dpi() or 150))
-            if clone is not None:                        # clone = (x, y) du clic, en pixels du canevas
-                c = (clone[0] * pix.width() / self.canvas.width(), clone[1] * pix.height() / self.canvas.height())
-                return QPixmap.fromImage(erase_cloned(pix.toImage(), QRectF(area), c, blend))
-            if blend:
-                return QPixmap.fromImage(erase_blended(pix.toImage(), QRectF(area), blend))
-            out = QPixmap(pix)
-            painter = QPainter(out)
-            paint_erase(painter, pix.toImage(), area)
-            painter.end()
-            return out
-        return frac.get("r") if self._destructive(do_erase) else None
-
-    def _erase_zone(self, rect):
-        """Rectangle tracé avec Gommer : la zone est gommée tout de suite et reste « posée » ; le curseur de fondu la
-        refait en direct. « Valider la zone » (ou tracer une autre zone, changer d'outil, quitter) la fige ; si
-        « Sur toutes les pages » est coché, elle est alors appliquée aux autres pages."""
-        self._erase_accept(refine=False)                     # le fondu des zones précédentes attend qu'on s'arrête (pas d'à-coup en enchaînant)
-        fold = self.erase_fold_box.isChecked()
-        blend = 0 if fold else self.erase_blend.value()
-        # La zone s'efface tout de suite avec le gommage simple (instantané) ; le fondu avec le papier, long à calculer sur une page
-        # scannée, est appliqué quand on s'arrête (800 ms) à toutes les zones posées depuis, d'un seul coup.
-        fondu_apres = blend > 0 and not fold and not self.erase_clone_box.isChecked()
-        frac = self._erase_apply(rect, fold, 0 if fondu_apres else blend)
-        if not frac:
-            return
-        clone = self.erase_clone_box.isChecked() and not fold
-        self._erase_pending = {"rect": QRectF(rect), "frac": frac, "fold": fold, "everywhere": self.erase_all_box.isChecked(),
-                               "hist": len(self.history), "clone": clone, "src": None}
-        self.erase_pend_hint.setText("Zone posée : cliquez sur un endroit de papier propre à copier, puis validez." if clone else
-                                     "Zone posée : bougez le curseur pour voir le rendu sur la page, puis validez.")
-        self.erase_pending_box.setVisible(True)
-        if fondu_apres:
-            self._erase_batch.append({"rect": QRectF(rect), "hist": len(self.history)})
-            self._erase_idle.start()
-
-    def _on_clone_toggled(self, on):
-        if on:
-            self.erase_fold_box.setChecked(False)               # clonage et « Pli ou traits seulement » s'excluent
-
-    def _on_canvas_point(self, pos):
-        """Simple clic sur la page : avec une zone posée en mode clonage, c'est le papier à copier."""
-        pend = self._erase_pending
-        if getattr(self, "tool", None) != "erase" or pend is None or not pend.get("clone") or not self._erase_pending_ok():
-            return
-        pend["src"] = (pos.x(), pos.y())
-        self._erase_redo()
-
-    def _erase_pending_ok(self):
-        """La zone posée est-elle toujours la dernière action (rien n'a été annulé ni ajouté depuis) ?"""
-        pend = self._erase_pending
-        return pend is not None and len(self.history) == pend["hist"]
-
-    def _on_fold_toggled(self, on):
-        if on:
-            self.erase_clone_box.setChecked(False)
-        """Avec « Pli ou traits seulement », le fondu ne sert pas : le curseur est grisé plutôt que de bouger pour rien."""
-        self.erase_blend.setEnabled(not on)
-        self.erase_blend_label.setEnabled(not on)
-
-    def _on_blend_changed(self, value):
-        self.erase_blend_label.setText(f"Fondu avec le papier : {value}")
-        if self._erase_pending is not None and not self._erase_pending["fold"]:
-            self._erase_timer.start()                        # on attend un court instant que le curseur se stabilise
-
-    def _erase_refine_batch(self):
-        """Applique le fondu avec le papier aux zones posées en gommage simple (elles se suivent dans l'historique) : retour à la
-        page d'avant la première, puis chaque zone refaite avec le fondu du curseur. Rien n'est fait si autre chose a été fait depuis."""
-        self._erase_idle.stop()
-        batch, self._erase_batch = self._erase_batch, []
-        n = len(batch)
-        if not n or n > len(self.history) or batch[-1]["hist"] != len(self.history) or \
-                any(batch[i]["hist"] != batch[0]["hist"] + i for i in range(n)):
-            return
-        self.redo_stack.clear()
-        snap = self.history[-n]
-        del self.history[-n:]
-        self.restore(snap)
-        blend = self.erase_blend.value()
-        frac = None
-        for z in batch:
-            frac = self._erase_apply(z["rect"], False, blend)
-        pend = self._erase_pending
-        if pend is not None:
-            if frac:
-                pend["frac"], pend["hist"] = frac, len(self.history)
-            else:
-                self._erase_pending = None
-                self.erase_pending_box.setVisible(False)
-
-    def _erase_redo(self):
-        """Curseur déplacé : la zone posée est refaite avec le nouveau fondu."""
-        if self._erase_batch:
-            self._erase_refine_batch()                       # des zones attendent encore leur fondu : toutes prennent le nouveau réglage
-            return
-        if not self._erase_pending_ok():
-            self._erase_pending = None
-            self.erase_pending_box.setVisible(False)
-            return
-        pend = self._erase_pending
-        self.redo_stack.clear()
-        self.restore(self.history.pop())                     # revient à la page d'avant la zone
-        frac = self._erase_apply(pend["rect"], False, self.erase_blend.value(), pend.get("src"))
-        if frac:
-            pend["frac"], pend["hist"] = frac, len(self.history)
-        else:
-            self._erase_pending = None
-            self.erase_pending_box.setVisible(False)
-
-    def _erase_accept(self, *_, refine=True):
-        """Fige la zone posée ; l'applique aux autres pages si « Sur toutes les pages » était coché à ce moment-là.
-        refine=False : sert seulement à enchaîner une nouvelle zone (le fondu des précédentes reste en attente)."""
-        if getattr(self, "_erase_timer", None) is None:
-            return
-        if refine and self._erase_batch:
-            self._erase_refine_batch()
-        self._erase_timer.stop()
-        pend, ok = self._erase_pending, self._erase_pending_ok()
-        self._erase_pending = None
-        self.erase_pending_box.setVisible(False)
-        if pend and ok and pend["everywhere"]:
-            self.commit()
-            src = pend.get("src")
-            src_frac = (src[0] / self.canvas.width(), src[1] / self.canvas.height()) if src else None
-            self.win.apply_zone_to_pages(pend["frac"], pend["fold"], self.entry_id, self, 0 if pend["fold"] else self.erase_blend.value(), src_frac)
-
-    def _erase_cancel(self):
-        """Annule la zone posée (la page revient comme avant)."""
-        self._erase_timer.stop()
-        ok = self._erase_pending_ok()
-        self._erase_pending = None
-        self.erase_pending_box.setVisible(False)
-        if ok:
-            self.redo_stack.clear()
-            self.restore(self.history.pop())
-            if self._erase_batch:
-                self._erase_batch.pop()                       # la zone annulée n'attend plus de fondu
-
     def _save_side_width(self, _pos=0, _index=0):
         """La séparation page | panneau a été déplacée : on retient la largeur du panneau."""
         save_panel_width(self._side.width())
-
-    def on_brush_size(self, value):
-        """Curseur de taille du pinceau (rayon, en pixels de l'écran)."""
-        self.canvas.brush_radius = value
-        self.lb_brush.setText(str(value * 2))
-        self.canvas.update()
-
-    def on_brush_stroke(self, points, radius):
-        """Un trait de pinceau est terminé : chaque « coup de pinceau » est rempli avec la
-        couleur du fond juste autour de lui (médiane de pixels échantillonnés sur un cercle,
-        lus dans l'image d'origine), puis le tout est une seule action annulable."""
-        shown = self.canvas.pixmap()
-        if shown is None or shown.isNull() or self.canvas.width() <= 0:
-            return
-        def do_brush(pix):
-            scale = pix.width() / float(self.canvas.width())
-            r = max(2.0, radius * scale)
-            image = pix.toImage()
-            W, H = image.width(), image.height()
-            ring_r = r * 1.5 + 2
-            angles = [(math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)) for k in range(16)]
-            def median(values):
-                values = sorted(values)
-                return values[len(values) // 2]
-            out = QPixmap(pix)
-            painter = QPainter(out)
-            painter.setPen(Qt.PenStyle.NoPen)
-            for pt in points:
-                cx, cy = pt.x() * scale, pt.y() * scale
-                samples = []
-                for ca, sa in angles:
-                    x = min(W - 1, max(0, int(cx + ring_r * ca)))
-                    y = min(H - 1, max(0, int(cy + ring_r * sa)))
-                    samples.append(QColor(image.pixel(x, y)))
-                painter.setBrush(QColor(median([c.red() for c in samples]),
-                                        median([c.green() for c in samples]),
-                                        median([c.blue() for c in samples])))
-                painter.drawEllipse(QPointF(cx, cy), r, r)
-            painter.end()
-            return out
-        self._destructive(do_brush)
-
-    def on_zone_selected(self, rect):
-        """Rectangle tracé à la souris : gomme la zone, ou garde seulement cette zone (après confirmation)."""
-        shown = self.canvas.pixmap()
-        if shown is None or shown.isNull():
-            return
-        tool = getattr(self, "tool", None)
-        if tool == "copytext":
-            self.copy_text_in(rect)
-            return
-        if tool == "copyzone":
-            self.copy_zone_in(rect)
-            return
-        def map_rect(pix):
-            scale_x, scale_y = pix.width() / self.canvas.width(), pix.height() / self.canvas.height()
-            return QRect(int(rect.x() * scale_x), int(rect.y() * scale_y),
-                         int(rect.width() * scale_x), int(rect.height() * scale_y)).intersected(pix.rect())
-
-        if tool == "erase":
-            self._erase_zone(rect)
-            return
-        if tool == "capture":
-            baked = self.baked_full()
-            cropped = baked.copy(map_rect(baked))
-            if cropped.isNull() or cropped.width() < 5 or cropped.height() < 5:
-                return
-            area = self._crop_adjust_dialog(baked, map_rect(baked))
-            if area is None:
-                return
-            def crop_final(pix):
-                kx, ky = pix.width() / baked.width(), pix.height() / baked.height()
-                return pix.copy(QRect(int(area.x() * kx), int(area.y() * ky), int(area.width() * kx), int(area.height() * ky))
-                                .intersected(pix.rect()))
-            done = self._destructive(crop_final)
-            self.btn_capture.setChecked(False)
-            if done and getattr(self, "_crop_all", False):
-                self.commit()
-                self.win.apply_crop_to_pages((area.x() / baked.width(), area.y() / baked.height(),
-                                              area.width() / baked.width(), area.height() / baked.height()),
-                                             self.entry_id, self)
-
-    def _crop_adjust_dialog(self, baked, area):
-        """Fenêtre « Rogner la page » : le cadre tracé à la souris peut être affiné (marges haut, bas, gauche, droite
-        en millimètres, aperçu en direct) avant de valider. Renvoie le cadre final (pixels de `baked`) ou None."""
-        W, H = baked.width(), baked.height()
-        dpi = self.current_dpi() or 150
-        mm_px = dpi / 25.4
-        if area.width() < 5 or area.height() < 5:
-            return None
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Rogner la page")
-        lay = QVBoxLayout(dlg)
-        lay.addWidget(QLabel("Réglez le cadre à garder : ce qui est <b>assombri</b> sera supprimé. "
-                             "Tirez un bord ou un coin à la souris (ou déplacez le cadre en le glissant) ; les marges retirées, en millimètres, se règlent aussi dans les cases."))
-        scale = min(1.0, 560 / W, 640 / H)
-        small = baked.scaled(max(1, int(W * scale)), max(1, int(H * scale)), Qt.AspectRatioMode.KeepAspectRatio,
-                             Qt.TransformationMode.SmoothTransformation)
-        preview = CropPreview(small, QRectF(area))
-        preview.set_geometry(scale, (W, H))
-        preview.setMinimumSize(small.width() + 10, small.height() + 10)
-        lay.addWidget(preview, 1)
-        grid = QGridLayout()
-        spins = {}
-        start = {"top": area.y(), "bottom": H - (area.y() + area.height()),
-                 "left": area.x(), "right": W - (area.x() + area.width())}
-        for col, (key, label) in enumerate((("top", "Haut"), ("bottom", "Bas"), ("left", "Gauche"), ("right", "Droite"))):
-            sp = QDoubleSpinBox()
-            sp.setRange(0.0, 1000.0)
-            sp.setDecimals(1)
-            sp.setSingleStep(0.5)
-            sp.setSuffix(" mm")
-            sp.setValue(round(start[key] / mm_px, 1))
-            spins[key] = sp
-            grid.addWidget(QLabel(label), 0, col)
-            grid.addWidget(sp, 1, col)
-        lay.addLayout(grid)
-        everywhere = QCheckBox("Appliquer le même cadre à toutes les pages")
-        set_tooltip(everywhere,
-            "Après avoir validé, le <b>même cadre</b> (à la même place sur la page) est appliqué à toutes les autres "
-            "pages du document, après confirmation. Utile quand un défaut revient au même endroit sur chaque feuille "
-            "numérisée avec le chargeur (trait noir en bas, bande sur un côté).<br>"
-            "Retour en arrière page par page avec « Restaurer ».")
-        lay.addWidget(everywhere)
-        self._crop_all = False
-        def frame():
-            left = min(round(spins["left"].value() * mm_px), W - 10)
-            top = min(round(spins["top"].value() * mm_px), H - 10)
-            right = min(round(spins["right"].value() * mm_px), W - left - 5)
-            bottom = min(round(spins["bottom"].value() * mm_px), H - top - 5)
-            return QRect(left, top, max(5, W - left - right), max(5, H - top - bottom))
-
-        def redraw(from_spins=True):
-            if from_spins:
-                f = frame()
-                preview.frame = QRectF(f)
-            else:
-                f = QRect(round(preview.frame.x()), round(preview.frame.y()),
-                          round(preview.frame.width()), round(preview.frame.height()))
-            out = QPixmap(small)
-            p = QPainter(out)
-            shade = QColor(0, 0, 0, 120)
-            fr = QRectF(f.x() * scale, f.y() * scale, f.width() * scale, f.height() * scale)
-            p.fillRect(QRectF(0, 0, out.width(), fr.top()), shade)
-            p.fillRect(QRectF(0, fr.bottom(), out.width(), out.height() - fr.bottom()), shade)
-            p.fillRect(QRectF(0, fr.top(), fr.left(), fr.height()), shade)
-            p.fillRect(QRectF(fr.right(), fr.top(), out.width() - fr.right(), fr.height()), shade)
-            p.setPen(QPen(QColor(220, 40, 40), 2, Qt.PenStyle.DashLine))
-            p.drawRect(fr)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(220, 40, 40))
-            for hx, hy in ((fr.left(), fr.top()), (fr.right(), fr.top()), (fr.left(), fr.bottom()), (fr.right(), fr.bottom()),
-                           (fr.center().x(), fr.top()), (fr.center().x(), fr.bottom()),
-                           (fr.left(), fr.center().y()), (fr.right(), fr.center().y())):
-                p.drawRect(QRectF(hx - 4, hy - 4, 8, 8))
-            p.end()
-            preview.setPixmap(out)
-            info.setText(f"Page gardée : {round(f.width() / mm_px)} × {round(f.height() / mm_px)} mm")
-
-        info = QLabel("")
-        lay.addWidget(info)
-        for sp in spins.values():
-            sp.valueChanged.connect(lambda _v: redraw())
-
-        def from_mouse():
-            f = preview.frame
-            values = {"left": f.x(), "top": f.y(), "right": W - (f.x() + f.width()), "bottom": H - (f.y() + f.height())}
-            for key, sp in spins.items():
-                sp.blockSignals(True)
-                sp.setValue(round(values[key] / mm_px, 1))
-                sp.blockSignals(False)
-            redraw(False)
-        preview.changed.connect(from_mouse)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        no = QPushButton("Annuler")
-        no.clicked.connect(dlg.reject)
-        yes = QPushButton("Rogner")
-        yes.setObjectName("primary")
-        yes.setDefault(True)
-        yes.clicked.connect(dlg.accept)
-        row.addWidget(no)
-        row.addWidget(yes)
-        lay.addLayout(row)
-        redraw()
-        if dlg.exec() != QDialog.DialogCode.Accepted:
-            return None
-        self._crop_all = everywhere.isChecked()
-        f = preview.frame
-        return QRect(round(f.x()), round(f.y()), round(f.width()), round(f.height())).intersected(QRect(0, 0, W, H))
-
-    def copy_text_in(self, rect):
-        """« Copier le texte » : lit le texte (PDF, sinon OCR) sous le rectangle tracé, le montre pour vérification,
-        puis le place dans le presse-papiers et le garde pour l'outil Texte."""
-        if self.base_pix is None or self.canvas.width() < 1 or self.canvas.height() < 1:
-            return
-        kx, ky = self.base_pix.width() / self.canvas.width(), self.base_pix.height() / self.canvas.height()
-        zone = QRectF(rect.x() * kx, rect.y() * ky, rect.width() * kx, rect.height() * ky)
-        if zone.width() < 4 or zone.height() < 4:
-            return
-        self._ensure_fix_boxes()
-        source = self._fix_source
-        text = join_words_in_lines([(rr, t) for rr, t in (self._fix_boxes or [])
-                                    if zone.adjusted(-2, -2, 2, 2).contains(rr.center())])
-        if not text.strip():
-            source = "ocr"
-            text = self._ocr_zone_text(zone)
-        if not text.strip():
-            QMessageBox.information(self, "Copier le texte",
-                                    "Aucun texte n'a été lu dans ce cadre.\nTracez-le un peu plus large, autour du texte.")
-            return
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Copier le texte")
-        dlg.setMinimumWidth(520)
-        lay = QVBoxLayout(dlg)
-        head = QLabel("<b>Lu par l'OCR : vérifiez chaque chiffre</b> (1 et 7, 0 et O se confondent parfois). "
-                      "Corrigez ci-dessous si besoin :" if source == "ocr" else
-                      "Texte lu dans le PDF (exact). Vous pouvez le modifier avant de le copier :")
-        head.setWordWrap(True)
-        lay.addWidget(head)
-        edit = QPlainTextEdit()
-        edit.setPlainText(text)
-        edit.setMinimumHeight(110)
-        edit.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        lay.addWidget(edit)
-        nospace = QCheckBox("Retirer les espaces (numéro collé d'un seul bloc)")
-        lay.addWidget(nospace)
-        orig = text
-        nospace.toggled.connect(lambda on: edit.setPlainText(re.sub(r"\s+", "", orig) if on else orig))
-        box = QDialogButtonBox()
-        ok_btn = box.addButton("Copier", QDialogButtonBox.ButtonRole.AcceptRole)
-        ok_btn.setObjectName("primary")
-        box.addButton("Annuler", QDialogButtonBox.ButtonRole.RejectRole)
-        box.accepted.connect(dlg.accept)
-        box.rejected.connect(dlg.reject)
-        lay.addWidget(box)
-        if dlg.exec() != QDialog.DialogCode.Accepted:
-            return
-        final = edit.toPlainText().strip()
-        if not final:
-            return
-        QApplication.clipboard().setText(final)
-        self.win._copied_text_once = final
-        self.hint_label.setText("")
-        self.btn_copytext.setChecked(False)
-        self.win.status_saved.setText("✓ Texte copié : outil « Texte » pour le poser sur la page (ou Ctrl+V dans une boîte)")
-
-    def _ocr_zone_text(self, zone):
-        """Lecture OCR directe d'un cadre (agrandi) quand les mots de la page n'y suffisent pas."""
-        if shutil.which("tesseract") is None or self.base_pix is None:
-            return ""
-        crop = self.base_pix.copy(zone.toRect().adjusted(-4, -4, 4, 4).intersected(self.base_pix.rect()))
-        if crop.isNull():
-            return ""
-        k = max(1.0, 90.0 / max(1, crop.height()))
-        if k > 1.0:
-            crop = crop.scaled(int(crop.width() * k), int(crop.height() * k), Qt.AspectRatioMode.KeepAspectRatio,
-                               Qt.TransformationMode.SmoothTransformation)
-        tmp = os.path.join(self.win.work_dir_obj.name, "copie-zone.png")
-        crop.save(tmp, "PNG")
-        try:
-            langs = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=30).stdout.split()
-            lang = ["-l", "fra"] if "fra" in langs else []
-            out = subprocess.run(["tesseract", tmp, "stdout"] + lang + ["--psm", "6"], capture_output=True, text=True,
-                                 timeout=60).stdout
-        except (OSError, subprocess.SubprocessError):
-            return ""
-        return "\n".join(line.strip() for line in out.splitlines() if line.strip())
 
     def print_page(self):
         """Imprime la page telle qu'elle est affichée."""

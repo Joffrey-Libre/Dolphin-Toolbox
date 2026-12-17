@@ -16,6 +16,11 @@ w.import_paths([d+"/a.png"]); QTest.qWait(2000); w.refresh_title(); app.processE
 ok(APP_VERSION in w.windowTitle() and "Éditeur de PDF avancé" in w.windowTitle(),f"après import : {w.windowTitle()}")
 v=m.PageViewer(w,list(w.grid_order)[0]); v.show(); app.processEvents()
 ok(APP_VERSION in v.windowTitle(),f"titre de la visionneuse : {v.windowTitle()}")
-ins=open(_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","install.sh"),encoding="utf-8").read()
-ok(f"# VERSION {APP_VERSION}" in ins,"install.sh et l'éditeur ont le même numéro")
+import projet
+if projet.APPIMAGE:                     # éditeur seul : le CHANGELOG du dépôt de l'AppImage a une entrée pour sa version
+    jn=open(_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","CHANGELOG.md"),encoding="utf-8").read()
+    ok(f"## {APP_VERSION}\n" in jn,"le CHANGELOG a une entrée pour la version de l'éditeur")
+else:
+    ins=open(_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","install.sh"),encoding="utf-8").read()
+    ok(f"# VERSION {APP_VERSION}" in ins,"install.sh et l'éditeur ont le même numéro")
 os._exit(0)

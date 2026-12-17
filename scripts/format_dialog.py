@@ -28,7 +28,7 @@ try:
     )
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
 
@@ -110,7 +110,8 @@ class FormatDialog(QDialog):
         cancel_btn = QPushButton("Annuler")
         info_bulle(cancel_btn, 'Ferme la fenêtre sans rien effacer.')
         cancel_btn.clicked.connect(self.reject)
-        format_btn = QPushButton("Formater"); format_btn.setObjectName("primary")
+        format_btn = QPushButton("Formater")
+        format_btn.setObjectName("primary")
         info_bulle(format_btn, 'Efface TOUT le périphérique choisi, après une dernière confirmation.')
         format_btn.setStyleSheet("font-weight: 700; padding: 6px 20px;" + TOOLTIP_QSS)
         format_btn.clicked.connect(self.confirm_and_accept)

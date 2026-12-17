@@ -40,15 +40,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import (
@@ -62,14 +53,10 @@ try:
     from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 
 from pdf_ui import (
     APP_VERSION, ask_text, bg_call, set_tooltip,
@@ -329,7 +316,10 @@ class SignatureDialog(QDialog):
         ok = QPushButton("Enregistrer")
         ok.setObjectName("primary")
         ok.clicked.connect(dlg.accept)
-        row.addWidget(clear); row.addStretch(); row.addWidget(cancel); row.addWidget(ok)
+        row.addWidget(clear)
+        row.addStretch()
+        row.addWidget(cancel)
+        row.addWidget(ok)
         lay.addLayout(row)
         if dlg.exec() != QDialog.DialogCode.Accepted or not canvas.has_ink:
             return
@@ -1226,7 +1216,6 @@ class ShortcutsDialog(QDialog):
 
 def soutenir_projet(parent):
     """Fenêtre sobre : liens de soutien (facultatif). Aucune fonction n'en dépend."""
-    import projet
     from PyQt6.QtGui import QDesktopServices
     from PyQt6.QtCore import QUrl
     dlg = QDialog(parent)
@@ -1247,10 +1236,102 @@ def soutenir_projet(parent):
     dlg.exec()
 
 
+def telecharger_mise_a_jour(parent, version):
+    """Éditeur seul (AppImage) : demande le dossier d'enregistrement, télécharge la nouvelle version, vérifie son empreinte, dit où elle est.
+    Le téléchargement tourne en arrière-plan ; la fenêtre de progression permet de l'annuler. Rien ne remplace l'ancien fichier."""
+    import miseajour, threading
+    from PyQt6.QtCore import QTimer, QUrl
+    from PyQt6.QtGui import QDesktopServices
+    from PyQt6.QtWidgets import QProgressDialog
+    dossier = QFileDialog.getExistingDirectory(parent, "Où enregistrer la nouvelle version ?", miseajour.dossier_propose())
+    if not dossier:
+        return
+    miseajour.memoriser_dossier(dossier)
+    etat = {"recu": 0, "total": 0, "fin": False, "chemin": "", "erreur": "", "annule": False}
+
+    def progression(recu, total):
+        etat["recu"], etat["total"] = recu, total
+
+    def travail():
+        try:
+            etat["chemin"] = miseajour.telecharger(version, progression, lambda: etat["annule"], dossier)
+        except miseajour.ErreurTelechargement as e:
+            etat["erreur"] = str(e)
+        except Exception as e:                                # noqa: BLE001
+            etat["erreur"] = "Téléchargement impossible (%s)." % e
+        etat["fin"] = True
+
+    dlg = QProgressDialog("Téléchargement de la version %s…" % version, "Annuler", 0, 100, parent)
+    dlg.setWindowTitle("Mise à jour")
+    dlg.setMinimumDuration(0)
+    dlg.setAutoClose(False)
+    dlg.setAutoReset(False)
+    dlg.setValue(0)
+
+    def annuler():
+        etat["annule"] = True
+    dlg.canceled.connect(annuler)
+
+    def suivre():
+        if etat["fin"]:
+            dlg.close()
+            if etat["erreur"]:
+                if not etat["annule"]:
+                    QMessageBox.warning(parent, "Mise à jour", etat["erreur"])
+                return
+            dossier = os.path.dirname(etat["chemin"])
+            box = QMessageBox(parent)
+            box.setWindowTitle("Mise à jour")
+            box.setIcon(QMessageBox.Icon.Information)
+            box.setText("La version %s est téléchargée et vérifiée.\n\nElle se trouve ici :\n%s\n\n"
+                        "Pour l'utiliser : fermez l'éditeur, remplacez l'ancien fichier par celui-ci (ou gardez les deux), "
+                        "puis lancez-le. Vos réglages sont conservés." % (version, etat["chemin"]))
+            ouvrir = box.addButton("Ouvrir le dossier", QMessageBox.ButtonRole.ActionRole)
+            box.addButton("Fermer", QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() is ouvrir:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(dossier))
+            return
+        try:
+            import i18n
+            virgule = i18n.langue() == "fr"
+        except Exception:                                     # noqa: BLE001
+            virgule = True
+        mo = lambda octets: ("%.1f" % (octets / 1048576)).replace(".", "," if virgule else ".")
+        if etat["total"] > 0:
+            if dlg.maximum() != 100:
+                dlg.setRange(0, 100)                         # la taille est connue : barre de progression réelle
+            dlg.setValue(min(99, int(100 * etat["recu"] / etat["total"])))
+            dlg.setLabelText("Téléchargement de la version %s : %s Mo sur %s Mo" % (version, mo(etat["recu"]), mo(etat["total"])))
+        else:
+            dlg.setRange(0, 0)
+            if etat["recu"]:
+                dlg.setLabelText("Téléchargement de la version %s : %s Mo reçus" % (version, mo(etat["recu"])))
+        QTimer.singleShot(200, suivre)
+    threading.Thread(target=travail, daemon=True).start()
+    QTimer.singleShot(200, suivre)
+    dlg.show()
+
+
 def proposer_mise_a_jour(parent, version):
-    """Propose la mise à jour ; si oui, l'éditeur se ferme et l'installeur permanent est relancé en mode Mise à jour."""
+    """Propose la mise à jour ; si oui, l'éditeur se ferme et l'installeur permanent est relancé en mode Mise à jour.
+    Éditeur seul (AppImage) : propose seulement de télécharger le nouveau fichier (vérifié), sans rien fermer ni remplacer."""
     import miseajour
     notes = miseajour.nouveautes()
+    if miseajour.MISE_A_JOUR_APPIMAGE and not miseajour.MISE_A_JOUR_INTEGREE:
+        texte = (f"La version {version} est disponible (vous avez la {APP_VERSION}).\n\n"
+                 "Voulez-vous la télécharger maintenant ? Vous choisirez le dossier d'enregistrement ; le fichier est vérifié "
+                 "avant d'être rangé. L'éditeur actuel n'est ni fermé ni modifié.")
+        if notes:
+            try:
+                import i18n
+                texte, titre_notes = i18n.tr(texte), i18n.tr("Nouveautés :")
+            except Exception:                                 # noqa: BLE001
+                titre_notes = "Nouveautés :"
+            texte += "\n\n" + titre_notes + "\n" + notes
+        if QMessageBox.question(parent, "Mise à jour disponible", texte) == QMessageBox.StandardButton.Yes:
+            telecharger_mise_a_jour(parent, version)
+        return
     texte = (f"La version {version} est disponible (vous avez la {APP_VERSION}).\n\n"
              "Voulez-vous la télécharger et l'installer maintenant ? Vos réglages sont conservés. "
              "L'éditeur va se fermer : pensez à enregistrer votre travail.")
@@ -1293,10 +1374,17 @@ class AboutDialog(QDialog):
         titles = QVBoxLayout()
         title = QLabel("Éditeur de PDF avancé")
         title.setObjectName("panelTitle")
-        f = title.font(); f.setPointSize(f.pointSize() + 5); f.setBold(True); title.setFont(f)
+        f = title.font()
+        f.setPointSize(f.pointSize() + 5)
+        f.setBold(True)
+        title.setFont(f)
         titles.addWidget(title)
-        titles.addWidget(QLabel(f"Boîte à outils Dolphin - version {APP_VERSION}"))
-        sub = QLabel("Menus clic droit pour KDE / Dolphin et éditeur de PDF.")
+        if projet.APPIMAGE:
+            titles.addWidget(QLabel(f"Version {APP_VERSION}"))
+            sub = QLabel("Éditeur de PDF complet, pour toutes les distributions Linux.")
+        else:
+            titles.addWidget(QLabel(f"Boîte à outils Dolphin - version {APP_VERSION}"))
+            sub = QLabel("Menus clic droit pour KDE / Dolphin et éditeur de PDF.")
         sub.setObjectName("subheader")
         titles.addWidget(sub)
         head.addLayout(titles)
@@ -1362,19 +1450,32 @@ class AboutDialog(QDialog):
         report_btn.clicked.connect(lambda: self.signaler())
         second.addWidget(report_btn)
         try:
-            import projet, miseajour
+            import miseajour
         except ImportError:
-            projet = miseajour = None
-        if miseajour is not None and projet.DEPOT_GITHUB:
+            miseajour = None
+        if miseajour is not None and miseajour.disponible() and projet.DEPOT_GITHUB:
             upd_btn = QPushButton("Rechercher une mise à jour")
-            set_tooltip(upd_btn, "Vérifie sur GitHub si une version plus récente est publiée. Rien n'est installé sans votre accord.")
+            set_tooltip(upd_btn, "Vérifie sur GitHub si une version plus récente est publiée. Rien n'est téléchargé ni installé sans votre accord.")
             upd_btn.clicked.connect(self.chercher_maj)
             second.addWidget(upd_btn)
-            self.cb_maj = QCheckBox("Vérifier une fois par semaine")
+            self.cb_maj = QCheckBox("Vérifier une fois par jour" if miseajour.MISE_A_JOUR_APPIMAGE else "Vérifier une fois par semaine")
             self.cb_maj.setChecked(miseajour.actif())
-            set_tooltip(self.cb_maj, "Au plus une vérification par semaine, discrète. Décochez pour ne plus jamais en faire.")
+            set_tooltip(self.cb_maj, "Au plus une vérification par jour, discrète (une simple lecture de la page des versions sur GitHub). Décochez pour ne plus jamais en faire."
+                        if miseajour.MISE_A_JOUR_APPIMAGE else
+                        "Au plus une vérification par semaine, discrète. Décochez pour ne plus jamais en faire.")
             self.cb_maj.toggled.connect(miseajour.regler_actif)
             second.addWidget(self.cb_maj)
+        try:
+            import proposition_boite
+            boite = proposition_boite.concernee()
+        except Exception:                                     # noqa: BLE001
+            boite = False
+        if boite:
+            boite_btn = QPushButton("Découvrir la Boîte à outils Dolphin")
+            set_tooltip(boite_btn, "Vous êtes sous KDE Plasma : la Boîte à outils Dolphin intègre cet éditeur au clic droit "
+                                   "de Dolphin, avec d'autres outils (images, vidéo, audio, assistant IA…).")
+            boite_btn.clicked.connect(lambda: proposition_boite.proposer(self))
+            second.addWidget(boite_btn)
         if projet is not None and projet.dons_actifs():
             don_btn = QPushButton("♥ Soutenir le projet (facultatif)")
             set_tooltip(don_btn, "Le logiciel est libre et gratuit, toutes les fonctions restent disponibles. "
@@ -1400,8 +1501,11 @@ class AboutDialog(QDialog):
     def guide_path():
         """Chemin du mode d'emploi (PDF) : à côté de l'installeur permanent, ou dans le dossier du programme."""
         here = os.path.dirname(os.path.abspath(__file__))
-        for d in (os.path.expanduser("~/Logiciels/dolphin-scripts"), os.path.dirname(here), here,
-                  os.path.join(os.path.dirname(here), "docs")):
+        dossiers = (os.path.expanduser("~/Logiciels/dolphin-scripts"), os.path.dirname(here), here,
+                    os.path.join(os.path.dirname(here), "docs"))
+        if os.environ.get("APPDIR_EDITEUR"):          # AppImage : c'est le mode d'emploi de l'éditeur, inclus dans le fichier, qui passe d'abord
+            dossiers = (here,) + dossiers
+        for d in dossiers:
             p = os.path.join(d, "Mode-d-emploi.pdf")
             if os.path.isfile(p):
                 return p
@@ -1413,7 +1517,8 @@ class AboutDialog(QDialog):
             QMessageBox.information(
                 self, "Mode d'emploi",
                 "Le mode d'emploi (Mode-d-emploi.pdf) est introuvable.\n\n"
-                "Il se trouve normalement dans ~/Logiciels/dolphin-scripts/ : relancez install.sh pour le remettre en place.")
+                + ("Il est normalement fourni avec l'AppImage : téléchargez-la de nouveau pour le retrouver." if projet.APPIMAGE else
+                   "Il se trouve normalement dans ~/Logiciels/dolphin-scripts/ : relancez install.sh pour le remettre en place."))
             return
         try:
             subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

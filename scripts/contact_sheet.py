@@ -28,7 +28,7 @@ try:
     from PyQt6.QtCore import Qt
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
 
@@ -182,7 +182,8 @@ class ConfigWindow(QDialog):
         cancel_btn = QPushButton("Annuler")
         info_bulle(cancel_btn, 'Ferme la fenêtre sans rien créer.')
         cancel_btn.clicked.connect(self.reject)
-        ok_btn = QPushButton("Générer"); ok_btn.setObjectName("primary")
+        ok_btn = QPushButton("Générer")
+        ok_btn.setObjectName("primary")
         info_bulle(ok_btn, 'Crée la planche avec ces réglages.')
         ok_btn.setStyleSheet("font-weight: 700; padding: 6px 16px;" + TOOLTIP_QSS)
         ok_btn.clicked.connect(self.accept_config)

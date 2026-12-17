@@ -16,6 +16,16 @@ def main():
     cmd = " ".join(shlex.quote(a) for a in sys.argv[1:])
     pid, fd = pty.fork()
     if pid == 0:
+        if os.environ.get("APPDIR_EDITEUR"):       # AppImage : su et la commande lancée n'utilisent pas ses bibliothèques
+            ici = os.environ["APPDIR_EDITEUR"]
+            for k in ("PATH", "LD_LIBRARY_PATH"):
+                os.environ[k] = ":".join(x for x in os.environ.get(k, "").split(":") if x and not os.path.realpath(x).startswith(ici + os.sep))
+            if not os.environ["PATH"]:
+                os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            else:
+                os.environ["PATH"] += ":/usr/sbin:/sbin"
+            for k in ("PYTHONHOME", "PYTHONPATH", "QT_PLUGIN_PATH", "TESSDATA_PREFIX", "GS_LIB"):
+                os.environ.pop(k, None)
         os.execvp("su", ["su", "-c", cmd, "root"])
     sent = False
     buf = b""

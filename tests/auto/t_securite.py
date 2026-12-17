@@ -2,11 +2,13 @@
 import hashlib, os, shutil, subprocess, sys, tempfile, zipfile
 ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.abspath(os.path.join(ICI, "..", ".."))
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
-src = open(os.path.join(RACINE, "install.sh"), encoding="utf-8").read()
 ok("eval " not in open(os.path.join(RACINE, "scripts", "merge_pdf.sh"), encoding="utf-8").read().replace("# eval", ""), "merge_pdf.sh : plus d'eval")
 for n in ("copy_missing.sh", "export_pdf.sh", "format_removable.sh"):
     t = open(os.path.join(RACINE, "scripts", n), encoding="utf-8").read()
     ok("-$$.log" not in t, n + " : plus de nom de journal prévisible (PID)")
+if not os.path.isfile(os.path.join(RACINE, "install.sh")):
+    sys.exit(0)                         # éditeur seul (AppImage) : pas d'installeur, la suite ne le concerne pas
+src = open(os.path.join(RACINE, "install.sh"), encoding="utf-8").read()
 # --- safe_log_file extraite de install.sh
 a = src.index("safe_log_file() {"); b = src.index("\n}\n", a) + 3
 d = tempfile.mkdtemp()

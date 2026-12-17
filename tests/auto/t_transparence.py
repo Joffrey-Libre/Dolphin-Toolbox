@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 from PyQt6.QtGui import QImage, QColor, QPainter, QFont, QPen
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m, pdf_annot as an
+from PyQt6.QtGui import QPixmap
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 d=tempfile.mkdtemp()
 def page(path):
@@ -19,7 +20,7 @@ def page(path):
 def lum(img,x,y): c=img.pixelColor(x,y); return c.red()+c.green()+c.blue()
 # 1. moteur
 for i in (1,2): page(f"{d}/p{i}.png")
-pm=m.QPixmap(f"{d}/p1.png")
+pm=QPixmap(f"{d}/p1.png")
 a=an.render_pipeline(pm,dict(an.DEFAULT_PARAMS,ghost=60),d,"t").toImage()
 b=QImage(f"{d}/p1.png")
 ghost_px=[(x,300+dy) for x in range(300,700,2) for dy in range(-30,0,2) if lum(b,x,300+dy)<lum(b,50,50)-30]

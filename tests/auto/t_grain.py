@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QImage, QColor, QPainter, QFont
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m, pdf_annot as an
+from PyQt6.QtGui import QPixmap
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 d=tempfile.mkdtemp(); random.seed(3)
 W,H=1200,1700
@@ -14,7 +15,7 @@ for _ in range(120000):                       # grain : points un peu plus clair
     x,y=random.randrange(W),random.randrange(H); v=random.randint(-9,9); c=im.pixelColor(x,y)
     im.setPixelColor(x,y,QColor(max(0,min(255,c.red()+v)),max(0,min(255,c.green()+v)),max(0,min(255,c.blue()+v))))
 p=QPainter(im); p.setPen(QColor(25,25,25)); p.setFont(QFont("DejaVu Sans",22)); p.drawText(100,300,"Nom, Prénom de l'élève : 1ere ASSP"); p.drawLine(100,400,1000,400); p.end()
-pm=m.QPixmap.fromImage(im)
+pm=QPixmap.fromImage(im)
 def std(img,x,y,w,h):
     vals=[img.pixelColor(i,j).green() for i in range(x,x+w,2) for j in range(y,y+h,2)]; mu=sum(vals)/len(vals); return (sum((v-mu)**2 for v in vals)/len(vals))**.5
 out=an.render_pipeline(pm,dict(an.DEFAULT_PARAMS,denoise=60),d,"g").toImage()

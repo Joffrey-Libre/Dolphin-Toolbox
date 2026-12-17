@@ -456,12 +456,50 @@ def installer():
             _constructeur(getattr(modu, nom), pos)
 
 
+def _appimage():
+    try:
+        import projet
+        return bool(projet.APPIMAGE)
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
+def drapeau(code, largeur=36, hauteur=24):
+    """Petite image du drapeau (« fr » ou « en »), dessinée ici : identique sur toutes les distributions, sans police ni fichier."""
+    from PyQt6.QtGui import QPixmap, QPainter, QColor, QPen
+    pix = QPixmap(largeur, hauteur)
+    pix.fill(QColor("#ffffff"))
+    p = QPainter(pix)
+    if code == "fr":
+        p.fillRect(0, 0, largeur // 3, hauteur, QColor("#0055a4"))
+        p.fillRect(largeur - largeur // 3, 0, largeur // 3, hauteur, QColor("#ef4135"))
+    else:
+        bleu, rouge, blanc = QColor("#012169"), QColor("#c8102e"), QColor("#ffffff")
+        p.fillRect(0, 0, largeur, hauteur, bleu)
+        for couleur, epaisseur in ((blanc, hauteur * 0.2), (rouge, hauteur * 0.09)):
+            p.setPen(QPen(couleur, epaisseur))
+            p.drawLine(0, 0, largeur, hauteur)
+            p.drawLine(0, hauteur, largeur, 0)
+        p.fillRect(0, int(hauteur * 0.5 - hauteur * 0.17), largeur, int(hauteur * 0.34), blanc)
+        p.fillRect(int(largeur * 0.5 - largeur * 0.085), 0, int(largeur * 0.17), hauteur, blanc)
+        p.fillRect(0, int(hauteur * 0.5 - hauteur * 0.1), largeur, int(hauteur * 0.2), rouge)
+        p.fillRect(int(largeur * 0.5 - largeur * 0.05), 0, int(largeur * 0.1), hauteur, rouge)
+    p.setPen(QPen(QColor("#00000055"), 1))
+    p.drawRect(0, 0, largeur - 1, hauteur - 1)
+    p.end()
+    return pix
+
+
 def selecteur_langue(parent=None):
-    """Liste « Français / English » : mémorise le choix ; il s'applique au prochain lancement de l'outil."""
+    """Liste « Français / English » avec drapeaux : mémorise le choix ; il s'applique au prochain lancement de l'outil."""
     from PyQt6.QtWidgets import QComboBox, QMessageBox
+    from PyQt6.QtGui import QIcon
     liste = QComboBox(parent)
     for code, nom in LANGUES:
-        liste.addItem(nom, code)
+        if _appimage():
+            liste.addItem(QIcon(drapeau(code)), nom, code)
+        else:
+            liste.addItem(nom, code)
     liste.setCurrentIndex([c for c, _ in LANGUES].index(langue()))
     liste.setToolTip(tr("Langue des fenêtres. Le changement s'applique à la prochaine ouverture de l'outil."))
 

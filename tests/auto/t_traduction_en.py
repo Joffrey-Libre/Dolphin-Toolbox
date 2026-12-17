@@ -83,9 +83,10 @@ ok(kd[2] == "--yesno", "kdialog : options intactes")
 # langue lue par l'enveloppe kdialog de l'installeur, et script de l'imprimante virtuelle bilingue
 r = subprocess.run([sys.executable, os.path.join(SCR, "i18n.py"), "--lang"], capture_output=True, text=True, env=dict(os.environ, DOLPHIN_LANG="en"))
 ok(r.stdout == "en", "i18n.py --lang rend la langue")
-_inst = open(os.path.join(ICI, "..", "..", "install.sh"), encoding="utf-8").read()
-ok("L_TITLE_SAVE" in _inst and "Save the PDF" in _inst and "Overwrite the old one" in _inst, "script de l'imprimante virtuelle : textes anglais présents")
-ok(_inst.index('kdialog() {') < _inst.index("bootstrap_qt || true"), "enveloppe kdialog définie avant les premières fenêtres")
+if os.path.isfile(os.path.join(ICI, "..", "..", "install.sh")):  # éditeur seul (AppImage) : pas d'installeur
+    _inst = open(os.path.join(ICI, "..", "..", "install.sh"), encoding="utf-8").read()
+    ok("L_TITLE_SAVE" in _inst and "Save the PDF" in _inst and "Overwrite the old one" in _inst, "script de l'imprimante virtuelle : textes anglais présents")
+    ok(_inst.index('kdialog() {') < _inst.index("bootstrap_qt || true"), "enveloppe kdialog définie avant les premières fenêtres")
 
 # résumé final de l'installeur (HTML) et noms des entrées de menu
 _h = ("<table><tr><td><b>Où la trouver</b></td></tr><tr><td><b>Sur un PDF</b></td><td>Reconnaître le texte du PDF (OCR)</td></tr>"

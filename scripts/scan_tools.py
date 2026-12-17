@@ -188,16 +188,6 @@ def save_profile(profile):
         return False
 
 
-def delete_profile(name):
-    items = [p for p in load_profiles() if p["name"] != name]
-    try:
-        with open(PROFILES_PATH, "w", encoding="utf-8") as f:
-            json.dump(items, f, ensure_ascii=False, indent=1)
-        return True
-    except OSError:
-        return False
-
-
 def scan_args(device_id, mode, resolution, out_path=None, source=None, size=None, size_option="", batch_prefix=None, extra=()):
     """Arguments de scanimage. « source » et « size » ne sont ajoutés que s'ils sont donnés : l'appelant ne les
     donne que si le scanner les a annoncés."""

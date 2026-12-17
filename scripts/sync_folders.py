@@ -23,7 +23,7 @@ try:
     from PyQt6.QtGui import QPixmap
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
 
@@ -250,7 +250,8 @@ class SyncWindow(QDialog):
         mirror_note.setStyleSheet(f"color: {couleur('erreur')}; font-size: 11px; padding: 4px;")
         layout.addWidget(mirror_note)
 
-        analyze_btn = QPushButton("Analyser"); analyze_btn.setObjectName("primary")
+        analyze_btn = QPushButton("Analyser")
+        analyze_btn.setObjectName("primary")
         info_bulle(analyze_btn, 'Compare les deux dossiers et montre ce qui serait fait, sans rien modifier.')
         analyze_btn.setStyleSheet("font-weight: 700; padding: 6px;" + TOOLTIP_QSS)
         analyze_btn.clicked.connect(self.analyze)
@@ -311,7 +312,8 @@ class SyncWindow(QDialog):
         header = QLabel(f"<b>{len(actions)} action(s) seront effectuées</b>")
         playout.addWidget(header)
 
-        table = QTableWidget(); table.setAlternatingRowColors(True)
+        table = QTableWidget()
+        table.setAlternatingRowColors(True)
         table.setColumnCount(4)
         table.setHorizontalHeaderLabels(["Aperçu", "Action", "Fichier", "Raison"])
         table.setRowCount(len(actions))
@@ -380,7 +382,8 @@ class SyncWindow(QDialog):
         cancel_btn = QPushButton("Annuler")
         info_bulle(cancel_btn, 'Ferme la fenêtre sans rien modifier.')
         cancel_btn.clicked.connect(preview.reject)
-        confirm_btn = QPushButton("Exécuter la synchronisation"); confirm_btn.setObjectName("primary")
+        confirm_btn = QPushButton("Exécuter la synchronisation")
+        confirm_btn.setObjectName("primary")
         info_bulle(confirm_btn, 'Applique les changements affichés ci-dessus.')
         confirm_btn.setStyleSheet("font-weight: 700; padding: 6px 16px;" + TOOLTIP_QSS)
         confirm_btn.clicked.connect(preview.accept)

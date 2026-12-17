@@ -13,10 +13,33 @@
 # Dans les deux cas, si le PDF ne contient pas de texte exploitable
 # (cas typique d'un scan/photo), on le détecte via pdftotext et, si
 # ocrmypdf est disponible, on propose de lancer l'OCR d'abord.
+# Fenêtres : « kdialog » sous KDE ; sinon (AppImage de l'éditeur, autre bureau) nos propres fenêtres Qt (qtdialog.py),
+# qui acceptent les mêmes options. DOLPHIN_SANS_KDE=1 force les fenêtres Qt.
+# LibreOffice est un programme du système : dans l'AppImage, on le lance sans les bibliothèques ni les variables de l'AppImage.
+# Langues de la reconnaissance de texte : celles choisies dans l'éditeur (ex. fra+deu), sinon le français.
+ocr_langues="${OCR_LANGUES:-}"
+[ -z "$ocr_langues" ] && ocr_langues="$(head -c 60 "$HOME/.config/dolphin-scripts/ocr_langues.txt" 2>/dev/null | tr -cd 'a-z_+')"
+[ -z "$ocr_langues" ] && ocr_langues="fra"
+lo() {
+    if [ -n "${APPDIR_EDITEUR:-}" ]; then
+        env -u LD_LIBRARY_PATH -u PYTHONHOME -u PYTHONPATH -u QT_PLUGIN_PATH libreoffice "$@"
+    else
+        libreoffice "$@"
+    fi
+}
+
+dlg() {
+    if [ -z "$DOLPHIN_SANS_KDE" ] && command -v kdialog >/dev/null 2>&1; then kdialog "$@"; return; fi
+    for d in "$(dirname "$0")" "$HOME/Logiciels/dolphin-scripts/scripts"; do
+        [ -f "$d/qtdialog.py" ] && { python3 "$d/qtdialog.py" "$@"; return; }
+    done
+    echo "Aucune fenêtre de dialogue disponible (ni kdialog, ni qtdialog.py)." >&2; return 2
+}
+
 # Fenêtre « merci de patienter » pendant une étape longue (OCR, conversion) : elle se ferme
 # toute seule à la fin, même si le script s'arrête sur une erreur.
 WAIT_PID=""
-wait_start() { kdialog --title "$1" --msgbox "$2" & WAIT_PID=$!; }
+wait_start() { dlg --title "$1" --msgbox "$2" & WAIT_PID=$!; }
 wait_stop() {
     if [ -n "$WAIT_PID" ]; then kill "$WAIT_PID" 2>/dev/null; wait "$WAIT_PID" 2>/dev/null; WAIT_PID=""; fi
 }
@@ -32,7 +55,7 @@ for file in "$@"; do
     output="$outdir/$(basename "$base").odt"
     working_file="$file"
 
-    mode=$(kdialog --radiolist "Comment convertir $(basename "$file") en ODT ?" \
+    mode=$(dlg --radiolist "Comment convertir $(basename "$file") en ODT ?" \
         layout "Mise en page conservée (tableaux, mise en forme) - texte modifiable bloc par bloc" on \
         plain "Texte simple, entièrement modifiable - sans mise en forme ni tableaux" off)
     # Annuler (ou fermer la fenêtre) = ne rien faire : kdialog sort alors avec un code d'erreur.
@@ -65,20 +88,20 @@ for file in "$@"; do
             nothing="Le document ODT produit ne contiendra pas de texte modifiable."
         fi
         if command -v ocrmypdf > /dev/null 2>&1; then
-            if kdialog --yesno "$why\n\nLancer l'OCR avant de convertir, pour obtenir un document réellement modifiable ?"; then
+            if dlg --yesno "$why\n\nLancer l'OCR avant de convertir, pour obtenir un document réellement modifiable ?"; then
                 ocr_output="${base}-ocr.pdf"
                 wait_start "Reconnaissance de texte (OCR)" "Merci de patienter, la reconnaissance de texte est en cours sur\n$(basename "$file").\n\nCela peut prendre plusieurs minutes pour un long document.\nCette fenêtre se fermera toute seule."
-                ocrmypdf --language fra $ocr_flag "$file" "$ocr_output" 2> ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-ocr-error.log
+                ocrmypdf --language "$ocr_langues" $ocr_flag "$file" "$ocr_output" 2> ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-ocr-error.log
                 wait_stop
                 if [ -f "$ocr_output" ]; then
                     working_file="$ocr_output"
                 else
-                    kdialog --error "Échec de l'OCR sur $(basename "$file") - conversion annulée.\nDétail : ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-ocr-error.log"
+                    dlg --error "Échec de l'OCR sur $(basename "$file") - conversion annulée.\nDétail : ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-ocr-error.log"
                     continue
                 fi
             fi
         else
-            kdialog --sorry "$why\n\n$nothing\n\nPour un résultat exploitable, installez la fonctionnalité \"OCR - reconnaissance de texte PDF\" (si votre distribution la propose) puis réessayez."
+            dlg --sorry "$why\n\n$nothing\n\nPour un résultat exploitable, installez la fonctionnalité \"OCR - reconnaissance de texte PDF\" (si votre distribution la propose) puis réessayez."
         fi
     fi
 
@@ -86,7 +109,7 @@ for file in "$@"; do
     if [ "$mode" = "plain" ]; then
         text_file="${base}.txt"
         pdftotext "$working_file" "$text_file" > ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-error.log 2>&1
-        libreoffice --headless -env:UserInstallation=file://${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-profile \
+        lo --headless -env:UserInstallation=file://${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-profile \
             --convert-to odt "$text_file" --outdir "$outdir" >> ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-error.log 2>&1
         rm -f "$text_file"
         # Le fichier intermédiaire OCR (le cas échéant) n'est plus
@@ -94,7 +117,7 @@ for file in "$@"; do
         # bon nom (issu de $text_file = "$base.txt"), rien à renommer.
         [ "$working_file" != "$file" ] && rm -f "$working_file"
     else
-        libreoffice --headless -env:UserInstallation=file://${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-profile \
+        lo --headless -env:UserInstallation=file://${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-profile \
             --infilter="writer_pdf_import" --convert-to odt "$working_file" --outdir "$outdir" > ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-error.log 2>&1
 
         if [ "$working_file" != "$file" ]; then
@@ -113,8 +136,8 @@ for file in "$@"; do
     wait_stop
 
     if [ -f "$output" ]; then
-        kdialog --title "Conversion terminée" --passivepopup "Document ODT créé :\n$output" 5
+        dlg --title "Conversion terminée" --passivepopup "Document ODT créé :\n$output" 5
     else
-        kdialog --error "Échec de la conversion de $(basename "$file") en ODT.\nDétail : ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-error.log"
+        dlg --error "Échec de la conversion de $(basename "$file") en ODT.\nDétail : ${XDG_RUNTIME_DIR:-/tmp}/pdf-to-odt-error.log"
     fi
 done

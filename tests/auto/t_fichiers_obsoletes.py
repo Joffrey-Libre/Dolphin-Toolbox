@@ -47,7 +47,7 @@ avant = open(persist + "/fichiers-installes.txt").read()
 rc, sortie = lancer(vide, persist)
 ok(rc == 0 and sortie == "" and open(persist + "/fichiers-installes.txt").read() == avant and os.path.exists(persist + "/scripts/a.py"), "source sans scripts/ : liste et fichiers inchangés")
 # --- cohérence : l'appel suit la copie permanente et le journal de session le dit
-ok(src.index("cp -rf \"$SCRIPT_DIR/scripts\" \"$PERSIST_DIR/\"\n    retirer_fichiers_obsoletes") > 0, "l'installeur appelle le nettoyage juste après la copie de scripts/")
+ok(src.index("cp -Rf \"$SCRIPT_DIR/scripts\" \"$PERSIST_DIR/\"\n    retirer_fichiers_obsoletes") > 0, "l'installeur appelle le nettoyage juste après la copie de scripts/")
 ok("fichier obsolète retiré de la copie permanente" in src, "le journal de session mentionne chaque fichier retiré")
 i = src.index('--yesno "Pour afficher l\'assistant d\'installation')
 ok("Une fenêtre vous demande d'installer les composants Qt" in src[i - 700:i], "composants Qt : le terminal dit qu'une fenêtre attend une réponse, avant de l'ouvrir")

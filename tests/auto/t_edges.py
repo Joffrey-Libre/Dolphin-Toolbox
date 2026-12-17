@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QImage, QPainter, QColor, QFont, QPolygon
 from PyQt6.QtCore import Qt, QPoint
 app=QApplication([]); import pdf_page_picker as m
+from pdf_scanclean import scan_edge_rect
 W,H=1654,2339   # A4 200 dpi
 def page(left=0,top=0,right=0,bottom=0,band=(0,0,0),text_margin=120,wedge=0,paper=(250,250,248),dark=False):
     img=QImage(W,H,QImage.Format.Format_RGB32); img.fill(QColor(*band))
@@ -19,7 +20,7 @@ def page(left=0,top=0,right=0,bottom=0,band=(0,0,0),text_margin=120,wedge=0,pape
         p.drawText(left+text_margin,y,"Madame, Monsieur, je vous écris pour candidater à ce poste de conducteur"); y+=60
     p.end(); return img
 def run(label,img,exp,bite=2.0):
-    t=time.time(); r=m.scan_edge_rect(img,200,bite); dt=time.time()-t
+    t=time.time(); r=scan_edge_rect(img,200,bite); dt=time.time()-t
     print(f"{label:38s} -> {r}  ({dt*1000:.0f} ms)  attendu: {exp}")
     return r
 run("feuille propre, sans bande",page(),"léger grignotage 2 mm (~16 px) de chaque côté")

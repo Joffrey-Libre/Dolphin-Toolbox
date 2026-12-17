@@ -59,6 +59,7 @@ The content of the pages is not modified.</li>
 <p>The <b>Form</b> button (main bar, viewer, or right-click on a thumbnail then “Fill in as a form”) fills in a tax form or any other PDF form.
 The window opens on the page you came from.</p>
 {fig("17-formulaire.png", "Filling in a form: fields provided, profile, signature.")}
+{fig("18-formulaire-cerfa.png", "A real French Cerfa form filled in (fictitious values): light-blue fields, one letter per box, counter and “Next empty field”.")}
 <h2>Two kinds of forms</h2>
 <ul>
 <li><b>With fields provided</b> (text, check boxes, round boxes, lists, one letter per box): click in a field and write directly, or tick (the space bar ticks too). The Tab key goes to the next field.

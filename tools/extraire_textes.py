@@ -2,7 +2,7 @@
 Niveau 1 (défaut) : textes passés directement à une fonction d'affichage (setText, QLabel, QMessageBox…).
 --tout : tous les textes ayant l'air français (plus large, à trier à la main).
 Usage : python3 tools/extraire_textes.py [--tout] > textes.json"""
-import ast, collections, glob, json, os, re, sys
+import ast, glob, json, os, re, sys
 ICI = os.path.dirname(os.path.abspath(__file__))
 SCR = os.path.join(ICI, "..", "scripts")
 UI = set("""setText setToolTip setWindowTitle setStatusTip setPlaceholderText setTitle addItem addItems setItemText addTab

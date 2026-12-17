@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QPlainTextEdit
 from PyQt6.QtCore import QPointF, QRectF, QRect, Qt
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m
+from PyQt6.QtGui import QPixmap
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 w=m.PdfPagePickerWindow(None,[]); w.pdf_path=DATA+"/test_ia.pdf"; w.work_dir_obj=tempfile.TemporaryDirectory(); w.build_ui(); w.resize(1300,800); w.show(); app.processEvents()
 w.import_paths([w.pdf_path]); QTest.qWait(3000)
@@ -45,5 +46,5 @@ import shutil
 if shutil.which("tesseract"):
     from PyQt6.QtGui import QImage, QPainter, QColor, QFont
     img=QImage(600,120,QImage.Format.Format_RGB32); img.fill(QColor("white")); p=QPainter(img); p.setFont(QFont("DejaVu Sans",30)); p.drawText(20,80,"1 85 04 75 123 456"); p.end()
-    v.base_pix=m.QPixmap.fromImage(img)
+    v.base_pix=QPixmap.fromImage(img)
     print("ocr:",repr(v._ocr_zone_text(QRectF(0,0,600,120))))

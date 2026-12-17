@@ -6,6 +6,7 @@ sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","
 from PyQt6.QtGui import QGuiApplication, QImage, QPainter, QColor, QFont, QTransform
 from PyQt6.QtCore import QPointF
 app=QGuiApplication([]); import pdf_page_picker as m
+from pdf_scanclean import scan_edge_rect
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 W,H=1654,2339
 def scan(bg=(190,245,170),angle=0.3,side=(12,38)):
@@ -23,11 +24,11 @@ def pale_count(o):
             c=QColor(o.pixel(x,y)); n+= (c.blue()>225 and c.green()>225)
     return n
 for name,img in (("feuille verte penchée de 0,3°",scan()),("feuille verte droite",scan(angle=0.0))):
-    r=m.scan_edge_rect(img,dpi=200,bite_mm=0.0); print(name,r)
+    r=scan_edge_rect(img,dpi=200,bite_mm=0.0); print(name,r)
     ok(r is not None,f"{name} : bandes détectées")
     out=img.copy(r[0],r[1],r[2]-r[0]+1,r[3]-r[1]+1)
     ok(pale_count(out)==0,f"{name} : plus de bande blanche sur les côtés")
     ok(r[0]<80 and W-1-r[2]<110,f"{name} : on ne rogne pas plus que la bande ({r[0]} à gauche, {W-1-r[2]} à droite)")
 # papier blanc : inchangé
-img=scan(bg=(252,252,252)); r=m.scan_edge_rect(img,dpi=200,bite_mm=0.0); print("blanc",r); ok(r is None,"papier blanc : rien rogné")
+img=scan(bg=(252,252,252)); r=scan_edge_rect(img,dpi=200,bite_mm=0.0); print("blanc",r); ok(r is None,"papier blanc : rien rogné")
 os._exit(0)

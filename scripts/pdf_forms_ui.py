@@ -21,9 +21,11 @@ except ImportError:
     except ImportError:
         pymupdf = None
 
-from PyQt6.QtCore import QKeyCombination, QPointF, QRectF, Qt, QTimer
-from PyQt6.QtGui import (QColor, QCursor, QFont, QFontDatabase, QFontMetricsF, QImage, QKeySequence, QPainter, QPen,
-                         QPixmap, QShortcut)
+from PyQt6.QtCore import QKeyCombination, QRectF, Qt, QTimer
+from PyQt6.QtGui import (
+    QColor, QCursor, QFont, QFontDatabase, QFontMetricsF, QImage, QKeySequence, QPainter, QPen, QPixmap,
+    QShortcut
+)
 from PyQt6.QtWidgets import (
     QAbstractButton, QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog,
     QFormLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMenu,
@@ -32,6 +34,15 @@ from PyQt6.QtWidgets import (
 )
 
 import pdf_forms_engine as E
+
+
+def erreur_ignoree():
+    """Mode « Enregistrer plus de détails » : note l'erreur passée dans le journal détaillé (voir signalement.py)."""
+    try:
+        import signalement
+        signalement.noter_erreur_ignoree()
+    except Exception:                                         # noqa: BLE001
+        pass
 
 RENDER_DPI = 110
 BASE_SCALE = 96.0 / 72.0            # 100 % = taille « écran » (96 ppp)
@@ -889,7 +900,7 @@ class FormDialog(QDialog):
             if E.copy_for_display(pdf_path, affiche, self.info["fields"]):
                 pdf_path = affiche
         except Exception:       # noqa: BLE001 — à défaut, on affiche la page telle quelle
-            pass
+            erreur_ignoree()
         subprocess.run(["pdftoppm", "-r", str(RENDER_DPI), "-jpeg", pdf_path, prefix],
                        capture_output=True, timeout=300)
         base = os.path.basename(prefix)

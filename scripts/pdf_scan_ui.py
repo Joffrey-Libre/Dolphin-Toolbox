@@ -43,15 +43,6 @@ try:
 except ImportError:
     pdf_forms_ui = None          # sans lui, le bouton Formulaire n'apparaît pas
 
-try:
-    import pymupdf
-    HAS_PYMUPDF = True
-except ImportError:
-    try:
-        import fitz as pymupdf      # anciennes versions de PyMuPDF (ex. Ubuntu 24.04 : python3-fitz)
-        HAS_PYMUPDF = True
-    except ImportError:
-        HAS_PYMUPDF = False
 
 try:
     from PyQt6.QtWidgets import (
@@ -60,18 +51,12 @@ try:
     )
     from PyQt6.QtCore import Qt, QProcess, QEventLoop, QTimer
     from PyQt6.QtGui import QPixmap, QImage
-    from PyQt6.QtGui import QFont
-    from PyQt6.QtPrintSupport import QPrinter
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
-try:
-    from PyQt6.QtSvg import QSvgRenderer
-    HAS_SVG = True
-except ImportError:      # icônes alors prises dans le thème d'icônes du système
-    HAS_SVG = False
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
 from pdf_ui import set_tooltip, pump_events, ask_text, bg_call
 from pdf_scanclean import (
@@ -210,8 +195,9 @@ class ScanMixin:
             if status == "absent":
                 QMessageBox.critical(
                     self, "Scanner indisponible",
-                    "Impossible de lancer « scanimage ».\n\n"
-                    "Installez le paquet SANE (sane-backends), par exemple en relançant install.sh.")
+                    "Impossible de lancer « scanimage ».\n\n" + (
+                    "La numérisation demande le paquet SANE de votre distribution (« sane-backends », ou « sane-utils » sous Debian/Ubuntu)."
+                    if projet.APPIMAGE else "Installez le paquet SANE (sane-backends), par exemple en relançant install.sh."))
                 return False
             if status == "annule":
                 # Une feuille déjà numérisée dans le chargeur n'est pas perdue.
@@ -640,9 +626,11 @@ class ScanMixin:
             if not started:
                 QMessageBox.critical(
                     self, "Scanner indisponible",
-                    "Le programme de numérisation (SANE) n'est pas installé.\n\n"
+                    "Le programme de numérisation (SANE) n'est pas installé.\n\n" + (
+                    "Installez le paquet SANE de votre distribution :\n"
+                    "« sane-backends », ou « sane-utils » sous Debian/Ubuntu." if projet.APPIMAGE else
                     "Relancez install.sh : il l'installe avec l'éditeur PDF.\n"
-                    "(Paquet « sane-backends », ou « sane-utils » sous Debian/Ubuntu.)")
+                    "(Paquet « sane-backends », ou « sane-utils » sous Debian/Ubuntu.)"))
                 return None
             devices = parse_scanner_devices(out)
             if devices:

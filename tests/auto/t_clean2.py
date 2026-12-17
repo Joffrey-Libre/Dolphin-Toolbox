@@ -7,6 +7,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtGui import QImage, QPainter, QColor, QFont
 from PyQt6.QtCore import Qt
 app=QApplication([]); import pdf_page_picker as m
+from pdf_dialogs import CleanTrimDialog
 msgs=[]
 QMessageBox.information=staticmethod(lambda p,t,txt,*a,**k:msgs.append(txt.replace("\n"," | ")[:200]))
 QMessageBox.warning=staticmethod(lambda p,t,txt,*a,**k:msgs.append("W:"+txt[:100]))
@@ -21,10 +22,10 @@ ids=list(w.grid_order)
 print("rotations après import:",[w.page_entries[e].get("rotation",0) for e in ids])
 w.select_all_pages(); app.processEvents()
 seen={}
-orig_exec=m.CleanTrimDialog.exec
+orig_exec=CleanTrimDialog.exec
 def fake(self):
     t=time.time(); self.cb_blank.setChecked(False); self.refresh(); seen["opts"]=self.options(); seen["t"]=round(time.time()-t,2); return QDialog.DialogCode.Accepted
-m.CleanTrimDialog.exec=fake
+CleanTrimDialog.exec=fake
 sizes0=[QImage(w.page_entries[e]["source_path"]).size() for e in ids]
 t=time.time(); w.auto_enhance_checked(); app.processEvents()
 print("Nettoyer (netteté+bords):",seen,"durée totale %.1fs"%(time.time()-t))
@@ -50,7 +51,7 @@ def fake2(self):
     res["rien_ok"]=self.ok.isEnabled()
     self.cb_sharp.setChecked(True); self.cb_edges.setChecked(True); self.cb_fixed.setChecked(True)
     return QDialog.DialogCode.Accepted
-m.CleanTrimDialog.exec=fake2
+CleanTrimDialog.exec=fake2
 before=v.base_pix.width(), v.base_pix.height()
 v.clean_trim(); app.processEvents()
 for k,val in res.items(): print("  ",k,"->",val)

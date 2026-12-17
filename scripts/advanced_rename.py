@@ -28,7 +28,7 @@ try:
     from PyQt6.QtCore import Qt
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
-    print("Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6.", file=sys.stderr)
+    print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
 
@@ -602,7 +602,8 @@ class RenameWindow(QDialog):
         preview_label = QLabel("<b>Aperçu</b>")
         layout.addWidget(preview_label)
 
-        self.table = QTableWidget(); self.table.setAlternatingRowColors(True)
+        self.table = QTableWidget()
+        self.table.setAlternatingRowColors(True)
         self.table.setColumnCount(2)
         self.table.setHorizontalHeaderLabels(["Ancien nom", "Nouveau nom"])
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -628,7 +629,8 @@ class RenameWindow(QDialog):
         cancel_btn = QPushButton("Annuler")
         info_bulle(cancel_btn, 'Ferme la fenêtre sans rien changer.')
         cancel_btn.clicked.connect(self.reject)
-        self.rename_btn = QPushButton("Renommer"); self.rename_btn.setObjectName("primary")
+        self.rename_btn = QPushButton("Renommer")
+        self.rename_btn.setObjectName("primary")
         info_bulle(self.rename_btn, "Renomme les fichiers selon les étapes. L'aperçu au-dessus montre le résultat avant de valider.")
         self.rename_btn.setStyleSheet("font-weight: 700; padding: 6px 20px;" + TOOLTIP_QSS)
         self.rename_btn.clicked.connect(self.do_rename)

@@ -405,17 +405,6 @@ def make_clut(corr, path):
     return im.save(path, "PNG")
 
 
-def apply_to_image(img, corr):
-    """Applique la correction à une QImage (utile aux tests et aux petits aperçus ; l'impression passe par ImageMagick)."""
-    out = img.convertToFormat(QImage.Format.Format_RGB32)
-    lr, lg, lb = corr["curves"]["R"], corr["curves"]["G"], corr["curves"]["B"]
-    for y in range(out.height()):
-        for x in range(out.width()):
-            c = QColor(out.pixel(x, y))
-            out.setPixelColor(x, y, QColor(lr[c.red()], lg[c.green()], lb[c.blue()]))
-    return out
-
-
 # ───────────────────────── mémorisation par imprimante ─────────────────────────
 def save_for(prefs, queue, corr, scanner="", resolution=SCAN_DPI):
     """Place l'étalonnage de la file `queue` dans le dictionnaire de réglages (à enregistrer ensuite)."""

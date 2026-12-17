@@ -99,7 +99,9 @@ def page_html(ver, fr, en, pages):
             f'<base href="file://{ICI}/"><style>{CSS}</style></head><body>{couv}'
             f'<div lang="fr">{fr_som}{fr[0]}</div><div lang="en">{en_som}{en[0]}</div></body></html>')
 
-def rendre(html_txt, sortie):
+PIED = "Boîte à outils Dolphin / Dolphin Toolbox — Mode d'emploi / User guide"
+
+def rendre(html_txt, sortie, pied=None):
     from playwright.sync_api import sync_playwright
     tmp = os.path.join(ICI, "_guide_tmp.html")
     with open(tmp, "w", encoding="utf-8") as f: f.write(html_txt)
@@ -113,7 +115,7 @@ def rendre(html_txt, sortie):
                    margin={"top": "20mm", "bottom": "20mm", "left": "18mm", "right": "18mm"},
                    display_header_footer=True, header_template="<span></span>",
                    footer_template='<div style="width:100%;font-size:8px;color:#777;text-align:center;font-family:sans-serif">'
-                                   'Boîte à outils Dolphin / Dolphin Toolbox — Mode d\'emploi / User guide — page <span class="pageNumber"></span> / <span class="totalPages"></span></div>')
+                                   + (pied or PIED).replace("'", "&#39;") + ' — page <span class="pageNumber"></span> / <span class="totalPages"></span></div>')
             nav.close()
     finally:
         if os.path.exists(tmp): os.remove(tmp)

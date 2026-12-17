@@ -27,7 +27,7 @@ etat=miseajour._etat(); etat.pop("bandeau_version"); etat.pop("bandeau_ferme"); 
 w.show_update_banner("0.13.197"); app.processEvents()
 b=w.update_banner; ok(b is not None and b.isVisible() and w._main_layout.indexOf(b)==0,"bandeau affiché tout en haut de la fenêtre")
 txt=" ".join(l.text() for l in b.findChildren(QLabel)); ok("0.13.197" in txt and "À propos" in txt and "F1" in txt,"bandeau : version et rappel du chemin « À propos »")
-boutons={x.text():x for x in b.findChildren(QPushButton)}; ok(set(boutons)=={"Mettre à jour","Plus tard"} and all(x.toolTip() for x in boutons.values()) and b.findChild(QLabel).toolTip(),"bandeau : deux boutons et info-bulles")
+boutons={x.text():x for x in b.findChildren(QPushButton)}; ok(set(boutons)=={"Télécharger" if miseajour.MISE_A_JOUR_APPIMAGE else "Mettre à jour","Plus tard"} and all(x.toolTip() for x in boutons.values()) and b.findChild(QLabel).toolTip(),"bandeau : deux boutons et info-bulles")
 boutons["Plus tard"].click(); app.processEvents()
 ok(not miseajour.bandeau_a_afficher("0.13.197") and w.update_banner is None,"« Plus tard » : fermé et mémorisé")
 w.show_update_banner("0.13.197"); ok(w.update_banner is None,"bandeau fermé : pas réaffiché dans la même semaine")

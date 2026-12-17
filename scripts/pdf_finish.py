@@ -924,12 +924,6 @@ def encrypt(src_pdf, dst_pdf, password, lock_print=False, lock_copy=False, lock_
         raise RuntimeError("chiffrement impossible : " + res.stderr.strip()[-200:])
 
 
-def is_encrypted(pdf_path):
-    """Vrai si le PDF demande un mot de passe pour s'ouvrir."""
-    res = run_qpdf(["--is-encrypted", pdf_path], timeout=30)
-    return res.returncode == 0
-
-
 def needs_password(pdf_path):
     """Vrai si le PDF ne s'ouvre pas sans mot de passe d'ouverture."""
     res = run_qpdf(["--requires-password", pdf_path], timeout=30)

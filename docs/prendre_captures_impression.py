@@ -18,9 +18,9 @@ d = tempfile.mkdtemp()
 # trois pages fictives, un peu plus larges que l'A4 (pour que le rognage se voie)
 def page(n):
     im = QImage(1500, 1754, QImage.Format.Format_RGB32); im.fill(QColor(190, 235, 170)); p = QPainter(im)
-    p.setPen(QColor(25, 25, 25)); p.setFont(QFont("DejaVu Sans", 30, QFont.Weight.Bold)); p.drawText(120, 200, f"CONTRAT EXEMPLE : page {n}")
+    p.setPen(QColor(25, 25, 25)); p.setFont(QFont("DejaVu Sans", 30, QFont.Weight.Bold)); p.drawText(120, 200, f"SAMPLE CONTRACT: page {n}" if os.environ.get("DOLPHIN_LANG") == "en" else f"CONTRAT EXEMPLE : page {n}")
     p.setFont(QFont("DejaVu Sans", 20))
-    for y in range(300, 1560, 46): p.drawText(110, y, "Texte fictif de démonstration, sans rapport avec un vrai document.")
+    for y in range(300, 1560, 46): p.drawText(110, y, "Fictional demonstration text, unrelated to any real document." if os.environ.get("DOLPHIN_LANG") == "en" else "Texte fictif de démonstration, sans rapport avec un vrai document.")
     p.setPen(QPen(QColor(60, 60, 60), 5)); p.drawRect(10, 10, 1480, 1734)       # le cadre montre ce qui est rogné
     p.end(); return QPixmap.fromImage(im)
 pages = {n: page(n) for n in (1, 2, 3)}

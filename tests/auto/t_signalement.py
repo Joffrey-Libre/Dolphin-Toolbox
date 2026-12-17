@@ -68,8 +68,9 @@ ok(all(f.liste.item(i).data(__import__("PyQt6.QtCore", fromlist=["Qt"]).Qt.ItemD
 ok(len(f.choisies()) == len(f.sections) and any(s[0] == "version" for s in f.choisies()), "tous les éléments sont joints")
 ok(f.b_mail.isVisibleTo(f) == bool(projet.EMAIL_SIGNALEMENT), "bouton mail visible seulement si une adresse est configurée")
 # installeur : modules copiés, page Soutien
-inst = open(os.path.join(RACINE, "install.sh"), encoding="utf-8").read()
-ok('--mise-a-jour' in inst, "mode « Mise à jour » dans l'installeur")
+if os.path.isfile(os.path.join(RACINE, "install.sh")):           # éditeur seul (AppImage) : pas d'installeur
+    inst = open(os.path.join(RACINE, "install.sh"), encoding="utf-8").read()
+    ok('--mise-a-jour' in inst, "mode « Mise à jour » dans l'installeur")
 wz = open(os.path.join(SCR, "install_wizard.py"), encoding="utf-8").read()
 ok("def page_support" in wz and "support_possible" in wz and 'self.mode == "uninstall"' in wz, "page Soutien : jamais à la désinstallation")
 # anglais

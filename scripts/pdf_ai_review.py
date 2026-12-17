@@ -20,9 +20,11 @@ from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import (QColor, QFont, QGuiApplication, QPageSize, QPainter, QPen, QPixmap, QTextCharFormat,
                          QTextCursor, QTextDocument, QTextFormat)
 from PyQt6.QtPrintSupport import QPrinter
-from PyQt6.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QLabel,
-                             QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
-                             QSplitter, QTextBrowser, QTextEdit, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (
+    QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QInputDialog, QLineEdit, QLabel, QMenu,
+    QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSplitter, QTextBrowser, QTextEdit,
+    QVBoxLayout, QWidget
+)
 
 import pdf_ai
 from pdf_ai import tr as _T
@@ -846,7 +848,7 @@ class SummaryDialog(QDialog):
         out.append(part("⚠️ " + _T("Points de vigilance"), "#c05621", "#fdeee3", op["vigilance"]))
         if op["questions"]:
             qs = "".join(f"<li>{esc(q)}</li>" for q in op["questions"])
-            out.append(f'<p><font color="#2b6cb0"><b>❓ ' + _T("Questions à poser à l'assureur ou à la banque") + f'</b></font></p><ul>{qs}</ul>')
+            out.append('<p><font color="#2b6cb0"><b>❓ ' + _T("Questions à poser à l'assureur ou à la banque") + f'</b></font></p><ul>{qs}</ul>')
         if not (op["favorable"] or op["vigilance"] or op["questions"]):
             out.append("<p>" + _T("L'assistant n'a rien de particulier à signaler d'après ce texte.") + "</p>")
         return "".join(out)
@@ -991,11 +993,6 @@ class SummaryDialog(QDialog):
         self._set_ask_enabled(True)
 
     # --- présentation ---
-    @staticmethod
-    def _page_tag(pg, link=True):
-        if not pg:
-            return "p. ?"
-        return f'<a href="page:{pg}">p. {pg}</a>' if link else f"p. {pg}"
 
     def _tags(self, pages, link):
         """« p. 2, 6 » (chaque numéro cliquable à l'écran)."""
