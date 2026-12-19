@@ -2,6 +2,55 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.231
+
+- Fenêtres : boutons Réduire et Agrandir sur tous les bureaux (Cinnamon, GNOME…).
+- Conversion en ODT : corrige un plantage de LibreOffice sur certains systèmes.
+- Corrige une erreur au démarrage quand une mise à jour est disponible.
+- Windows: Minimise and Maximise buttons on every desktop (Cinnamon, GNOME…).
+- ODT conversion: fixes a LibreOffice crash on some systems.
+- Fixes an error at startup when an update is available.
+
+## 0.13.230
+
+- Paquets : l'éditeur apparaît dans Discover dès l'installation.
+- Packages: the editor shows up in Discover right after installation.
+
+## 0.13.229
+
+- Paquets : fiche complète dans Discover.
+- Packages: complete listing in Discover.
+
+## 0.13.228
+
+- Scan : le choix 200 ppp a sa description.
+- Scanning: the 200 dpi choice has its description.
+
+## 0.13.227
+
+- Conversion en ODT : fonctionne avec LibreOffice installé en Flatpak, et une seule fenêtre de progression.
+- Messages : le vouvoiement est utilisé partout.
+- ODT conversion: works with LibreOffice installed as a Flatpak, and a single progress window.
+- Messages: consistent polite wording everywhere.
+
+## 0.13.226
+
+- Éditeur : « Fermer le document » vide la grille sans fermer la fenêtre.
+- Editor: "Close document" clears the grid without closing the window.
+
+## 0.13.225
+
+- Éditeur : bouton « Fermer le document » (Ctrl+W), pour fermer le document sans quitter l'éditeur.
+- LibreOffice est maintenant reconnu quelle que soit la façon dont il est installé (site officiel, logithèque…).
+- Visionneuse : Ctrl+P imprime la page affichée.
+- Impression : les imprimantes installées sont toujours proposées.
+- Mode d'emploi : la liste des raccourcis est de retour.
+- Editor: "Close document" button (Ctrl+W), to close the document without quitting the editor.
+- LibreOffice is now detected however it was installed (official website, software store…).
+- Viewer: Ctrl+P prints the page shown.
+- Printing: installed printers are always listed.
+- User guide: the list of shortcuts is back.
+
 ## 0.13.219
 
 - Éditeur : le curseur de lancement de KDE s'arrête dès que la fenêtre s'ouvre.

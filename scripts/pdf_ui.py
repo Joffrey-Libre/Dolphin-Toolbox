@@ -822,5 +822,5 @@ def tool_icon(name, color_hex, size=28):
     return QIcon.fromTheme(ICON_THEME_NAMES.get(name, ""))
 
 
-APP_VERSION = "0.13.219"
+APP_VERSION = "0.13.231"
 APP_VERSION = projet.VERSION_EDITION or APP_VERSION     # AppImage : sa propre numérotation (0.1.x), donnée par son projet.py

@@ -55,7 +55,7 @@ case "$action" in
         fi
         file="$1"
 
-        EXPECTED=$(kdialog --title "Vérifier une empreinte" --inputbox "Colle ici l'empreinte attendue (MD5, SHA-1, SHA-256 ou SHA-512) :")
+        EXPECTED=$(kdialog --title "Vérifier une empreinte" --inputbox "Collez ici l'empreinte attendue (MD5, SHA-1, SHA-256 ou SHA-512) :")
         if [ -z "$EXPECTED" ]; then
             exit 0
         fi

@@ -827,6 +827,8 @@ class FormDialog(QDialog):
         """signatures : accès aux signatures de l'éditeur (None = bouton absent) :
         {"list": noms, "path": nom → fichier PNG, "dialog": fenêtre de gestion}."""
         super().__init__(parent)
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.signatures = signatures
         self._restoring = False
         self._force_close = False
@@ -946,7 +948,7 @@ class FormDialog(QDialog):
                                  "à la barre et se centre sur elle. Cliquez, puis écrivez.\n"
                                  "Pour ajuster : glissez le repère ✥, ou Alt + flèches (1 point, avec Maj : 5)."))
         bar.addWidget(self._tool("✕ Ajouter une croix", "cross",
-                                 "Cliquez dans une case pour y mettre une croix. Glisse la croix pour "
+                                 "Cliquez dans une case pour y mettre une croix. Glissez la croix pour "
                                  "la déplacer ; touche Suppr (ou clic droit) pour l'enlever."))
         self.mode_buttons["fill"].setChecked(True)
         if self.signatures:

@@ -1,0 +1,6 @@
+[
+ "La version {} est disponible (vous avez la {}).\n\nL'éditeur a été installé par un paquet .{} : téléchargez le nouveau paquet .{} sur la page de la version, puis ouvrez-le ; votre logiciel d'installation fera la mise à jour.\n\nOuvrir la page de la version maintenant ?",
+ "Affiche les nouveautés puis, si vous acceptez, ouvre la page de la version pour télécharger le nouveau paquet.",
+ "Supprimer l’éditeur lui-même",
+ "L’éditeur a été installé par un paquet : désinstallez-le avec votre logithèque, ou avec la commande :"
+]

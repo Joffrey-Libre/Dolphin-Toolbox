@@ -177,7 +177,14 @@ def composants_manquants(famille, dossiers_tessdata=None, presents=None, langues
         return (nom in presents) if presents is not None else commande_systeme(nom) is not None
 
     manquants = []
-    if not a("soffice"):
+    def office_present():
+        if presents is not None:
+            return "soffice" in presents
+        if a("libreoffice") or a("soffice"):
+            return True
+        import office                                  # site officiel (/opt), Snap, Flatpak…
+        return office.libreoffice_present(path=_chemin_systeme())
+    if not office_present():
         manquants.append({"id": "office", "nom": "LibreOffice",
                           "role": "import de documents (docx, odt, txt…) et conversion en ODT",
                           "paquets": _paquets(famille, ["libreoffice-writer", "libreoffice-draw"])})
@@ -744,7 +751,16 @@ def desinstaller(parent=None):
     case_e = QCheckBox(_t("Supprimer l’éditeur lui-même (fichier AppImage, réglages et cache)"))
     case_e.setChecked(False)          # par prudence : l'éditeur ne se supprime jamais sans que l'utilisateur l'ait coché
     case_e.setToolTip(appimage or _t("Le fichier AppImage n’a pas été retrouvé : seuls les réglages et le cache seront retirés."))
-    if toolbox_presente():
+    paquet = os.environ.get("EDITEUR_PAQUET", "")
+    if paquet in ("deb", "rpm"):
+        # Installé par un paquet : c'est le gestionnaire de paquets qui le retire (les fichiers appartiennent au système).
+        case_e.setText(_t("Supprimer l’éditeur lui-même"))
+        case_e.setEnabled(False)
+        griser(case_e)
+        commande = "sudo apt remove editeur-pdf-avance" if paquet == "deb" else "sudo dnf remove editeur-pdf-avance"
+        le = QLabel("<i>" + _t("L’éditeur a été installé par un paquet : désinstallez-le avec votre logithèque, ou avec la commande :")
+                    + " <code>" + commande + "</code></i>")
+    elif toolbox_presente():
         le = QLabel("<i>" + _t("La Boîte à outils Dolphin est installée : ses réglages communs sont conservés.") + "</i>")
     else:
         le = QLabel("<i>" + _t("Le fichier de l’éditeur et ses réglages seront supprimés.") + "</i>")

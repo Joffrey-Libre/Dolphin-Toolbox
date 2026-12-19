@@ -30,6 +30,9 @@ INTERVALLE = 7 * 24 * 3600
 # Éditeur seul (AppImage) : pas d'installeur ; annonce + téléchargement vérifié du nouveau fichier (MISE_A_JOUR_APPIMAGE).
 MISE_A_JOUR_APPIMAGE = bool(getattr(projet, "APPIMAGE", False))
 MISE_A_JOUR_INTEGREE = not MISE_A_JOUR_APPIMAGE
+# Éditeur seul installé par un paquet .deb ou .rpm (lanceur /usr/bin/editeur-pdf-avance) : ses fichiers appartiennent au
+# système, la mise à jour se fait par un nouveau paquet (page de la version), jamais en remplaçant des fichiers.
+PAQUET = os.environ.get("EDITEUR_PAQUET", "") if MISE_A_JOUR_APPIMAGE and os.environ.get("EDITEUR_PAQUET") in ("deb", "rpm") else ""
 
 # Une vérification par jour au plus pour l'AppImage ; le bandeau fermé (« Plus tard ») revient après 7 jours.
 INTERVALLE_VERIF = 24 * 3600 if MISE_A_JOUR_APPIMAGE else INTERVALLE
@@ -145,10 +148,18 @@ def reporter_bandeau(version):
     _ecrire(etat)
 
 
+def page_version():
+    """Adresse de la page de la dernière version (pour télécharger le paquet)."""
+    url = str(_etat().get("url", "") or "")
+    if url.startswith("https://github.com/"):
+        return url
+    return "https://github.com/%s/releases/latest" % projet.DEPOT_GITHUB
+
+
 def nouveautes():
     """Nouveautés de la dernière version connue, dans la langue de l'interface. La page de publication contient le texte
     français, puis une ligne « --- », puis le texte anglais ; un texte sans séparateur est rendu tel quel."""
-    texte = str(_etat().get("notes", "") or "").replace("\r", "").strip()
+    texte = str(_etat().get("notes", "") or "").replace("\r", "").replace("**", "").strip()   # gras GitHub : texte simple ici
     parties = [p.strip() for p in re.split(r"\n-{3,}\n", texte) if p.strip()]
     if len(parties) < 2:
         return texte

@@ -431,11 +431,12 @@ class ImportMixin:
                 # Profil LibreOffice isolé : sans lui, la conversion échoue
                 # en silence si une fenêtre LibreOffice est déjà ouverte.
                 lo_profile = os.path.join(work_dir, "lo-profile")
+                import office
+                lo_args = ["--headless", f"-env:UserInstallation=file://{lo_profile}",
+                           "--convert-to", "pdf", filepath, "--outdir", conv_dir]
                 result = subprocess.run(
-                    ["libreoffice", "--headless",
-                     f"-env:UserInstallation=file://{lo_profile}",
-                     "--convert-to", "pdf", filepath, "--outdir", conv_dir],
-                    capture_output=True, timeout=120
+                    office.commande_libreoffice(lo_args) or (["libreoffice"] + lo_args),
+                    capture_output=True, timeout=180
                 )
                 converted_name = os.path.splitext(os.path.basename(filepath))[0] + ".pdf"
                 converted_path = os.path.join(conv_dir, converted_name)

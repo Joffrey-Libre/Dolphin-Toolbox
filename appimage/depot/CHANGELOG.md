@@ -2,6 +2,60 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.1.31
+
+- Fenêtres : boutons Réduire et Agrandir sur tous les bureaux (Cinnamon, GNOME…).
+- Conversion en ODT : corrige un plantage de LibreOffice sur certains systèmes.
+- Corrige une erreur au démarrage quand une mise à jour est disponible.
+- Windows: Minimise and Maximise buttons on every desktop (Cinnamon, GNOME…).
+- ODT conversion: fixes a LibreOffice crash on some systems.
+- Fixes an error at startup when an update is available.
+
+## 0.1.30
+
+- Paquets : l'éditeur apparaît dans Discover dès l'installation.
+- Packages: the editor shows up in Discover right after installation.
+
+## 0.1.29
+
+- Paquets : fiche complète dans Discover.
+- Packages: complete listing in Discover.
+
+## 0.1.28
+
+- Paquets .deb et .rpm : fiche avec captures dans la logithèque.
+- Scan : le choix 200 ppp a sa description.
+- .deb and .rpm packages: listing with screenshots in software centres.
+- Scanning: the 200 dpi choice has its description.
+
+## 0.1.27
+
+- Conversion en ODT : fonctionne avec LibreOffice installé en Flatpak, et une seule fenêtre de progression.
+- Messages : le vouvoiement est utilisé partout.
+- ODT conversion: works with LibreOffice installed as a Flatpak, and a single progress window.
+- Messages: consistent polite wording everywhere.
+
+## 0.1.26
+
+- « Fermer le document » vide la grille sans fermer la fenêtre.
+- "Close document" clears the grid without closing the window.
+
+## 0.1.25
+
+- Nouveau bouton « Fermer le document » (Ctrl+W) : ferme le document sans quitter l'éditeur.
+- LibreOffice est maintenant reconnu quelle que soit la façon dont il est installé (site officiel, logithèque…).
+- Paquets .deb et .rpm : mise à jour et désinstallation adaptées quand l'éditeur est installé par paquet.
+- New "Close document" button (Ctrl+W): closes the document without quitting the editor.
+- LibreOffice is now detected however it was installed (official website, software store…).
+- .deb and .rpm packages: update and uninstall adapted when the editor is installed from a package.
+
+## 0.1.21
+
+- **BUG** : dans l'AppImage, la liste des imprimantes restait vide (la Boîte à outils n'est pas concernée). Corrigé : les imprimantes installées apparaissent de nouveau.
+- Visionneuse : le raccourci Ctrl+P imprime la page affichée.
+- **BUG**: in the AppImage, the printer list stayed empty (the Dolphin Toolbox is not affected). Fixed: installed printers show up again.
+- Viewer: the Ctrl+P shortcut prints the page shown.
+
 ## 0.1.19
 
 - Code nettoyé et réorganisé : un seul code pour la Boîte à outils et l'AppImage.

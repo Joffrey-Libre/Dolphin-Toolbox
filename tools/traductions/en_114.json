@@ -1,0 +1,10 @@
+[
+ "Tick the pages to process (or \"Select all\"), then click again.",
+ "Tick the pages to clean (or \"Select all\"), then click again.",
+ "No ticked page has been edited: nothing to restore.\n(Tick the pages to put back in their original state.)",
+ "Tick exactly 2 pages to combine (the first in the displayed order will be the front, the second the back).",
+ "Merges 2 pages scanned separately (front and back) into a single page.<br>Tick exactly 2 pages before clicking: the 1st in the displayed order becomes the front, the 2nd the back. The 2 originals disappear, replaced by the combined page.",
+ "First tick the pages to remove from the grid.",
+ "<b>Drag</b> the page to move it (a line shows where it will go).<br>Right-click: move to the start / to the end / to a position.<br>Double-click to open the viewer:<br>• See this page large<br>• 🖨️ Print<br>• 🖼️ Save the page as an image (JPG / PNG)<br>• ↻ Rotate by 90°<br>• ✂️ Trim: keep only a frame (replaces the page)<br>• Adjust brightness and contrast",
+ "Click in a box to put a cross in it. Drag the cross to move it; Del key (or right-click) to remove it."
+]

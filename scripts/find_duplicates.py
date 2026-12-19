@@ -225,6 +225,8 @@ class ScanProgress(QProgressDialog):
 class ResultsWindow(QDialog):
     def __init__(self, groups):
         super().__init__()
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.groups = groups
         self.checkboxes = []  # (checkbox, filepath, size)
         self.thumb_count = 0

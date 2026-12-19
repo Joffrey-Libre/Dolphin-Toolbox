@@ -170,6 +170,8 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
     def __init__(self, window, entry_id):
         """Visionneuse ouverte sur la page entry_id de la fenêtre principale `window`."""
         super().__init__(window)
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.win = window
         self.entry_id = entry_id
         self.base_pix = None
@@ -515,7 +517,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         bottom = QHBoxLayout()
         self.btn_revert = self._tb("Original", "revert", self.revert_original,
             "Revient à la page d'origine, avant toutes les retouches faites avec la visionneuse (rotation comprise).", width=62)
-        self.btn_print = self._tb("Imprimer", "print", self.print_page, "Imprime la page telle qu'elle apparaît ici.", width=62)
+        self.btn_print = self._tb("Imprimer", "print", self.print_page, "Imprime la page telle qu'elle apparaît ici (Ctrl+P).", width=62)
         self.btn_saveimg = self._tb("En image", "saveimg", self.save_as_image,
             "Enregistre la page telle qu'elle apparaît ici (retouches comprises) en fichier image JPG ou PNG : "
             "vous choisissez la qualité avec un curseur et vous voyez le poids du fichier avant d'enregistrer.", width=62)
@@ -589,6 +591,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         QShortcut(QKeySequence("Ctrl+Z"), self, activated=self.undo)
         QShortcut(QKeySequence("Ctrl+V"), self, activated=self.paste_zone)
         QShortcut(QKeySequence("Ctrl+Shift+Z"), self, activated=self.redo)
+        QShortcut(QKeySequence("Ctrl+P"), self, activated=self.print_page)
         try:
             from pdf_forms_ui import install_zoom_shortcuts
         except ImportError:

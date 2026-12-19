@@ -792,7 +792,7 @@ class ScanMixin:
         resolution_combo = QComboBox()
         for dpi, label in [(100, "100 ppp - rapide, basse qualité"),
                             (150, "150 ppp - correct pour du texte"),
-                            (200, "200 ppp"),
+                            (200, "200 ppp - texte et écriture restent nets, bon compromis"),
                             (300, "300 ppp - bonne qualité (recommandé)"),
                             (600, "600 ppp - haute qualité, plus lent")]:
             resolution_combo.addItem(label, dpi)

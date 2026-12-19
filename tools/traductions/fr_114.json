@@ -1,0 +1,10 @@
+[
+ "Cochez les pages à traiter (ou « Tout sélectionner »), puis cliquez de nouveau.",
+ "Cochez les pages à nettoyer (ou « Tout sélectionner »), puis cliquez de nouveau.",
+ "Aucune page cochée n'a été retouchée : rien à restaurer.\n(Cochez les pages à remettre dans leur état d'origine.)",
+ "Cochez exactement 2 pages à combiner (la première dans l'ordre affiché sera le recto, la seconde le verso).",
+ "Fusionne 2 pages scannées séparément (recto et verso) en une seule page.<br>Cochez exactement 2 pages avant de cliquer : la 1ère dans l'ordre affiché devient le recto, la 2ème le verso. Les 2 originaux disparaissent, remplacés par la page combinée.",
+ "Cochez d'abord les pages à supprimer de la grille.",
+ "<b>Glissez</b> la page pour la déplacer (un trait montre où elle ira).<br>Clic droit : déplacer au début / à la fin / à une position.<br>Double-cliquez pour ouvrir la visionneuse :<br>• Voir cette page en grand<br>• 🖨️ Imprimer<br>• 🖼️ Enregistrer la page en image (JPG / PNG)<br>• ↻ Pivoter par 90°<br>• ✂️ Rogner : garder seulement un cadre (remplace la page)<br>• Régler la luminosité et le contraste",
+ "Cliquez dans une case pour y mettre une croix. Glissez la croix pour la déplacer ; touche Suppr (ou clic droit) pour l'enlever."
+]

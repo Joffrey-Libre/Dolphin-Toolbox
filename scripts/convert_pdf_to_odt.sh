@@ -20,11 +20,56 @@
 ocr_langues="${OCR_LANGUES:-}"
 [ -z "$ocr_langues" ] && ocr_langues="$(head -c 60 "$HOME/.config/dolphin-scripts/ocr_langues.txt" 2>/dev/null | tr -cd 'a-z_+')"
 [ -z "$ocr_langues" ] && ocr_langues="fra"
+# Programme LibreOffice : donné par l'éditeur (LIBREOFFICE_BIN), sinon cherché (paquet de la distribution, ou paquets du
+# site officiel installés dans /opt, commande « libreoffice25.8 » par exemple).
+lo_bin="${LIBREOFFICE_BIN:-}"
+if [ -z "$lo_bin" ]; then
+    lo_bin="$(command -v libreoffice || command -v soffice || true)"
+fi
+if [ -z "$lo_bin" ]; then
+    lo_bin="$(ls -d /opt/libreoffice*/program/soffice 2>/dev/null | sort -V | tail -n 1)"
+fi
+if [ -z "$lo_bin" ] && command -v flatpak >/dev/null 2>&1 && \
+   { [ -d /var/lib/flatpak/app/org.libreoffice.LibreOffice ] || [ -d "$HOME/.local/share/flatpak/app/org.libreoffice.LibreOffice" ]; }; then
+    lo_bin="flatpak:org.libreoffice.LibreOffice"
+fi
+[ -z "$lo_bin" ] && lo_bin="libreoffice"
+# LibreOffice en Flatpak : on ne lui ouvre que les dossiers de cette conversion (document, sortie, profil).
+lo_flatpak() {
+    acces=()
+    for a in "$@"; do
+        case "$a" in
+            -env:UserInstallation=file://*) d="${a#-env:UserInstallation=file://}"; mkdir -p "$d"; acces+=("--filesystem=$d") ;;
+            -*) ;;
+            *) if [ -d "$a" ]; then acces+=("--filesystem=$(cd "$a" && pwd)");
+               elif [ -e "$a" ]; then acces+=("--filesystem=$(cd "$(dirname "$a")" && pwd)"); fi ;;
+        esac
+    done
+    flatpak run --command=libreoffice "${acces[@]}" "${lo_bin#flatpak:}" "$@"
+}
+
+# PATH du système : sans les dossiers de l'éditeur (AppImage ou paquet). Avec son propre python3 en tête du PATH,
+# LibreOffice plante au démarrage (« std::bad_alloc »).
+path_systeme() {
+    local IFS=: p out=""
+    for p in $PATH; do
+        case "$p" in "$APPDIR_EDITEUR"|"$APPDIR_EDITEUR"/*) ;; *) out="${out:+$out:}$p" ;; esac
+    done
+    printf '%s' "${out:-/usr/local/bin:/usr/bin:/bin}"
+}
+
 lo() {
-    if [ -n "${APPDIR_EDITEUR:-}" ]; then
-        env -u LD_LIBRARY_PATH -u PYTHONHOME -u PYTHONPATH -u QT_PLUGIN_PATH libreoffice "$@"
+    if [ "${lo_bin#flatpak:}" != "$lo_bin" ]; then
+        if [ -n "${APPDIR_EDITEUR:-}" ]; then
+            env -u LD_LIBRARY_PATH -u PYTHONHOME -u PYTHONPATH -u QT_PLUGIN_PATH PATH="$(path_systeme)" \
+                bash -c "$(declare -f lo_flatpak); lo_bin='$lo_bin'; lo_flatpak \"\$@\"" lo "$@"
+        else
+            lo_flatpak "$@"
+        fi
+    elif [ -n "${APPDIR_EDITEUR:-}" ]; then
+        env -u LD_LIBRARY_PATH -u PYTHONHOME -u PYTHONPATH -u QT_PLUGIN_PATH PATH="$(path_systeme)" "$lo_bin" "$@"
     else
-        libreoffice "$@"
+        "$lo_bin" "$@"
     fi
 }
 
@@ -39,7 +84,8 @@ dlg() {
 # Fenêtre « merci de patienter » pendant une étape longue (OCR, conversion) : elle se ferme
 # toute seule à la fin, même si le script s'arrête sur une erreur.
 WAIT_PID=""
-wait_start() { dlg --title "$1" --msgbox "$2" & WAIT_PID=$!; }
+# Lancé par l'éditeur (ODT_DEPUIS_EDITEUR=1) : il affiche déjà sa propre fenêtre de progression, on n'en ouvre pas une deuxième.
+wait_start() { [ -n "${ODT_DEPUIS_EDITEUR:-}" ] && return; dlg --title "$1" --msgbox "$2" & WAIT_PID=$!; }
 wait_stop() {
     if [ -n "$WAIT_PID" ]; then kill "$WAIT_PID" 2>/dev/null; wait "$WAIT_PID" 2>/dev/null; WAIT_PID=""; fi
 }

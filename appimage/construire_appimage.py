@@ -69,7 +69,8 @@ def alleger(u, sp):
     pl = os.path.join(q6, "plugins")
     for n in os.listdir(pl):
         if n not in ("platforms", "imageformats", "iconengines", "platformthemes", "xcbglintegrations", "wayland-decoration-client",
-                     "wayland-graphics-integration-client", "wayland-shell-integration", "platforminputcontexts", "tls"):
+                     "wayland-graphics-integration-client", "wayland-shell-integration", "platforminputcontexts", "tls",
+                     "printsupport"):                 # printsupport : liste des imprimantes (CUPS)
             shutil.rmtree(os.path.join(pl, n), ignore_errors=True)
     for n in glob.glob(os.path.join(pl, "platforms", "*")):
         if not any(k in n for k in ("xcb", "wayland", "offscreen", "minimal")): os.remove(n)

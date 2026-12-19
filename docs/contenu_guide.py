@@ -4,12 +4,12 @@
 def _raccourcis_du_code():
     """Les raccourcis viennent de la liste unique SHORTCUT_SECTIONS de l'éditeur : le guide ne peut pas la contredire."""
     import ast, os
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "pdf_page_picker.py"),
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "pdf_dialogs.py"),
                encoding="utf-8").read()
     for node in ast.parse(src).body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SHORTCUT_SECTIONS":
             return ast.literal_eval(node.value)
-    return []
+    raise LookupError("SHORTCUT_SECTIONS introuvable dans scripts/pdf_dialogs.py : le guide n'aurait plus de raccourcis")
 
 
 def _tables_raccourcis():

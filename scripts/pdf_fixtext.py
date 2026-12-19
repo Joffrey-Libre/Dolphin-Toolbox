@@ -972,7 +972,7 @@ def font_spaced_name(raw_name):
 def can_install_fonts():
     """L'installation automatique n'est proposée que sur Fedora (dnf + pkexec), seul système testé, et jamais depuis
     l'AppImage (l'éditeur n'y modifie pas le système de la personne)."""
-    if os.environ.get("APPIMAGE"):
+    if os.environ.get("APPIMAGE") or os.environ.get("APPDIR_EDITEUR"):      # AppImage, ou éditeur seul installé par paquet
         return False
     return os.path.exists("/etc/fedora-release") and shutil.which("dnf") is not None and shutil.which("pkexec") is not None
 

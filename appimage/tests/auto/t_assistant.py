@@ -64,6 +64,7 @@ verif(w2.cadre_rouge is None, "pas de cadre rouge s'il n'y a que des fonctions l
 # ── assistant
 os.remove(OL.FICHIER)
 C.commande_systeme = lambda n: None                    # tout manque
+import office; office.libreoffice_present = lambda **k: False          # LibreOffice absent aussi (Flatpak, /opt…)
 C.langues_ocr_presentes = lambda d=None: set()
 C.fusionner_tessdata = lambda: None
 a = A.Assistant("debian", "apt", "Debian GNU/Linux 13")

@@ -85,8 +85,8 @@ def save_text_as(parent, text, base_name, folder, run=None):
             QMessageBox.warning(parent, "Enregistrer", f"Impossible d'écrire le fichier :\n{e}")
             return None
         return path
-    office = shutil.which("soffice") or shutil.which("libreoffice")
-    if office is None:
+    import office as _office
+    if not _office.libreoffice_present():
         QMessageBox.warning(parent, "Enregistrer",
                             "LibreOffice n'est pas installé : il faut lui pour créer un ODT ou un PDF.\n"
                             "Enregistrez en texte (.txt) à la place.")
@@ -98,8 +98,8 @@ def save_text_as(parent, text, base_name, folder, run=None):
             fh.write(text)
         profile = "file://" + os.path.join(tmp, "profile")
         target = ext[1:]
-        run(subprocess.run, [office, f"-env:UserInstallation={profile}", "--headless", "--convert-to", target,
-                             "--outdir", tmp, src], capture_output=True, timeout=300)
+        run(subprocess.run, _office.commande_libreoffice([f"-env:UserInstallation={profile}", "--headless", "--convert-to",
+                                                          target, "--outdir", tmp, src]), capture_output=True, timeout=300)
         out = os.path.join(tmp, "texte." + target)
         if not os.path.isfile(out):
             QMessageBox.warning(parent, "Enregistrer", "LibreOffice n'a pas pu créer le fichier.")
@@ -119,6 +119,8 @@ class ReviewDialog(QDialog):
 
     def __init__(self, parent, pages, single=True):
         super().__init__(parent)
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.setWindowTitle("Relecture de l'OCR par l'IA")
         self.setMinimumSize(1000, 640)
         self.pages = pages
@@ -443,6 +445,8 @@ class TranslateDialog(QDialog):
 
     def __init__(self, parent, paragraphs, source, client, runner, default_target, base_name, folder):
         super().__init__(parent)
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.setWindowTitle("Traduction par l'IA")
         self.setMinimumSize(1000, 620)
         self.paragraphs = paragraphs
@@ -680,6 +684,8 @@ class SummaryDialog(QDialog):
     def __init__(self, parent, pages, doc_type, length, client, runner, base_name, folder, goto=None, total=None,
                  rubriques=None):
         super().__init__(parent)
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.setWindowTitle("Résumé du document")
         self.rubriques = list(rubriques or [])
         self.pages, self.doc_type, self.length = pages, doc_type, length

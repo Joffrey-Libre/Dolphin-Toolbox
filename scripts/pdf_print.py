@@ -259,6 +259,13 @@ def real_queues():
     return res
 
 
+def default_queue():
+    """File par défaut du système (lpstat -d), ou ''."""
+    code, out = _run(["lpstat", "-d"])
+    m = re.search(r"system default destination:\s*(\S+)", out or "") if code == 0 else None
+    return m.group(1) if m else ""
+
+
 def queue_kind(uri):
     u = (uri or "").lower()
     if u.startswith("cups-pdf") or u.startswith("cups-pdf:"):
@@ -736,6 +743,8 @@ class PrintPanel(QDialog if HAS_QT else object):
         self.printer_combo.blockSignals(True)
         self.printer_combo.clear()
         names = self._qt_names()
+        if not names:                                 # Qt ne voit aucune imprimante (module d'impression absent) : files du système
+            names = list(self._queues)
         real = [n for n in names if n in self._queues] if self._queues else names
         for n in real:
             self.printer_combo.addItem(friendly_name(n, self._queues.get(n, "")), n)
@@ -743,7 +752,7 @@ class PrintPanel(QDialog if HAS_QT else object):
             for n in names:
                 if n not in self._queues:
                     self.printer_combo.addItem(n.replace('_', ' ') + " " + _tr("(détectée automatiquement)"), n)
-        pick = keep if keep else QPrinterInfo.defaultPrinterName()
+        pick = keep if keep else (QPrinterInfo.defaultPrinterName() or default_queue())
         i = self.printer_combo.findData(pick)
         self.printer_combo.setCurrentIndex(i if i >= 0 else 0)
         self.printer_combo.blockSignals(False)

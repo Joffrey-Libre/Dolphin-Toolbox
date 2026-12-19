@@ -1,0 +1,6 @@
+[
+ "Version {} is available (you have {}).\n\nThe editor was installed from a .{} package: download the new .{} package from the release page, then open it; your software installer will do the update.\n\nOpen the release page now?",
+ "Shows what's new, then, if you agree, opens the release page to download the new package.",
+ "Remove the editor itself",
+ "The editor was installed from a package: uninstall it with your software centre, or with the command:"
+]

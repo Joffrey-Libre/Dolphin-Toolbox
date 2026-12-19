@@ -20,9 +20,10 @@ IGNORER = shutil.ignore_patterns("__pycache__", "*.pyc")
 # Dossiers et fichiers de la Boîte à outils repris tels quels (install.sh, dev/, screenshots/ restent à la Boîte à outils).
 COMMUNS = ("scripts", "docs", "tests", "tools", "LICENSE")
 # Fichiers propres à l'AppImage, à la racine de son dépôt.
-RACINE_APPIMAGE = ("construire_appimage.py", "construire_appimage.md", "AppRun.modele")
+RACINE_APPIMAGE = ("construire_appimage.py", "construire_appimage.md", "AppRun.modele", "construire_paquets.py")
 # Tests de l'installeur de la Boîte à outils (install.sh, assistant d'installation) : sans objet pour l'AppImage.
 TESTS_BOITE_SEULEMENT = {
+    "t_guide_raccourcis.py",
     "t_assistant_en_tete.py", "t_attente_autorisation.py", "t_catalogue_groupes.py", "t_desinstall_fin.py",
     "t_desinstallation_complete.py", "t_fichiers_obsoletes.py", "t_imprimante_pdf_attente.py", "t_installation_outils.py",
     "t_installeur_arret.py", "t_installeur_lecteur.py", "t_installeur_modules.py", "t_installeur_question.py",

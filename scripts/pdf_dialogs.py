@@ -1099,6 +1099,7 @@ SHORTCUT_SECTIONS = [
         ("Suppr", "Supprimer les pages cochées", ["Delete"]),
         ("Ctrl + S", "Enregistrer", ["Ctrl+S"]),
         ("Ctrl + P", "Imprimer", ["Ctrl+P"]),
+        ("Ctrl + W", "Fermer le document sans quitter l'éditeur", ["Ctrl+W"]),
         ("F1", "Fenêtre « À propos » (version, fonctions, raccourcis, Mode d'emploi)", ["F1"]),
         ("Ctrl + molette", "Taille des pages dans la grille", []),
         ("Maj + clic", "Cocher une série de pages", []),
@@ -1110,6 +1111,7 @@ SHORTCUT_SECTIONS = [
         ("R", "Pivoter la page de 90°", ["R"]),
         ("Ctrl + Z", "Annuler la dernière action", ["Ctrl+Z"]),
         ("Ctrl + Maj + Z", "Rétablir", ["Ctrl+Shift+Z"]),
+        ("Ctrl + P", "Imprimer la page affichée", ["Ctrl+P"]),
         ("Ctrl + + / Ctrl + −", "Zoom avant / arrière", ["Ctrl++", "Ctrl+=", "Ctrl+-"]),
         ("Ctrl + molette", "Zoom", []),
         ("Ctrl + 0", "Ajuster la page à la fenêtre", ["Ctrl+0"]),
@@ -1318,6 +1320,23 @@ def proposer_mise_a_jour(parent, version):
     Éditeur seul (AppImage) : propose seulement de télécharger le nouveau fichier (vérifié), sans rien fermer ni remplacer."""
     import miseajour
     notes = miseajour.nouveautes()
+    if miseajour.PAQUET:
+        texte = (f"La version {version} est disponible (vous avez la {APP_VERSION}).\n\n"
+                 f"L'éditeur a été installé par un paquet .{miseajour.PAQUET} : téléchargez le nouveau paquet .{miseajour.PAQUET} "
+                 "sur la page de la version, puis ouvrez-le ; votre logiciel d'installation fera la mise à jour.\n\n"
+                 "Ouvrir la page de la version maintenant ?")
+        if notes:
+            try:
+                import i18n
+                texte, titre_notes = i18n.tr(texte), i18n.tr("Nouveautés :")
+            except Exception:                                 # noqa: BLE001
+                titre_notes = "Nouveautés :"
+            texte += "\n\n" + titre_notes + "\n" + notes
+        if QMessageBox.question(parent, "Mise à jour disponible", texte) == QMessageBox.StandardButton.Yes:
+            from PyQt6.QtCore import QUrl
+            from PyQt6.QtGui import QDesktopServices
+            QDesktopServices.openUrl(QUrl(miseajour.page_version()))
+        return
     if miseajour.MISE_A_JOUR_APPIMAGE and not miseajour.MISE_A_JOUR_INTEGREE:
         texte = (f"La version {version} est disponible (vous avez la {APP_VERSION}).\n\n"
                  "Voulez-vous la télécharger maintenant ? Vous choisirez le dossier d'enregistrement ; le fichier est vérifié "

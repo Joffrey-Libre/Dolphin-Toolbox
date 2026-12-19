@@ -50,7 +50,7 @@ class LotMixin:
         title = "Fond et transparence"
         targets = [e for e in self.get_visible_order() if e in self.page_entries]
         if not targets:
-            QMessageBox.information(self, title, "Coche les pages à traiter (ou « Tout sélectionner »), puis reclique.")
+            QMessageBox.information(self, title, "Cochez les pages à traiter (ou « Tout sélectionner »), puis cliquez de nouveau.")
             return
         busy = Busy(self)
         busy.show("Analyse des pages...\nMerci de patienter.")
@@ -87,7 +87,7 @@ class LotMixin:
         if not targets:
             QMessageBox.information(
                 self, title,
-                "Coche les pages à nettoyer (ou « Tout sélectionner »), puis reclique.")
+                "Cochez les pages à nettoyer (ou « Tout sélectionner »), puis cliquez de nouveau.")
             return
         busy = Busy(self)
         busy.show("Analyse des pages...\nMerci de patienter.")
@@ -251,7 +251,7 @@ class LotMixin:
             QMessageBox.information(
                 self, "Restaurer",
                 "Aucune page cochée n'a été retouchée : rien à restaurer.\n"
-                "(Coche les pages à remettre dans leur état d'origine.)")
+                "(Cochez les pages à remettre dans leur état d'origine.)")
             return
         reply = QMessageBox.question(
             self, "Restaurer les pages d'origine",
@@ -273,7 +273,7 @@ class LotMixin:
         if len(checked_ids) != 2:
             QMessageBox.warning(
                 self, "Combiner recto/verso",
-                "Coche exactement 2 pages à combiner (la première dans "
+                "Cochez exactement 2 pages à combiner (la première dans "
                 "l'ordre affiché sera le recto, la seconde le verso)."
             )
             return

@@ -287,7 +287,7 @@ class PageCard(QFrame):
             self.thumb.setText(f"⚠️ Miniature\nindisponible\n\n{os.path.basename(image_path)}")
             self.thumb.setWordWrap(True)
         set_tooltip(self.thumb,
-            "<b>Glisse</b> la page pour la déplacer (un trait montre où elle ira).<br>"
+            "<b>Glissez</b> la page pour la déplacer (un trait montre où elle ira).<br>"
             "Clic droit : déplacer au début / à la fin / à une position.<br>"
             "Double-cliquez pour ouvrir la visionneuse :<br>"
             "• Voir cette page en grand<br>"

@@ -207,6 +207,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
     def __init__(self, pdf_path, initial_files=None):
         """pdf_path : PDF à ouvrir (None = document vide) ; initial_files : fichiers à assembler."""
         super().__init__()
+        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.setAcceptDrops(True)      # on peut déposer des fichiers (Dolphin…) dans la fenêtre : ils sont importés
         self.pdf_path = pdf_path
         # Fichiers à importer dès l'ouverture (lancement avec plusieurs
@@ -647,7 +649,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         tb.addWidget(self._tool_button(
             "Recto/verso", "merge", self.combine_pages,
             "Fusionne 2 pages scannées séparément (recto et verso) en "
-            "une seule page.<br>Coche exactement 2 pages avant de "
+            "une seule page.<br>Cochez exactement 2 pages avant de "
             "cliquer : la 1ère dans l'ordre affiché devient le recto, "
             "la 2ème le verso. Les 2 originaux disparaissent, remplacés par la "
             "page combinée.", width=96))
@@ -1089,7 +1091,13 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         about_btn.clicked.connect(self.show_about)
         st.addWidget(about_btn)
         about_btn.setProperty("role", "about")
+        close_doc_btn = QPushButton("Fermer le document")
+        set_tooltip(close_doc_btn, "Ferme ce document sans quitter l'éditeur (Ctrl+W) : la grille se vide, prête pour "
+                                   "ajouter, numériser ou glisser d'autres fichiers.")
+        close_doc_btn.clicked.connect(self.close_document)
+        st.addWidget(close_doc_btn)
         cancel_btn = QPushButton("Annuler")
+        set_tooltip(cancel_btn, "Quitte l'éditeur (propose d'abord d'enregistrer si besoin).")
         cancel_btn.clicked.connect(self.reject)
         st.addWidget(cancel_btn)
         layout.addWidget(status)
@@ -1109,6 +1117,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         QShortcut(QKeySequence("Delete"), self, activated=self.delete_selected_pages)
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_pdf)
         QShortcut(QKeySequence("Ctrl+P"), self, activated=self.print_final)
+        QShortcut(QKeySequence("Ctrl+W"), self, activated=self.close_document)
         if pdf_forms_ui is not None:       # zoom clavier sur les vignettes (mêmes touches que dans la visionneuse)
             def _thumb_zoom(delta):
                 self.size_slider.setValue(max(THUMB_W_MIN, min(THUMB_W_MAX, self.size_slider.value() + delta)))
@@ -1137,7 +1146,9 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
             result.append(miseajour.verifier(APP_VERSION))
 
         def poll():
-            if not result:
+            # Réponse pas encore arrivée, ou fenêtre pas encore construite (question de départ « Que voulez-vous faire ? »
+            # encore ouverte) : on attend, le bandeau s'affichera une fois l'éditeur à l'écran.
+            if not result or getattr(self, "_main_layout", None) is None:
                 QTimer.singleShot(1500, poll)
                 return
             if result[0]:
@@ -1180,7 +1191,9 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         set_tooltip(label, "Rien n'est téléchargé ni installé sans votre accord. Ce message reviendra dans une semaine si la mise à jour n'est pas faite.")
         row.addWidget(label, 1)
         go = QPushButton("Télécharger" if direct else "Mettre à jour")
-        set_tooltip(go, "Affiche les nouveautés puis, si vous acceptez, télécharge la nouvelle version dans le dossier que vous choisissez "
+        set_tooltip(go, "Affiche les nouveautés puis, si vous acceptez, ouvre la page de la version pour télécharger le nouveau paquet."
+                        if miseajour.PAQUET else
+                        "Affiche les nouveautés puis, si vous acceptez, télécharge la nouvelle version dans le dossier que vous choisissez "
                         "après avoir vérifié son empreinte. L'éditeur actuel n'est pas modifié." if direct else
                         "Affiche les nouveautés puis, si vous acceptez, installe la nouvelle version. Vos réglages sont conservés.")
         go.clicked.connect(self.offer_update)
@@ -1869,6 +1882,28 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         sig = getattr(self, "_saved_signature", None)
         return sig is not None and sig != self._work_signature()
 
+    def close_document(self):
+        """« Fermer le document » (Ctrl+W) : la grille se vide sur place, sans quitter ni rouvrir l'éditeur. S'il y a du travail
+        non enregistré, on demande d'abord. Le nom est demandé à l'enregistrement, comme pour un nouveau document."""
+        viewer = getattr(self, "_open_viewer", None)
+        if viewer is not None:
+            return                                   # visionneuse ouverte : on la ferme d'abord (elle a ses propres questions)
+        if self.has_unsaved_work():
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setWindowTitle("Fermer sans enregistrer ?")
+            box.setText("Le PDF n'a pas été créé : les pages cochées, l'ordre et les retouches seront perdus.\n\n"
+                        "Fermer le document quand même ?")
+            yes = box.addButton("Oui, fermer", QMessageBox.ButtonRole.DestructiveRole)
+            no = box.addButton("Non, continuer", QMessageBox.ButtonRole.RejectRole)
+            box.setDefaultButton(no)
+            box.setEscapeButton(no)
+            box.exec()
+            if box.clickedButton() is not yes:
+                return
+        dossier = os.path.dirname(os.path.abspath(self.pdf_path)) if self.pdf_path else os.path.expanduser("~")
+        self._vider_grille(NOM_DEFAUT, dossier)
+
     def reject(self):
         """Annuler, Échap ou la croix de la fenêtre : demande confirmation
         s'il y a du travail qui n'a pas été enregistré dans un PDF."""
@@ -1967,7 +2002,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         if not checked_ids:
             QMessageBox.information(
                 self, "Supprimer les pages cochées",
-                "Coche d'abord les pages à supprimer de la grille."
+                "Cochez d'abord les pages à supprimer de la grille."
             )
             return
 
@@ -2011,7 +2046,10 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         if not ok:
             return
         name = name.strip().removesuffix(".pdf").replace("/", "-") or NOM_DEFAUT
+        self._vider_grille(name, os.path.expanduser("~"))
 
+    def _vider_grille(self, name, dossier):
+        """Grille vide pour un nouveau document nommé `name` (dans `dossier`) : commun à « Nouveau » et « Fermer le document »."""
         self.page_entries = {}
         self.cards = {}
         self.grid_order = []
@@ -2030,7 +2068,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         # fichier ouvert au départ. Ça garde le titre et le nom de
         # fichier proposé à la création cohérents avec la grille vide,
         # sans avoir à gérer un cas "aucun fichier" un peu partout.
-        self.pdf_path = os.path.expanduser(f"~/{name}.pdf")
+        self.pdf_path = os.path.join(dossier, f"{name}.pdf")
         self._auto_name = (name == NOM_DEFAUT)
         self.origin_path = None
         self.last_output = None

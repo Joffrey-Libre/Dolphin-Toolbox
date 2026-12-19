@@ -112,7 +112,9 @@ class EnvoiMixin:
         if not os.path.isfile(script):
             manque.append("le script de conversion en ODT (téléchargez de nouveau l'AppImage)" if projet.APPIMAGE else
                           "la fonction « PDF vers ODT » de l'installeur (relancez install.sh et cochez-la)")
-        if not (shutil.which("libreoffice") or shutil.which("soffice")):
+        import office
+        lo_bin = office.chemin_libreoffice() or ("flatpak:" + office.FLATPAK_ID if office.flatpak_libreoffice() else "")
+        if not lo_bin:
             manque.append("LibreOffice (Writer)")
         if not projet.APPIMAGE and not shutil.which("kdialog"):     # Boîte à outils : questions posées avec kdialog
             manque.append("kdialog (les questions de la conversion s'affichent avec lui)")
@@ -166,9 +168,9 @@ class EnvoiMixin:
                 if r != QMessageBox.StandardButton.Yes:
                     return
             import ocr_langues
-            env = dict(os.environ, ODT_OUTPUT_DIR=out_dir, OCR_LANGUES=ocr_langues.chaine() or "fra")
+            env = dict(os.environ, ODT_OUTPUT_DIR=out_dir, OCR_LANGUES=ocr_langues.chaine() or "fra", LIBREOFFICE_BIN=lo_bin, ODT_DEPUIS_EDITEUR="1")
             busy.title = title
-            busy.show("Conversion en ODT en cours.\n\nRéponds aux questions qui s'affichent (mise en page, "
+            busy.show("Conversion en ODT en cours.\n\nRépondez aux questions qui s'affichent (mise en page, "
                       "reconnaissance de texte) ;\nla conversion peut durer plusieurs minutes pour un scan.")
             started = time.time()
             try:
