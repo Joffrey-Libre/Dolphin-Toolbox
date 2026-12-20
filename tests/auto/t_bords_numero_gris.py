@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # « Nettoyer les bords du scan » ne coupe pas un pied de page (gros trait + numéro de page GRIS CLAIR) à 4 % du bord ;
 # l'aperçu de « Nettoyer et rogner » situe le résultat dans la page (info["offset"]).
 import os, sys, tempfile

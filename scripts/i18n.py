@@ -339,11 +339,22 @@ _garde_filtre = []
 def _boutons_standard_en(W, C):
     """Boutons standard (OK, Annuler, Oui, Non…) des boîtes Qt : le thème KDE les écrit dans la langue du système ;
     on les remet en anglais à l'affichage, quelle que soit la langue du système."""
+    defauts = {}
+
+    def defaut(sb):
+        """Texte que le thème donne d'office à ce bouton standard (dans la langue du système)."""
+        if sb.name not in defauts:
+            essai = W.QDialogButtonBox()
+            defauts[sb.name] = essai.addButton(sb).text()
+            essai.deleteLater()
+        return defauts[sb.name]
+
     def corriger(boite):
         for b in boite.buttons():
-            nom = boite.standardButton(b).name
-            if nom in _BOUTONS_EN and b.text().replace("&", "") != _BOUTONS_EN[nom]:
-                b.setText(_BOUTONS_EN[nom])
+            sb = boite.standardButton(b)
+            # seulement le texte d'office : un texte choisi par le programme (« Uninstall »…) reste tel quel
+            if sb.name in _BOUTONS_EN and b.text() == defaut(sb) and b.text().replace("&", "") != _BOUTONS_EN[sb.name]:
+                b.setText(_BOUTONS_EN[sb.name])
 
     class Filtre(C.QObject):
         def eventFilter(self, obj, ev):

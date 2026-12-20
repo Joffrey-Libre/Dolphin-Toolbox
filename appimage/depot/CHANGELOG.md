@@ -2,6 +2,24 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.1.40
+
+- Boutons plus clairs : « Fermer le document » remplace « Nouveau », « Ajouter des pages », « Quitter ».
+- Après une mise à jour, une petite fenêtre présente ce qui change.
+- Désinstaller : nouvelle case pour effacer aussi ses réglages, signatures et journaux.
+- Conversion en ODT : corrigée sous KDE, où elle pouvait s'arrêter sans message.
+- Assistant du premier lancement et désinstallation traduits en anglais.
+- Clearer buttons: "Close document" replaces "New", "Add pages", "Quit".
+- After an update, a small window presents what's new.
+- Uninstall: new box to also erase your settings, signatures and logs.
+- ODT conversion: fixed on KDE, where it could stop without a message.
+- First-launch assistant and uninstallation translated into English.
+
+## 0.1.32
+
+- Reconnaissance de texte (OCR) : corrigée sur les distributions qui n'ont pas la même version de Ghostscript (Fedora…).
+- Text recognition (OCR): fixed on distributions with a different Ghostscript version (Fedora…).
+
 ## 0.1.31
 
 - Fenêtres : boutons Réduire et Agrandir sur tous les bureaux (Cinnamon, GNOME…).

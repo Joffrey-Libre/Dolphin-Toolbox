@@ -1,0 +1,12 @@
+[
+ "No page yet.\n\nDrag files here from Dolphin,\nor copy them in Dolphin (or a screenshot) then press Ctrl + V,\nor use \"Add pages\" / \"Scan\" at the top.\n\n(Right-click here: add or paste files)",
+ "Delete the editor itself (AppImage file and shortcuts)",
+ "The AppImage file was not found: only the shortcuts will be removed.",
+ "Your settings are kept, for a later reinstallation.",
+ "Also erase my settings, signatures and logs",
+ "To start from scratch: the editor will forget your settings, your saved signatures and its logs. This is permanent. The editor will close afterwards.",
+ "The Dolphin Toolbox is installed: the settings it shares with the editor are kept.",
+ "Permanent: your documents are not affected.",
+ "Your settings, signatures and logs will be erased; the editor will close afterwards.",
+ "Your settings have been erased. The editor will close: at the next launch, it will start from scratch."
+]

@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # L'historique d'annulation ne garde pas des Go de pages : réserve de mémoire, 3 pas minimum
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

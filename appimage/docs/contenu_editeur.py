@@ -17,11 +17,13 @@ GARDER_EN = ["en-" + i for i in GARDER_FR]
 LANCER_FR = '''<h2 id="demarrer">Le lancer</h2>
 <ul>
 <li><b>Double-clic sur l'AppImage</b> : l'éditeur demande d'abord ce que vous voulez faire (ouvrir un fichier existant ou créer un nouveau document).</li>
+<li><b>Installé par un paquet .deb ou .rpm</b> : lancez-le depuis le menu des applications, comme tout autre logiciel ; la mise à jour se fait en installant le nouveau paquet, la désinstallation avec votre logithèque.</li>
 <li><b>Avec un ou plusieurs fichiers</b> : « Ouvrir avec » depuis votre gestionnaire de fichiers, ou en ligne de commande en ajoutant le nom des fichiers après celui de l'AppImage. Un seul PDF s'ouvre avec son vrai nom ; plusieurs fichiers (PDF et/ou images) arrivent dans l'ordre, prêts à être réordonnés.</li>
 </ul>'''
 LANCER_EN = '''<h2 id="en-demarrer">Starting it</h2>
 <ul>
 <li><b>Double-click the AppImage</b>: the editor first asks what you want to do (open an existing file or create a new document).</li>
+<li><b>Installed from a .deb or .rpm package</b>: start it from the applications menu, like any other software; you update it by installing the new package, and uninstall it with your software centre.</li>
 <li><b>With one or more files</b>: “Open with” from your file manager, or on the command line by adding the file names after the AppImage name. A single PDF opens under its real name; several files (PDFs and/or images) arrive in order, ready to be reordered.</li>
 </ul>'''
 
@@ -185,11 +187,13 @@ c'est <b>facultatif</b>, cela demande <b>votre mot de passe administrateur</b>, 
 <p>Pour ne plus jamais faire cette vérification, décochez « Vérifier une fois par jour » dans « À propos » (F1). La mise à jour ne marche qu'à partir de la version qui contient cette fonction : si vous avez une version plus ancienne, téléchargez la nouvelle à la main une première fois.</p>
 
 <h2 id="desinstaller">Désinstaller</h2>
-<p>Le bouton <b>Désinstaller…</b>, en bas de la fenêtre de l'éditeur, propose deux choses, que vous cochez séparément :</p>
+<p>Le bouton <b>Désinstaller…</b>, en bas de la fenêtre de l'éditeur, propose trois choses, que vous cochez séparément :</p>
 <ul>
 <li><b>Retirer les composants ajoutés par l'éditeur</b> : seuls les paquets que l'éditeur a lui-même installés sont retirés, jamais ceux qui étaient déjà sur votre ordinateur. Si un paquet sert à un autre logiciel, il est conservé et la fenêtre vous le dit. Les paquets arrivés en même temps par simple dépendance restent en place : d'autres logiciels peuvent s'en servir, et la fenêtre vous le précise. Le système vous demande votre mot de passe administrateur.</li>
-<li><b>Supprimer l'éditeur lui-même</b> : le fichier AppImage, les réglages et le cache de l'éditeur. Si la Boîte à outils Dolphin est installée, ses réglages communs sont conservés. Par prudence, cette case n'est pas cochée d'office.</li>
+<li><b>Supprimer l'éditeur lui-même</b> : le fichier AppImage et ses raccourcis. Vos réglages sont conservés, pour une réinstallation plus tard. Si l'éditeur a été installé par un paquet (.deb ou .rpm), cette case est grisée : désinstallez-le avec votre logithèque.</li>
+<li><b>Effacer aussi mes réglages, signatures et journaux</b> : pour repartir de zéro. C'est définitif, et l'éditeur se ferme ensuite. Si la Boîte à outils Dolphin est installée, les réglages qu'elle partage avec l'éditeur sont conservés.</li>
 </ul>
+<p>Par prudence, ces deux dernières cases ne sont jamais cochées d'office.</p>
 <p>À la fin du retrait, la fenêtre reste ouverte jusqu'à ce que vous la fermiez : le journal s'y lit et peut être copié.</p>
 <p>Vos documents ne sont jamais touchés. Avant de retirer quoi que ce soit, l'éditeur affiche la liste exacte de ce qui va l'être et demande une dernière confirmation.</p>
 
@@ -301,11 +305,13 @@ this is <b>optional</b>, it asks for <b>your administrator password</b>, and eve
 <p>To never run this check, untick “Check once a day” in “About” (F1). Updating only works from the version that contains this feature: if you have an older version, download the new one by hand once.</p>
 
 <h2 id="en-desinstaller">Uninstalling</h2>
-<p>The <b>Uninstall…</b> button, at the bottom of the editor window, offers two things, which you tick separately:</p>
+<p>The <b>Uninstall…</b> button, at the bottom of the editor window, offers three things, which you tick separately:</p>
 <ul>
 <li><b>Remove the components added by the editor</b>: only the packages the editor itself installed are removed, never those that were already on your computer. If a package is used by other software, it is kept and the window tells you. Packages that came along only as dependencies stay in place: other software may use them, and the window says so. Your system asks for your administrator password.</li>
-<li><b>Delete the editor itself</b>: the AppImage file, the editor's settings and its cache. If the Dolphin Toolbox is installed, its shared settings are kept. As a precaution, this box is not ticked by default.</li>
+<li><b>Delete the editor itself</b>: the AppImage file and its shortcuts. Your settings are kept, for a later reinstallation. If the editor was installed from a package (.deb or .rpm), this box is greyed out: uninstall it with your software centre.</li>
+<li><b>Also erase my settings, signatures and logs</b>: to start from scratch. This is permanent, and the editor closes afterwards. If the Dolphin Toolbox is installed, the settings it shares with the editor are kept.</li>
 </ul>
+<p>As a precaution, these last two boxes are never ticked by default.</p>
 <p>When the removal ends, the window stays open until you close it: the log can be read and copied there.</p>
 <p>Your documents are never touched. Before removing anything, the editor shows the exact list of what will be removed and asks for a final confirmation.</p>
 

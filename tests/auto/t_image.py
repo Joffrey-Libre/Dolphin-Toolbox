@@ -1,9 +1,9 @@
-import os as _o, tempfile as _t
+import os as _o
 # Outil « Image » (croquis PNG dans le PDF) + « Corriger avec Antidote » dans le clic droit des saisies de texte
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
-from PyQt6.QtWidgets import QApplication, QFileDialog, QPlainTextEdit, QLineEdit
+from PyQt6.QtWidgets import QApplication, QFileDialog, QPlainTextEdit
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QImage, QColor, QPainter
 from PyQt6.QtTest import QTest
@@ -38,7 +38,6 @@ QDesktopServices.openUrl=staticmethod(lambda u:opened.append(u.toString()) or Tr
 ed.setPlainText("Bonjour le monde"); r=U.corriger_avec_antidote(ed)
 ok(app.clipboard().text()=="Bonjour le monde" and r in("web","local"),"texte copié puis Antidote ouvert ("+r+")")
 # bouton « Insérer » de la barre du haut
-import pdf_viewer as PV
 n=len(v.annots); v.btn_insert.click(); app.processEvents()
 ok(len(v.annots)==n+1 and v.annots[-1]["type"]=="image" and v.sel is v.annots[-1] and v.annot_tool=="select","bouton Insérer : image posée et sélectionnée")
 ok("PNG" in v.btn_insert.toolTip() and "JPG" in v.btn_insert.toolTip(),"info-bulle : formats acceptés")

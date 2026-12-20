@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # Signature importée : les petites taches isolées sont retirées, les traits (et un point de « i ») restent
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; d=tempfile.mkdtemp(); os.environ["HOME"]=d

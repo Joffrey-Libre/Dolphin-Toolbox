@@ -1,5 +1,7 @@
 """Éditeur seul : la langue est prise du système (français ou anglais), sans question ; le sélecteur du bas a des drapeaux."""
-import os, sys, tempfile, importlib
+import os
+import sys
+import tempfile
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["HOME"] = tempfile.mkdtemp()
 ICI = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(ICI, "..", "..", "scripts"); sys.path.insert(0, S)
 from PyQt6.QtWidgets import QApplication

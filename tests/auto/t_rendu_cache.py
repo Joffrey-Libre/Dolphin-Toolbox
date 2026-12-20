@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # Le rendu haute résolution d'une page PDF est réutilisé à la réouverture (et refait si le PDF change)
 import os, sys, tempfile, time
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))

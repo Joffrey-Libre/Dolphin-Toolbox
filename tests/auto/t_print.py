@@ -1,11 +1,12 @@
 import os as _o, tempfile as _t; DATA=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"data"); TMP=_t.gettempdir()
-import os, sys, tempfile, subprocess, json
+import os
+import sys
+import tempfile
+import json
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
 SC=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"); sys.path.insert(0,SC)
-from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
-from PyQt6.QtGui import QPixmap, QColor, QImage
-from PyQt6.QtPrintSupport import QPrinter
-from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtGui import QColor, QImage
 app=QApplication([]); import pdf_print as P
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 LPSTAT="""device for Imprimer_en_PDF_(Boite_a_outils_Dolphin): cups-pdf:/

@@ -13,7 +13,6 @@ for taille in (10,13,16):
     w=m.PdfPagePickerWindow(None,[]); w.pdf_path=d+"/x.pdf"; w.work_dir_obj=tempfile.TemporaryDirectory(); w.build_ui(); w.show(); app.processEvents()
     w.import_paths([d+"/a.png"]); QTest.qWait(1500)
     v=m.PageViewer(w,list(w.grid_order)[0]); v.resize(1000,700); v.show(); app.processEvents(); QTest.qWait(300)
-    from PyQt6.QtWidgets import QFrame
     bar=v.toolbar_scroll.widget(); btns=[b for b in bar.findChildren(QToolButton) if b.isVisible() and b.text()]
     sb=v.toolbar_scroll.horizontalScrollBar()
     ok(v.width()<bar.width() or sb.maximum()==0,f"police {taille} pt : fenêtre {v.width()} px, barre {bar.width()} px, défilement {'oui' if sb.maximum()>0 else 'non'}")

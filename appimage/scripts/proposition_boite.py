@@ -368,7 +368,7 @@ def fenetre(parent=None, mesures=None):
 
     boutons = QHBoxLayout()
     boutons.addStretch()
-    rester = QPushButton("Rester sur l'AppImage")
+    rester = QPushButton("Rester sur l'éditeur seul")
     set_tooltip(rester, "Ferme cette fenêtre. Vous la retrouverez dans « À propos » si vous changez d'avis.")
     page = QPushButton("Voir la page du projet")
     set_tooltip(page, "Ouvre la page de la Boîte à outils Dolphin sur GitHub (présentation, captures, mode d'emploi).")

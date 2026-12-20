@@ -1,6 +1,10 @@
 """Audit du masquage : après « Masquer » puis « Créer le PDF », les informations cachées ne doivent plus exister dans le fichier
 (ni texte extractible, ni octets, ni sous le rectangle) ; les pages non modifiées gardent leur texte."""
-import os, sys, tempfile, subprocess, shutil, warnings
+import os
+import sys
+import tempfile
+import subprocess
+import warnings
 warnings.filterwarnings("ignore")
 ICI = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(ICI, "data")
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["HOME"] = tempfile.mkdtemp()

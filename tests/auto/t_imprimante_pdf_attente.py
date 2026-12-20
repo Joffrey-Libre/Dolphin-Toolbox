@@ -1,5 +1,8 @@
 # Imprimante virtuelle PDF : le fichier écrit par CUPS-PDF est mis de côté (caché) pendant la boîte « Enregistrer le PDF »
-import os, re, subprocess, sys, tempfile
+import os
+import re
+import subprocess
+import tempfile
 ici = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(ici, "..", "..", "install.sh"), encoding="utf-8").read()
 m = re.search(r'cat > "\$NOTIFY_TMP" << SCRIPT_NOTIFY\n(.*?)\nSCRIPT_NOTIFY\n', src, re.S)

@@ -1,5 +1,6 @@
 import os as _o, tempfile as _t; DATA=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"data"); TMP=_t.gettempdir()
-import sys, os, subprocess
+import sys
+import os
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 import pdf_page_picker as m

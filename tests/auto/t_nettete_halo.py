@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # Netteté (filtre « couleurs choisies automatiquement ») : pas d'ombre grise autour des cases à cocher et du gras d'un scan flou
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

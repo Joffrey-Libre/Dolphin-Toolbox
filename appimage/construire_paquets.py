@@ -6,7 +6,7 @@ Usage : python3 construire_paquets.py Editeur-PDF-avance-X.Y.Z-x86_64.AppImage [
 - le contenu de l'AppImage est installé dans /opt/editeur-pdf-avance ;
 - un lanceur /usr/bin/editeur-pdf-avance (EDITEUR_PAQUET=deb|rpm : l'éditeur sait qu'il vient d'un paquet) ;
 - le raccourci du menu et l'icône aux emplacements standard ;
-- LibreOffice, SANE (scanner) et CUPS (impression) sont « recommandés » : la logithèque propose de les installer.
+- SANE (scanner) et CUPS (impression) sont « recommandés » ; LibreOffice est proposé par l'éditeur lui-même s'il manque.
 Les paquets sont fabriqués par nFPM (un seul programme, https://nfpm.goreleaser.com) ; leurs empreintes .sha256 sont écrites à côté.
 """
 import hashlib
@@ -17,13 +17,16 @@ import subprocess
 import sys
 import tempfile
 import time
+from xml.sax.saxutils import escape
 
 NOM = "editeur-pdf-avance"
 RACINE = "/opt/" + NOM
 # « pkexec » ouvre la fenêtre d'autorisation du système ; sous Debian et dérivées il est à part (policykit-1 sur les
 # systèmes plus anciens). Recommandé, apt l'installe avec l'éditeur : plus besoin du cadre jaune qui l'explique.
-RECOMMANDES = {"deb": ["libreoffice-writer", "sane-utils", "cups-client", "pkexec | policykit-1"],
-               "rpm": ["libreoffice-writer", "sane-backends", "cups-client"]}
+# LibreOffice n'y est pas : celui du site officiel (/opt), le Flatpak ou le Snap portent d'autres noms, et la logithèque
+# en proposerait un second. L'éditeur le cherche lui-même, quelle que soit son origine, et le propose s'il manque.
+RECOMMANDES = {"deb": ["sane-utils", "cups-client", "pkexec | policykit-1"],
+               "rpm": ["sane-backends", "cups-client"]}
 
 
 def version_de(appimage):
@@ -71,7 +74,34 @@ IDENT = "io.github.joffrey_libre.editeur_pdf_avance"
 CAPTURES = "https://raw.githubusercontent.com/Joffrey-Libre/Editeur-PDF-avance/main/screenshots/"
 
 
-def fiche_appstream(version):
+def _num(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def notes_de_version(version, dossier=None, depuis=None):
+    """Lignes (français, anglais) des notes : la section de `version` dans CHANGELOG.md et CHANGELOG-paquets.md, ou, avec
+    `depuis` (dernière version publiée), toutes les sections plus récentes que celle-ci, sans ligne répétée. Chaque
+    section donne ses lignes en français puis les mêmes en anglais."""
+    dossier = dossier or os.path.dirname(os.path.abspath(__file__))
+    bas = _num(depuis) if depuis else None
+    fr, en = [], []
+    for nom in ("CHANGELOG.md", "CHANGELOG-paquets.md"):
+        try:
+            texte = open(os.path.join(dossier, nom), encoding="utf-8").read()
+        except OSError:
+            continue
+        for m in re.finditer(r"^## (\d+(?:\.\d+)+)\s*$(.*?)(?=^## |\Z)", texte, re.M | re.S):
+            v = _num(m.group(1))
+            if v > _num(version) or (v <= bas if bas else v != _num(version)):
+                continue
+            lignes = [l[2:].strip() for l in m.group(2).splitlines() if l.startswith("- ")]
+            moitie = len(lignes) // 2
+            fr += [l for l in lignes[:moitie] if l not in fr]
+            en += [l for l in lignes[moitie:] if l not in en]
+    return fr, en
+
+
+def fiche_appstream(version, dossier_notes=None):
     """Fiche AppStream (/usr/share/metainfo) : nom, description et captures affichés par les logithèques (Discover,
     GNOME Logiciels…). Les captures sont celles du dépôt GitHub ; la logithèque les télécharge pour afficher la fiche."""
     captures = [("vue-principale.png", "La grille des pages, prête à créer le PDF", "The page grid, ready to create the PDF"),
@@ -109,7 +139,14 @@ def fiche_appstream(version):
                 '    </screenshot>']
     xml += ['  </screenshots>',
             '  <releases>',
-            '    <release version="%s" date="%s"/>' % (version, time.strftime("%Y-%m-%d")),
+            '    <release version="%s" date="%s">' % (version, time.strftime("%Y-%m-%d"))]
+    fr, en = notes_de_version(version, dossier_notes, os.environ.get("NOTES_DEPUIS") or None)
+    if en:                                               # notes affichées par la logithèque sous le numéro de version
+        xml += ['      <description>', '        <ul>']
+        xml += ['          <li>%s</li>' % escape(l) for l in en]
+        xml += ['          <li xml:lang="fr">%s</li>' % escape(l) for l in fr]
+        xml += ['        </ul>', '      </description>']
+    xml += ['    </release>',
             '  </releases>',
             '</component>']
     return "\n".join(xml) + "\n"

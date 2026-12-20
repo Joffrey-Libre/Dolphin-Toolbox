@@ -53,8 +53,7 @@ v.on_annot("press",P(600,600),NM); v.on_annot("release",P(600,600),NM); n=len(v.
 v.on_annot_size(big+10); ok(v.annots[-1]["size"]==big+10 and v.annots[0]["size"]==s0,"2e croix ajustée seule, la 1re ne bouge pas")
 v.set_annot_tool("select"); v.on_annot_size(big+30); ok(v.annots[-1]["size"]==big+10,"outil Sélection sans sélection : rien n'est modifié")
 # gomme : cadre de sélection visible
-from PyQt6.QtGui import QImage
-from PyQt6.QtCore import QRect, QPoint
+from PyQt6.QtCore import QPoint
 v.btn_erase.setChecked(True); app.processEvents(); QTest.qWait(200)
 cv=v.canvas; QTest.mousePress(cv, Qt.MouseButton.LeftButton, NM, QPoint(100,100)); QTest.mouseMove(cv, QPoint(260,200)); app.processEvents()
 img=cv.grab().toImage(); red=sum(1 for x in range(100,262,2) for y in (100,101,199,200) if (lambda c:c.red()>180 and c.green()<90)(img.pixelColor(x,y)))

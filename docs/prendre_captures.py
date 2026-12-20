@@ -2,7 +2,7 @@
 """Prend les captures d'écran du mode d'emploi, hors écran, avec des documents FICTIFS (documents_demo.py) et un faux
 assistant IA local (réponses préparées). Usage : python3 prendre_captures.py [dossier de sortie]
 Aucune donnée réelle, aucun accès au réseau, rien n'est installé : l'éditeur est simplement piloté par le code."""
-import difflib, json, os, re, sys, tempfile, threading, shutil, time
+import difflib, json, os, re, sys, tempfile, threading
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; os.environ["DOLPHIN_AI"] = "1"; os.environ["DOLPHIN_AI_MODEL"] = "gemma4:12b"
 ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ICI, "captures")
@@ -10,13 +10,13 @@ os.makedirs(SORTIE, exist_ok=True)
 HOME = tempfile.mkdtemp(); os.environ["HOME"] = HOME
 sys.path.insert(0, ICI); sys.path.insert(0, os.path.join(os.path.dirname(ICI), "scripts"))
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from PyQt6.QtCore import QPointF, Qt, QTimer
+from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QImage
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox, QFileDialog
+from PyQt6.QtWidgets import QApplication, QDialog, QMessageBox
 import documents_demo
 app = QApplication([])
-import pdf_page_picker as m, pdf_ai, pdf_ai_review as rv
+import pdf_page_picker as m, pdf_ai
 
 # ---------- faux assistant IA (réponses préparées, calquées sur ce que ferait le vrai modèle) ----------
 CORRECTIONS = [("chentèle", "clientèle"), ("soUscri en MATE 2024", "souscrit en mars 2024"), ("soUscri", "souscrit"), ("jouée", "journée"),
@@ -207,11 +207,9 @@ print("  ouverture du formulaire...", flush=True)
 w.open_form_dialog(DOCS["Formulaire.pdf"], 0); attendre(500)
 
 # ---------- version 0.13 : menu IA, résumé, raccourcis, impression, scanner ----------
-from PyQt6.QtGui import QPixmap
 vi = m.PageViewer(w, ids[0]); vi.resize(1280, 860); vi.show(); attendre(900)
 menu = vi.btn_ai.menu(); menu.popup(vi.btn_ai.mapToGlobal(vi.btn_ai.rect().bottomLeft())); attendre(400)
 photo(menu, "19-menu-ia"); menu.hide(); attendre(200)
-import pdf_ai_review as _rv
 PRISES["SummaryOptionsDialog"] = ("20-resume-options", lambda d: attendre(300))
 _old_exec = QDialog.exec
 def _resume_exec(self):
@@ -289,7 +287,9 @@ if _reading["ok"]:
 else:
     print("  étalonnage simulé non lisible :", _reading["problems"], flush=True)
 # démarrage via le raccourci Bureau
-PRISES["QMessageBox"] = ("18-demarrage", lambda d: attendre(200))
+def _question_espion(self):            # la question du démarrage attend un clic dans sa propre boucle (pas d'exec)
+    self.show(); photo(self, "18-demarrage"); self.done(0)
+m._QuestionRelais.attendre = _question_espion
 w2 = m.PdfPagePickerWindow(None, []); w2._ask_start_choice(); attendre(200)
 print("messages :", msgs, flush=True)
 print("TERMINÉ :", sorted(os.listdir(SORTIE)), flush=True)

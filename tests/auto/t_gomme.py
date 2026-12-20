@@ -4,7 +4,7 @@ os.environ["QT_QPA_PLATFORM"]="offscreen"
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QImage, QPainter, QColor, QFont
-from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtCore import QRectF
 app=QApplication([]); import pdf_page_picker as m
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 def case(zone_inside_white, draw_border):

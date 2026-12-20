@@ -1,6 +1,4 @@
 [
- "Close document",
- "Closes this document without quitting the editor (Ctrl+W): the grid is emptied, ready to add, scan or drop other files.",
  "Quits the editor (offers to save first if needed).",
  "Close the document without quitting the editor"
 ]

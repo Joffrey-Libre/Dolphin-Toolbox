@@ -50,7 +50,7 @@ def env_systeme():
         ld = _hors_appimage(env.get("LD_LIBRARY_PATH", ""))
         if ld: env["LD_LIBRARY_PATH"] = ld
         else: env.pop("LD_LIBRARY_PATH", None)
-        for k in ("PYTHONHOME", "PYTHONPATH", "QT_PLUGIN_PATH", "TESSDATA_PREFIX", "GS_LIB", "MAGICK_CONFIGURE_PATH",
+        for k in ("PYTHONHOME", "PYTHONPATH", "QT_PLUGIN_PATH", "TESSDATA_PREFIX", "GS_LIB", "GS_OPTIONS", "MAGICK_CONFIGURE_PATH",
                   "MAGICK_CODER_MODULE_PATH", "MAGICK_FILTER_MODULE_PATH"):
             env.pop(k, None)
     return env
@@ -320,18 +320,6 @@ def _t(texte):
         return texte
 
 
-def _liste_html(manquants):
-    return "".join(f"<li><b>{_t(m['nom'])}</b> : {_t_role(m)}</li>" for m in manquants)
-
-
-def _t_role(m):
-    r = m["role"]
-    if m["id"] == "ocr":
-        langues = r.split(" en ", 1)[1]
-        return _t("reconnaissance de texte en") + " " + ", ".join(_t(x.strip()) for x in langues.split(","))
-    return _t(r)
-
-
 def griser(widget, opacite=0.45):
     """Rend nettement visible qu'une case ou un texte n'est pas utilisable (le gris de Qt est trop discret sur fond clair)."""
     from PyQt6.QtWidgets import QGraphicsOpacityEffect
@@ -378,58 +366,6 @@ def _fenetre(titre, html, boutons, parent=None):
     bb = QDialogButtonBox()
     haut.addWidget(bb)
     return d, bb, haut
-
-
-def fenetre_explication(manquants, famille, nom_distribution, parent=None):
-    """Première fenêtre : pourquoi, quoi, et la question Oui / Non (ou Copier / Continuer si installation impossible)."""
-    from PyQt6.QtWidgets import QDialogButtonBox, QApplication
-    auto = famille != "inconnue"
-    html = (f"<p><b>{_t('Quelques composants sont à ajouter à votre système')}</b></p>"
-            f"<p>{_t('Pour profiter de toutes les fonctions de l’Éditeur de PDF avancé, certains éléments sont nécessaires. Ils n’ont pas pu être inclus dans l’AppImage, qui serait devenue beaucoup trop lourde, ou ils dépendent de votre ordinateur.')}</p>"
-            f"<p>{_t('Manquent sur votre ordinateur :')}</p><ul>{_liste_html(manquants)}</ul>")
-    if auto:
-        html += f"<p>{_t('Voulez-vous les installer maintenant ? Le système vous demandera votre mot de passe administrateur.')}</p>"
-    else:
-        html += (f"<p>{_t('Votre système ({}) n’est pas reconnu pour une installation automatique. Installez ces composants avec le gestionnaire de paquets de votre distribution : l’éditeur fonctionne sans eux, mais certaines fonctions resteront indisponibles.').format(nom_distribution)}</p>")
-    d, bb, haut = _fenetre(_t("Éditeur de PDF avancé"), html, None, parent)
-    B = QDialogButtonBox.StandardButton
-    if auto:
-        bb.addButton(B.Yes)
-        bb.addButton(B.No)
-        bb.button(B.Yes).setText(_t("Oui"))
-        bb.button(B.No).setText(_t("Non"))
-        bb.button(B.Yes).setDefault(True)
-        bb.button(B.Yes).setToolTip(_t("Installer les composants manquants"))
-        bb.button(B.No).setToolTip(_t("Continuer sans ces composants : cette fenêtre reviendra au prochain lancement"))
-        bb.button(B.Yes).clicked.connect(d.accept)
-        bb.button(B.No).clicked.connect(d.reject)
-    else:
-        bb.addButton(B.Ok).setText(_t("Continuer"))
-        copier = bb.addButton(_t("Copier la liste"), QDialogButtonBox.ButtonRole.ActionRole)
-        copier.setToolTip(_t("Copie la liste des composants manquants dans le presse-papiers"))
-        copier.clicked.connect(lambda: QApplication.clipboard().setText(
-            "\n".join(f"{m['nom']} : {m['role']}" for m in manquants)))
-        bb.button(B.Ok).clicked.connect(d.accept)
-    return d
-
-
-def fenetre_detail(manquants, gestionnaire, nom_distribution, parent=None):
-    """Deuxième fenêtre : tout ce qui va être installé, avec les vrais noms de paquets."""
-    from PyQt6.QtWidgets import QDialogButtonBox
-    paquets = [p for m in manquants for p in m["paquets"]]
-    html = (f"<p><b>{_t('Voici ce qui va être installé')}</b></p>"
-            f"<p>{_t('Distribution détectée :')} <b>{nom_distribution}</b> ({gestionnaire})</p>"
-            f"<ul>{''.join('<li>' + p + '</li>' for p in paquets)}</ul>"
-            f"<p>{_t('Ces paquets viennent des dépôts officiels de votre distribution. Un mot de passe administrateur va vous être demandé. Ces paquets sont ajoutés, avec ceux dont ils ont besoin ; rien n’est retiré.')}</p>")
-    d, bb, _ = _fenetre(_t("Éditeur de PDF avancé"), html, None, parent)
-    B = QDialogButtonBox.StandardButton
-    bb.addButton(B.Ok).setText(_t("Installer"))
-    bb.addButton(B.Cancel).setText(_t("Annuler"))
-    bb.button(B.Ok).setToolTip(_t("Lance l’installation de ces paquets"))
-    bb.button(B.Cancel).setToolTip(_t("Ne rien installer"))
-    bb.button(B.Ok).clicked.connect(d.accept)
-    bb.button(B.Cancel).clicked.connect(d.reject)
-    return d
 
 
 def installer(manquants, gestionnaire, parent=None, mode="pkexec", mot_de_passe=None):
@@ -685,44 +621,54 @@ def toolbox_presente():
 
 
 def elements_editeur():
-    """Ce que la désinstallation de l'éditeur retirerait : (dossiers à nous, fichiers partagés, AppImage).
-
-    Les réglages vivent dans des dossiers partagés avec la Boîte à outils Dolphin : si elle est installée, on n'y touche pas."""
-    h = os.path.expanduser("~")
-    propres = [d for d in (os.path.join(h, ".cache", "editeur-pdf-avance"), dossier_donnees()) if os.path.isdir(d)]
-    partages = []
-    if not toolbox_presente():
-        cand = [os.path.join(h, ".config", "dolphin-scripts", n) for n in
-                ("langue.txt", "pdf_editor_theme.txt", "pdf_editor_confirm_create.txt", "viewer_panel_width.txt",
-                 "redressement.log", "pas-de-proposition-rapport.txt")]
-        cand += [os.path.join(h, ".cache", "dolphin-scripts", n) for n in
-                 ("editeur-pdf-erreurs.log", "ia-derniere-reponse.txt", "plantage.log")]
-        cand.append(os.path.join(h, ".local", "share", "icons", "pdf-editor-icon.png"))
-        partages = [c for c in cand if os.path.isfile(c) and not os.path.islink(c)]
-    partages += [f for f in fichiers_raccourcis() if os.path.isfile(f) and not os.path.islink(f)]
-    appimage = _chemin_appimage()
-    return propres, partages, appimage
+    """Ce que « Supprimer l'éditeur lui-même » retire : (raccourcis, AppImage). Les réglages restent, sauf « tout effacer »."""
+    raccourcis = list(fichiers_raccourcis())
+    if not toolbox_presente():                            # icône posée autrefois par l'éditeur ; à la Boîte à outils sinon
+        raccourcis.append(os.path.join(os.path.expanduser("~"), ".local", "share", "icons", "pdf-editor-icon.png"))
+    return [f for f in raccourcis if os.path.isfile(f) and not os.path.islink(f)], _chemin_appimage()
 
 
-def retirer_editeur(propres, partages, appimage):
+def retirer_editeur(raccourcis, appimage):
     """Supprime exactement ce qui est listé (jamais un dossier de documents). Renvoie le nombre d'éléments retirés."""
-    import shutil as sh
     n = 0
-    for d in propres:
-        if os.path.realpath(d).startswith(os.path.expanduser("~") + os.sep) and os.path.basename(d) == "editeur-pdf-avance":
-            sh.rmtree(d, ignore_errors=True)
-            n += 1
-    for f in partages:
+    for f in list(raccourcis) + ([appimage] if appimage else []):
         try: os.remove(f); n += 1
         except OSError: pass
-    for d in (os.path.join(os.path.expanduser("~"), ".config", "dolphin-scripts"),
-              os.path.join(os.path.expanduser("~"), ".cache", "dolphin-scripts")):
-        try: os.rmdir(d)                                  # seulement s'il est vide
-        except OSError: pass
-    if appimage:
-        try: os.remove(appimage); n += 1
-        except OSError: pass
     return n
+
+
+def dossiers_donnees():
+    """« Tout effacer » : réglages, signatures, journaux et cache. Les dossiers « dolphin-scripts » sont communs avec la
+    Boîte à outils Dolphin : si elle est installée, on n'y touche pas."""
+    h = os.path.expanduser("~")
+    ds = [os.path.join(h, ".cache", "editeur-pdf-avance"), dossier_donnees()]
+    if not toolbox_presente():
+        ds += [os.path.join(h, ".config", "dolphin-scripts"), os.path.join(h, ".cache", "dolphin-scripts")]
+    return [d for d in ds if os.path.isdir(d) and not os.path.islink(d)]
+
+
+def effacer_donnees(dossiers, garder=()):
+    """Vide les dossiers listés, sauf les fichiers de `garder` (registre des composants encore installés). Un dossier
+    n'est touché que s'il est dans le dossier personnel et porte le nom d'un des nôtres."""
+    import shutil as sh
+    h = os.path.realpath(os.path.expanduser("~")) + os.sep
+    garder = {os.path.realpath(g) for g in garder if os.path.isfile(g)}
+    for d in dossiers:
+        r = os.path.realpath(d)
+        if not r.startswith(h) or os.path.basename(r) not in ("editeur-pdf-avance", "dolphin-scripts"):
+            continue
+        if not any(g.startswith(r + os.sep) for g in garder):
+            sh.rmtree(r, ignore_errors=True)
+            continue
+        for nom in os.listdir(r):
+            c = os.path.join(r, nom)
+            if os.path.realpath(c) in garder:
+                continue
+            if os.path.isdir(c) and not os.path.islink(c):
+                sh.rmtree(c, ignore_errors=True)
+            else:
+                try: os.remove(c)
+                except OSError: pass
 
 
 def desinstaller(parent=None):
@@ -730,7 +676,7 @@ def desinstaller(parent=None):
     from PyQt6.QtWidgets import QCheckBox, QDialogButtonBox, QMessageBox, QDialog
     famille, gestionnaire, nom = detecter_distribution()
     ajoutes = paquets_ajoutes() if famille != "inconnue" else []
-    propres, partages, appimage = elements_editeur()
+    _raccourcis, appimage = elements_editeur()
     html = (f"<p><b>{_t('Désinstaller')}</b></p>"
             f"<p>{_t('Choisissez ce que vous voulez retirer. Vos documents ne sont jamais touchés.')}</p>")
     d, bb, haut = _fenetre(_t("Éditeur de PDF avancé"), html, None, parent)
@@ -748,9 +694,9 @@ def desinstaller(parent=None):
     lc.setWordWrap(True)
     if not ajoutes:
         griser(lc, 0.7)
-    case_e = QCheckBox(_t("Supprimer l’éditeur lui-même (fichier AppImage, réglages et cache)"))
+    case_e = QCheckBox(_t("Supprimer l’éditeur lui-même (fichier AppImage et raccourcis)"))
     case_e.setChecked(False)          # par prudence : l'éditeur ne se supprime jamais sans que l'utilisateur l'ait coché
-    case_e.setToolTip(appimage or _t("Le fichier AppImage n’a pas été retrouvé : seuls les réglages et le cache seront retirés."))
+    case_e.setToolTip(appimage or _t("Le fichier AppImage n’a pas été retrouvé : seuls les raccourcis seront retirés."))
     paquet = os.environ.get("EDITEUR_PAQUET", "")
     if paquet in ("deb", "rpm"):
         # Installé par un paquet : c'est le gestionnaire de paquets qui le retire (les fichiers appartiennent au système).
@@ -759,13 +705,21 @@ def desinstaller(parent=None):
         griser(case_e)
         commande = "sudo apt remove editeur-pdf-avance" if paquet == "deb" else "sudo dnf remove editeur-pdf-avance"
         le = QLabel("<i>" + _t("L’éditeur a été installé par un paquet : désinstallez-le avec votre logithèque, ou avec la commande :")
-                    + " <code>" + commande + "</code></i>")
-    elif toolbox_presente():
-        le = QLabel("<i>" + _t("La Boîte à outils Dolphin est installée : ses réglages communs sont conservés.") + "</i>")
+                    + " <nobr><code>" + commande + "</code></nobr></i>")      # la commande ne se coupe jamais
     else:
-        le = QLabel("<i>" + _t("Le fichier de l’éditeur et ses réglages seront supprimés.") + "</i>")
+        le = QLabel("<i>" + _t("Vos réglages sont conservés, pour une réinstallation plus tard.") + "</i>")
     le.setWordWrap(True)
-    for w in (case_c, lc, case_e, le):
+    case_r = QCheckBox(_t("Effacer aussi mes réglages, signatures et journaux"))
+    case_r.setChecked(False)
+    case_r.setToolTip(_t("Pour repartir de zéro : l’éditeur oubliera vos réglages, vos signatures enregistrées et ses journaux. "
+                         "C’est définitif. L’éditeur se fermera ensuite."))
+    lr = QLabel("<i>" + (_t("La Boîte à outils Dolphin est installée : les réglages qu’elle partage avec l’éditeur sont conservés.")
+                         if toolbox_presente() else _t("Définitif : vos documents ne sont pas concernés.")) + "</i>")
+    lr.setWordWrap(True)
+    if not dossiers_donnees():
+        case_r.setEnabled(False)
+        griser(case_r)
+    for w in (case_c, lc, case_e, le, case_r, lr):
         haut.insertWidget(haut.count() - 1, w)
     B = QDialogButtonBox.StandardButton
     bb.addButton(B.Ok).setText(_t("Désinstaller"))
@@ -774,7 +728,7 @@ def desinstaller(parent=None):
     bb.button(B.Cancel).setToolTip(_t("Ne rien retirer"))
     bb.button(B.Ok).clicked.connect(d.accept)
     bb.button(B.Cancel).clicked.connect(d.reject)
-    if _exec(d) != QDialog.DialogCode.Accepted or not (case_c.isChecked() or case_e.isChecked()):
+    if _exec(d) != QDialog.DialogCode.Accepted or not (case_c.isChecked() or case_e.isChecked() or case_r.isChecked()):
         return
     retirables, conserves = ([], [])
     if case_c.isChecked() and ajoutes:
@@ -784,6 +738,7 @@ def desinstaller(parent=None):
     for p, raison in conserves: lignes.append(_t("Conservé :") + f" {p} ({_t(raison)})")
     if retirables: lignes.append(_t("Les paquets arrivés en même temps par dépendance restent en place : d’autres logiciels peuvent s’en servir."))
     if case_e.isChecked(): lignes.append(_t("L’éditeur sera supprimé ; il se fermera ensuite."))
+    if case_r.isChecked(): lignes.append(_t("Vos réglages, signatures et journaux seront effacés ; l’éditeur se fermera ensuite."))
     if QMessageBox.question(parent, _t("Éditeur de PDF avancé"), _t("Confirmer ?") + "\n\n" + "\n".join(lignes)) != QMessageBox.StandardButton.Yes:
         return
     if retirables:
@@ -803,9 +758,20 @@ def desinstaller(parent=None):
         else:
             QMessageBox.warning(parent, _t("Éditeur de PDF avancé"), _t("Le retrait des composants n’a pas abouti. Rien d’autre n’a été retiré."))
             return
+    if case_r.isChecked():
+        effacer_donnees(dossiers_donnees(), garder=[fichier_registre()] if paquets_ajoutes() else [])
+        retirer_favori_gnome()
+        if mode_paquet():                                # raccourci du Bureau posé par l'assistant (l'AppImage a sa case)
+            r = raccourci_bureau_paquet()
+            if r and os.path.isfile(r) and not os.path.islink(r):
+                os.remove(r)
     if case_e.isChecked():
         retirer_editeur(*elements_editeur())
         QMessageBox.information(parent, _t("Éditeur de PDF avancé"), _t("L’éditeur a été désinstallé. Il va se fermer."))
+        os._exit(0)
+    if case_r.isChecked():
+        QMessageBox.information(parent, _t("Éditeur de PDF avancé"),
+                                _t("Vos réglages ont été effacés. L’éditeur va se fermer : au prochain lancement, il repartira de zéro."))
         os._exit(0)
     QMessageBox.information(parent, _t("Éditeur de PDF avancé"), _t("Composants retirés."))
 
@@ -885,6 +851,86 @@ def mettre_a_jour_raccourcis():
             creer_raccourcis(app)
     except OSError:
         pass
+
+
+# ------------------------------------------------------------------ version paquet (.deb / .rpm) : raccourci proposé
+LANCEUR_PAQUET = "/usr/share/applications/editeur-pdf-avance.desktop"
+FAVORI = "editeur-pdf-avance.desktop"                 # identifiant du lanceur installé par le paquet
+
+
+def mode_paquet():
+    """L'éditeur vient d'un paquet .deb ou .rpm (installé dans /opt par le gestionnaire de paquets)."""
+    return os.environ.get("EDITEUR_PAQUET", "") in ("deb", "rpm") and os.path.isfile(LANCEUR_PAQUET)
+
+
+def _gsettings(*args):
+    import subprocess
+    try:
+        r = subprocess.run(["gsettings", *args], capture_output=True, text=True, timeout=5, env=env_systeme())
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def gnome_sans_icones_bureau():
+    """GNOME de base n'affiche rien sur le Bureau ; Ubuntu, Zorin… ajoutent une extension qui le fait (« desktop icons », « ding »)."""
+    if "gnome" not in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        return False
+    ext = _gsettings("get", "org.gnome.shell", "enabled-extensions") or ""
+    return not re.search(r"desktop-icons|ding@", ext)
+
+
+def raccourci_bureau_paquet():
+    """Chemin du raccourci que l'éditeur (version paquet) a posé sur le Bureau, ou ""."""
+    b = dossier_bureau()
+    return os.path.join(b, FAVORI) if b else ""
+
+
+def creer_raccourci_bureau_paquet():
+    """Copie le lanceur du paquet sur le Bureau, rendu utilisable (exécutable ; « autorisé » pour GNOME). Renvoie le chemin."""
+    import subprocess
+    cible = raccourci_bureau_paquet()
+    if not cible:
+        return ""
+    shutil.copyfile(LANCEUR_PAQUET, cible)
+    os.chmod(cible, 0o755)                       # KDE, Cinnamon… : un lanceur du Bureau doit être exécutable
+    try:
+        subprocess.run(["gio", "set", cible, "metadata::trusted", "true"], capture_output=True, timeout=5, env=env_systeme())
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return cible
+
+
+def _favoris_gnome():
+    """Favoris de la barre des applications de GNOME (liste), ou None si illisible."""
+    import ast
+    actuel = _gsettings("get", "org.gnome.shell", "favorite-apps")
+    try:
+        return list(ast.literal_eval(actuel.replace("@as ", ""))) if actuel else None
+    except (ValueError, SyntaxError):
+        return None
+
+
+def favori_gnome_present():
+    """GNOME garde ses favoris même quand l'application est désinstallée : à la réinstallation, l'icône revient seule."""
+    return FAVORI in (_favoris_gnome() or [])
+
+
+def ajouter_favori_gnome():
+    """Épingle l'éditeur dans la barre des applications de GNOME (favoris). Renvoie True si c'est fait."""
+    favoris = _favoris_gnome()
+    if favoris is None:
+        return False
+    if FAVORI in favoris:
+        return True
+    return _gsettings("set", "org.gnome.shell", "favorite-apps", str(favoris + [FAVORI])) is not None
+
+
+def retirer_favori_gnome():
+    """« Tout effacer » : retire l'éditeur des favoris de GNOME (il les y avait mis). Sans effet hors GNOME."""
+    favoris = _favoris_gnome()
+    if favoris and FAVORI in favoris:
+        _gsettings("set", "org.gnome.shell", "favorite-apps", str([f for f in favoris if f != FAVORI]))
 
 
 def proposer_raccourcis(parent=None):

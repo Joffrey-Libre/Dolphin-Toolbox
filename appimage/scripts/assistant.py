@@ -179,11 +179,14 @@ class Assistant:
                        "réordonner, pivoter, rogner, nettoyer et corriger des pages, reconnaître le texte d’un scan, signer, "
                        "protéger, imprimer, numériser…") + "</p>"
             "<p>" + _t("Pour fonctionner pleinement, il a besoin de quelques composants de votre système : LibreOffice, "
-                       "le scanner, l’impression et les langues de la reconnaissance de texte. Ils ne sont pas inclus dans ce fichier, "
+                       "le scanner, l’impression et les langues de la reconnaissance de texte. Ils ne sont pas inclus dans l’éditeur, "
                        "qui serait devenu beaucoup trop lourd, et ils dépendent de votre ordinateur.") + "</p>"
             "<p>" + _t("L’assistant repère ce qui est déjà présent et vous propose d’installer ce qui manque, à l’étape suivante.") + "</p>"
             "<p><b>" + _t("Tout reste désinstallable :") + "</b> " +
-            _t("le bouton « Désinstaller… », en bas de la fenêtre de l’éditeur, retire les composants ajoutés et l’éditeur lui-même.") + "</p>")
+            (_t("le bouton « Désinstaller… », en bas de la fenêtre de l’éditeur, retire les composants ajoutés ; l’éditeur "
+                "lui-même se retire avec votre logithèque.") if C.mode_paquet() else
+             _t("le bouton « Désinstaller… », en bas de la fenêtre de l’éditeur, retire les composants ajoutés et l’éditeur lui-même."))
+            + "</p>")
         p0.setWordWrap(True)
         p0.setTextFormat(Qt.TextFormat.RichText)
         p0.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -257,6 +260,19 @@ class Assistant:
             self.case_raccourci = QCheckBox(_t("Ajouter l’éditeur au menu des applications et au Bureau"))
             self.case_raccourci.setChecked(not os.path.exists(marque))
             self.case_raccourci.setToolTip(_t("Crée l’entrée du menu et le raccourci sur le Bureau ; le bouton Désinstaller… les retire"))
+            li.addWidget(self.case_raccourci)
+        elif C.mode_paquet() and not (C.favori_gnome_present() if C.gnome_sans_icones_bureau()
+                                      else os.path.isfile(C.raccourci_bureau_paquet())):
+            # Version paquet : le menu des applications a déjà l'éditeur ; on PROPOSE (case décochée) un raccourci de plus,
+            # sauf s'il existe déjà (GNOME garde ses favoris après une désinstallation : l'icône revient seule).
+            self.favori_gnome = C.gnome_sans_icones_bureau()
+            if self.favori_gnome:
+                self.case_raccourci = QCheckBox(_t("Ajouter l’éditeur aux favoris"))
+                self.case_raccourci.setToolTip(_t("Épingle l’éditeur dans la barre des applications de GNOME"))
+            else:
+                self.case_raccourci = QCheckBox(_t("Créer un raccourci sur le bureau"))
+                self.case_raccourci.setToolTip(_t("Place un raccourci de l’éditeur sur le Bureau ; vous pourrez le supprimer à tout moment"))
+            self.case_raccourci.setChecked(False)
             li.addWidget(self.case_raccourci)
         self.lab_paquets = QLabel()
         self.lab_paquets.setWordWrap(True)
@@ -466,6 +482,13 @@ class Assistant:
     def _raccourcis(self):
         if self.case_raccourci is None:
             return
+        if C.mode_paquet():
+            if self.case_raccourci.isChecked():
+                try:
+                    self.raccourcis_crees = bool(C.ajouter_favori_gnome() if self.favori_gnome else C.creer_raccourci_bureau_paquet())
+                except OSError:
+                    pass
+            return
         app = C._chemin_appimage()
         marque = os.path.join(C.dossier_donnees(), "raccourcis-refuses")
         try:
@@ -502,7 +525,13 @@ class Assistant:
         if langues:
             parts.append("<p><b>" + _t("Langues de la reconnaissance de texte :") + "</b> " + ", ".join(langues) + "</p>")
         if getattr(self, "raccourcis_crees", False):
-            parts.append("<p>" + _t("L’éditeur a été ajouté au menu des applications et au Bureau.") + "</p>")
+            if not C.mode_paquet():
+                fait = _t("L’éditeur a été ajouté au menu des applications et au Bureau.")
+            elif getattr(self, "favori_gnome", False):
+                fait = _t("L’éditeur a été ajouté aux favoris.")
+            else:
+                fait = _t("Un raccourci de l’éditeur a été placé sur le Bureau.")
+            parts.append("<p>" + fait + "</p>")
         if reste:
             textes = [t for _c, t in lignes_indisponibles(reste)]
             parts.append("<p><b style='color:#d32f2f'>" + _t("Non installé : ces fonctions ne marcheront pas :") + "</b></p>" + html_liste(textes))

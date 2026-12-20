@@ -2,7 +2,7 @@
 
 **[🇫🇷 Version française](README.md)**
 
-A complete PDF editor **in a single file** (AppImage), for all recent Linux distributions and all desktops (GNOME, Cinnamon, Xfce, KDE…). Nothing to install for the editor itself: download it, run it.
+A complete PDF editor **in a single file** (AppImage), for all recent Linux distributions and all desktops (GNOME, Cinnamon, Xfce, KDE…). Nothing to install for the editor itself: download it, run it. It also comes as **.deb and .rpm packages**, to install it like ordinary software.
 
 On KDE Plasma, the **[Dolphin Toolbox](https://github.com/Joffrey-Libre/Dolphin-Toolbox)** builds the same editor into Dolphin's right-click menu and adds other tools.
 
@@ -28,6 +28,23 @@ The illustrated details are in the **user guide** (PDF, French and English), inc
 4. Double-click it, or run it in a terminal.
 
 Updates: at most once a day, the editor looks on GitHub for a newer version and announces it with a banner; the **Download** button fetches the new file into the folder you choose after checking its checksum, and you then replace the old file yourself. Nothing is downloaded without your click, and the check can be turned off in “About” (F1). This only exists from 0.1.14: before that, download the new version by hand.
+
+## .deb and .rpm packages
+
+The same editor, with the same content, comes as a package: it installs into the applications menu and shows up in the software centre. Download the package for your distribution from the [releases page](../../releases), with its `.sha256` file, then double-click it.
+
+- **`.deb`**: Debian, Ubuntu, Linux Mint, Zorin OS… On the command line:
+  ```
+  sudo apt install ./editeur-pdf-avance_X.Y.Z-1_amd64.deb
+  ```
+- **`.rpm`**: Fedora, Mageia, openSUSE… On the command line:
+  ```
+  sudo dnf install ./editeur-pdf-avance-X.Y.Z-1.x86_64.rpm
+  ```
+
+Updates: the editor announces new versions and opens their page; install the new package over the old one. Uninstalling: with the software centre, or `sudo apt remove editeur-pdf-avance` / `sudo dnf remove editeur-pdf-avance`. The packages are not signed (there is no repository): check their checksum as for the AppImage.
+
+Tested by the author: `.deb` on Debian 13, Kubuntu 26.04 and Linux Mint 22.3; `.rpm` on Fedora 45 and Mageia 10.
 
 ## First launch
 

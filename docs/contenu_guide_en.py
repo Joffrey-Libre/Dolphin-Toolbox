@@ -125,7 +125,7 @@ no box is ticked by default.</p>
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')
 
     # ───────────────────────── 3. Right-click
-    a(f'''<section class="chap" id="en-clicdroit"><h1>The right-click functions</h1>
+    a('''<section class="chap" id="en-clicdroit"><h1>The right-click functions</h1>
 <p>In Dolphin, right-click one or more files: the toolbox entries appear depending on the type of file chosen. Each function opens a small window
 that asks what it needs, then works and tells you when it is finished. Your original files are never overwritten.</p>
 

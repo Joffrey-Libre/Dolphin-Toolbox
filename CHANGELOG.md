@@ -2,6 +2,13 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.232
+
+- Éditeur : boutons plus clairs (« Fermer le document » remplace « Nouveau », « Ajouter des pages », « Quitter »).
+- Éditeur : après une mise à jour, une petite fenêtre présente ce qui change.
+- Editor: clearer buttons ("Close document" replaces "New", "Add pages", "Quit").
+- Editor: after an update, a small window presents what's new.
+
 ## 0.13.231
 
 - Fenêtres : boutons Réduire et Agrandir sur tous les bureaux (Cinnamon, GNOME…).

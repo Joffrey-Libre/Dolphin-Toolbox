@@ -77,7 +77,7 @@ to save over it or under another name.</li>
 </ul>
 {fig("18-demarrage.png", "The choice offered at start-up by the Desktop shortcut.", 55)}
 <p>“<b>Open an existing file…</b>” opens the file browser; a single PDF opens as with the right-click menu, several files or images are assembled.
-“<b>New document</b>” starts with an empty grid: then add pages with “Add” or “Scan”. If you close the file browser without choosing anything,
+“<b>New document</b>” starts with an empty grid: then add pages with “Add pages” or “Scan”. If you close the file browser without choosing anything,
 the question comes back.</p>
 {astuce("Name of a new document.", "As long as the name remains “new-document”, the first file added gives it its name, and the PDF will be offered as “custom-name.pdf”. A name you have typed is always kept.")}
 
@@ -85,7 +85,7 @@ the question comes back.</p>
 {fig("01-fenetre-principale.png", "The main window: page grid on the left, “Final order” on the right.")}
 <p>It is made of three areas:</p>
 <ol>
-<li><b>The toolbar</b> at the top: <i>New, Add, Scan</i>, the page tools (<i>Viewer, Clean and trim, Background and transparency, Restore, Front/back</i>), the selection (<i>Select all, Deselect all, Delete</i>),
+<li><b>The toolbar</b> at the top: <i>Close document, Add pages, Scan</i>, the page tools (<i>Viewer, Clean and trim, Background and transparency, Restore, Front/back</i>), the selection (<i>Select all, Deselect all, Delete</i>),
 the options (<i>Normalise to A4, Compress</i>, automatic scan orientation), <i>Finishing, Security, Form</i>, and finally <i>Print, Email, As ODT, Save</i> and the main button <b>Create the PDF</b>.</li>
 <li><b>The page grid</b> (in the middle): all the pages as numbered thumbnails. The “Page size” slider (or Ctrl + wheel) sets their size.</li>
 <li><b>“Final order”</b> (on the right): the order in which the <i>ticked</i> pages will be assembled, as thumbnails or as a list. The ▲ ▼ arrows move the chosen page up or down, “Remove” takes it out of the final order.</li>
@@ -100,7 +100,7 @@ the options (<i>Normalise to A4, Compress</i>, automatic scan orientation), <i>F
 <tr><td>Change the order</td><td>Drag and drop a page to its new place; or right-click a page: “start”, “end” or “position…”. The same menu offers “Open in the viewer” and “Duplicate the page”.</td></tr>
 <tr><td>Keep a page both before AND after touching it up</td><td>Right-click the page, then <b>“Duplicate the page”</b>: a copy (with its current changes) is placed right after it, ticked like it. Then touch up one of the two: the final PDF will contain both versions.</td></tr>
 <tr><td>Delete pages</td><td><b>Delete</b> key (ticked pages).</td></tr>
-<tr><td>Add pages</td><td>“Add”: another PDF, images, or a document (docx, odt, txt, converted automatically by LibreOffice). You can also <b>drag files from Dolphin</b> and drop them on the window, or <b>copy</b> them in Dolphin (right-click, “Copy”) then press <b>Ctrl + V</b> in the editor (a right-click on the grid background also offers “Add files…” and “Paste the copied files”); a <b>copied image</b> (a screenshot made with Spectacle, for example) is pasted the same way and becomes a page. While a large document is being imported, a window shows the current page and the editor remains usable. Pages are added as with “Add” (a folder or an unsupported file type is ignored, with a message).</td></tr>
+<tr><td>Add pages</td><td>“Add pages”: another PDF, images, or a document (docx, odt, txt, converted automatically by LibreOffice). You can also <b>drag files from Dolphin</b> and drop them on the window, or <b>copy</b> them in Dolphin (right-click, “Copy”) then press <b>Ctrl + V</b> in the editor (a right-click on the grid background also offers “Add files…” and “Paste the copied files”); a <b>copied image</b> (a screenshot made with Spectacle, for example) is pasted the same way and becomes a page. While a large document is being imported, a window shows the current page and the editor remains usable. Pages are added as with “Add pages” (a folder or an unsupported file type is ignored, with a message).</td></tr>
 <tr><td>Scan</td><td>“Scan”: direct scanning with a SANE scanner; the editor remembers the chosen scanner.</td></tr>
 <tr><td>Merge a front/back</td><td>Tick two pages then “Front/back”: they are placed on <b>a single sheet</b>. A box lets you trim the white around the documents to enlarge them.</td></tr>
 <tr><td>Go back on a page</td><td>“Restore” or, in the viewer, “Original”: the page goes back to its starting state.</td></tr>

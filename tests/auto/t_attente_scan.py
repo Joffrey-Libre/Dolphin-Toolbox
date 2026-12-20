@@ -4,7 +4,6 @@ os=_o; os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mk
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 from PyQt6.QtWidgets import QApplication, QDialog, QProgressDialog
 from PyQt6.QtGui import QImage, QColor
-from PyQt6.QtCore import QTimer
 app=QApplication([]); import pdf_page_picker as m
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 w=m.PdfPagePickerWindow(None,[]); w.pdf_path="/tmp/x.pdf"; w.work_dir_obj=tempfile.TemporaryDirectory(); w.build_ui(); w.show()

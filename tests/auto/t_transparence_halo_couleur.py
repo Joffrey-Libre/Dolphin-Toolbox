@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # Transparence du papier sur un papier COLORÉ (vert) : pas de halo clair en dégradé autour du texte (liseré clair du scanner)
 import os, sys, subprocess, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

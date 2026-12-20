@@ -40,7 +40,7 @@ ok(not any(a.startswith("MediaType") for a in pp.build_lp_command("Q","/x.pdf",1
 pan=pp.PrintPanel(None,1,False,"t")
 ok(hasattr(pan,"fit_note"),"le volet affiche la note")
 # recto-verso décoché automatiquement + aperçu
-from PyQt6.QtGui import QImage, QColor, QPixmap
+from PyQt6.QtGui import QPixmap
 pp.queue_options=lambda q:o
 pp.queue_supports_duplex=lambda q:True
 calls_pv=[]

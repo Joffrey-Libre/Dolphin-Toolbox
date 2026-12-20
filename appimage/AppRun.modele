@@ -8,7 +8,13 @@ export LD_LIBRARY_PATH="$ICI/usr/lib:$ICI/usr/lib/libreoffice/program:${LD_LIBRA
 export PYTHONHOME="$ICI/usr"
 export PYTHONDONTWRITEBYTECODE=1
 export TESSDATA_PREFIX="$ICI/usr/share/tessdata"
-export GS_LIB="$ICI/usr/share/ghostscript"
+# Ghostscript embarqué : ses fichiers de démarrage sont dans un dossier à son numéro de version. Sans ces chemins, il cherche
+# ceux du système (/usr/share/ghostscript/<sa version>), absents si la distribution a une autre version (Fedora…).
+for d in "$ICI"/usr/share/ghostscript/[0-9]*; do [ -d "$d/Resource/Init" ] && GS_RACINE="$d"; done
+if [ -n "${GS_RACINE:-}" ]; then
+    export GS_LIB="$GS_RACINE/Resource/Init:$GS_RACINE/lib:$GS_RACINE/Resource:$ICI/usr/share/ghostscript/fonts"
+    export GS_OPTIONS="-sICCProfilesDir=$GS_RACINE/iccprofiles/${GS_OPTIONS:+ $GS_OPTIONS}"
+fi
 export MAGICK_CONFIGURE_PATH="$(ls -d "$ICI"/usr/share/ImageMagick-6 "$ICI"/usr/share/ImageMagick-6.* 2>/dev/null | tr '\n' ':')"
 for d in "$ICI"/usr/lib/ImageMagick-6*/modules-*/coders; do export MAGICK_CODER_MODULE_PATH="$d"; done
 for d in "$ICI"/usr/lib/ImageMagick-6*/modules-*/filters; do export MAGICK_FILTER_MODULE_PATH="$d"; done

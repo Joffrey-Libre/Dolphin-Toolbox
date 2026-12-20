@@ -47,3 +47,12 @@ _r = _sp.run(["bash", "-c", _fn + "path_systeme"], capture_output=True, text=Tru
              env={"APPDIR_EDITEUR": "/opt/ed", "PATH": "/opt/ed/usr/bin:/usr/bin:/opt/ed:/bin"})
 ok(_r.stdout == "/usr/bin:/bin", "PATH du système pour LibreOffice (dossiers de l'éditeur retirés)")
 ok(src.count('PATH="$(path_systeme)"') == 2, "les deux façons de lancer LibreOffice reçoivent ce PATH")
+
+# Depuis l'éditeur seul (AppImage ou paquet), les questions passent par nos fenêtres Qt, jamais par le kdialog du système.
+_d = src[src.index("dlg() {"):]; _d = _d[:_d.index("\n}\n") + 3]
+_bin = tempfile.mkdtemp(); open(_bin + "/kdialog", "w").write("#!/bin/sh\necho KDIALOG\n"); os.chmod(_bin + "/kdialog", 0o755)
+_r = _sp.run(["bash", "-c", _d + 'dlg --yesno test'], capture_output=True, text=True,
+             env={"APPDIR_EDITEUR": "/opt/ed", "PATH": _bin + ":/usr/bin:/bin", "DOLPHIN_SANS_KDE": ""})
+ok("KDIALOG" not in _r.stdout, "éditeur seul : le kdialog du système n'est jamais lancé")
+_r = _sp.run(["bash", "-c", _d + 'dlg --yesno test'], capture_output=True, text=True, env={"PATH": _bin + ":/usr/bin:/bin", "DOLPHIN_SANS_KDE": ""})
+ok("KDIALOG" in _r.stdout, "Boîte à outils sous KDE : kdialog toujours utilisé")

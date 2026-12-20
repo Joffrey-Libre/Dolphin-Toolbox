@@ -2,7 +2,7 @@
 
 **[🇬🇧 English version](README.en.md)**
 
-Un éditeur de PDF complet **en un seul fichier** (AppImage), pour toutes les distributions Linux récentes et tous les bureaux (GNOME, Cinnamon, Xfce, KDE…). Rien à installer pour l'éditeur lui-même : vous le téléchargez, vous le lancez.
+Un éditeur de PDF complet **en un seul fichier** (AppImage), pour toutes les distributions Linux récentes et tous les bureaux (GNOME, Cinnamon, Xfce, KDE…). Rien à installer pour l'éditeur lui-même : vous le téléchargez, vous le lancez. Il existe aussi en **paquets .deb et .rpm**, pour l'installer comme un logiciel ordinaire.
 
 Sous KDE Plasma, la **[Boîte à outils Dolphin](https://github.com/Joffrey-Libre/Dolphin-Toolbox)** intègre le même éditeur au clic droit de Dolphin et ajoute d'autres outils.
 
@@ -28,6 +28,23 @@ Le détail, illustré, est dans le **mode d'emploi** (PDF, français et anglais)
 4. Double-cliquez dessus, ou lancez-le dans un terminal.
 
 Mise à jour : une fois par jour au plus, l'éditeur regarde sur GitHub si une version plus récente existe et l'annonce par un bandeau ; le bouton **Télécharger** récupère le nouveau fichier dans le dossier de votre choix en vérifiant son empreinte, et vous remplacez ensuite l'ancien fichier vous-même. Rien n'est téléchargé sans votre clic, et la vérification se désactive dans « À propos » (F1). Ce système n'existe qu'à partir de la 0.1.14 : avant, téléchargez la nouvelle version à la main.
+
+## Paquets .deb et .rpm
+
+Le même éditeur, au même contenu, existe en paquet : il s'installe dans le menu des applications et apparaît dans la logithèque. Téléchargez le paquet de votre distribution sur la [page des versions](../../releases), avec son fichier `.sha256`, puis double-cliquez dessus.
+
+- **`.deb`** : Debian, Ubuntu, Linux Mint, Zorin OS… En ligne de commande :
+  ```
+  sudo apt install ./editeur-pdf-avance_X.Y.Z-1_amd64.deb
+  ```
+- **`.rpm`** : Fedora, Mageia, openSUSE… En ligne de commande :
+  ```
+  sudo dnf install ./editeur-pdf-avance-X.Y.Z-1.x86_64.rpm
+  ```
+
+Mise à jour : l'éditeur annonce les nouvelles versions et ouvre leur page ; installez le nouveau paquet par-dessus l'ancien. Désinstallation : avec la logithèque, ou `sudo apt remove editeur-pdf-avance` / `sudo dnf remove editeur-pdf-avance`. Les paquets ne sont pas signés (il n'y a pas de dépôt) : vérifiez leur empreinte comme pour l'AppImage.
+
+Testés par l'auteur : `.deb` sur Debian 13, Kubuntu 26.04 et Linux Mint 22.3 ; `.rpm` sur Fedora 45 et Mageia 10.
 
 ## Premier lancement
 

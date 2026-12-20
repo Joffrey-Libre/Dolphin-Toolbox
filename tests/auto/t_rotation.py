@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # Rotation libre des signatures / images : poignée ronde, calage, hit-test, redimensionnement, rendu
 import os, sys, tempfile, math
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

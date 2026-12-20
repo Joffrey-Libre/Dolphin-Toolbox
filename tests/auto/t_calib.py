@@ -1,9 +1,11 @@
 import os as _o, tempfile as _t; DATA=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"data"); TMP=_t.gettempdir()
-import os, sys, math, random, time
+import os
+import sys
+import random
+import time
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
-from PyQt6.QtGui import QGuiApplication, QImage, QColor, QPainter, QTransform
-from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QGuiApplication, QImage, QColor, QPainter
 app=QGuiApplication([]); import printer_calibration as pc
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 W=(235,232,214); K=(25,25,36); GAM=(1.25,1.1,0.9)

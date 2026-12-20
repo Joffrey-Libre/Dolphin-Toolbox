@@ -1,5 +1,8 @@
 """Annuler la première question de « PDF vers ODT » ne doit rien créer ; valider la mise en page convertit."""
-import os, subprocess, tempfile, shutil, stat
+import os
+import subprocess
+import tempfile
+import shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "..", "scripts", "convert_pdf_to_odt.sh")
 DATA = os.path.join(HERE, "data")

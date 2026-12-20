@@ -1,0 +1,6 @@
+[
+ "Close\ndocument",
+ "Closes this document without quitting the editor (Ctrl+W): the grid empties, ready for a new document. Asks for confirmation only if the work has not been saved.",
+ "Add\npages",
+ "Adds the pages of another file (PDF, image, docx, odt, txt document…) after the open document.<br>To work on another document on its own, close this one first."
+]

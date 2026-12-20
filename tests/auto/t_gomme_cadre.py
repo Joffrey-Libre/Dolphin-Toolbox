@@ -1,6 +1,8 @@
-import os as _o, tempfile as _t
+import os as _o
 # Gommer une zone collée à des traits de cadre (formulaire : constat, cases) : la zone prend la couleur du PAPIER, pas celle du trait ni de l'encre voisine
-import os, sys, tempfile, time
+import os
+import sys
+import time
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 from PyQt6.QtWidgets import QApplication

@@ -752,7 +752,7 @@ def current_style():
 
 # ─── Icônes de la barre d'outils (traits fins, teintés selon le thème) ───
 ICON_SVGS = {
-    "new": '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
+    "close": '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 12l5 5M15 12l-5 5"/>',
     "add": '<path d="M12 5v14M5 12h14"/>',
     "scan": '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/>',
     "merge": '<rect x="4" y="3" width="9" height="12" rx="1.5"/><rect x="11" y="9" width="9" height="12" rx="1.5"/>',
@@ -792,7 +792,7 @@ ICON_SVGS = {
     "translate": '<path d="M3 5h9M7.5 3v2M5 5c1 4 3 6 6 8M11 5c-1 4-3 6-7 8"/><path d="M13 21l4-10 4 10M14.5 18h5"/>',
 }
 ICON_THEME_NAMES = {
-    "new": "document-new", "add": "list-add", "scan": "scanner", "merge": "edit-copy",
+    "close": "document-close", "add": "list-add", "scan": "scanner", "merge": "edit-copy",
     "all": "edit-select-all", "none": "edit-select-none", "del": "edit-delete",
     "pdf": "document-save", "view": "view-preview", "magic": "tools-wizard",
     "finish": "format-list-ordered", "lock": "object-locked", "form": "document-edit", "brush": "draw-brush",
@@ -822,5 +822,5 @@ def tool_icon(name, color_hex, size=28):
     return QIcon.fromTheme(ICON_THEME_NAMES.get(name, ""))
 
 
-APP_VERSION = "0.13.231"
+APP_VERSION = "0.13.232"
 APP_VERSION = projet.VERSION_EDITION or APP_VERSION     # AppImage : sa propre numérotation (0.1.x), donnée par son projet.py

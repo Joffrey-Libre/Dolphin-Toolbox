@@ -187,7 +187,7 @@ def main():
         if not os.path.exists(os.path.join(u, "lib", lib)):
             sys.exit(f"ERREUR : {lib} n'est pas dans l'AppImage (installer le paquet libxcb-cursor0 dans l'environnement de construction)")
     # --- lanceur
-    shutil.copy2(os.path.join(RACINE, "AppRun.modele"), os.path.join(APPDIR, "AppRun")); os.chmod(os.path.join(APPDIR, "AppRun"), 0o755)
+    shutil.copy2(os.path.join(SRC, "AppRun.modele"), os.path.join(APPDIR, "AppRun")); os.chmod(os.path.join(APPDIR, "AppRun"), 0o755)
     sortie = os.path.join(RACINE, f"Editeur-PDF-avance-{VERSION}-x86_64.AppImage")
     env = dict(os.environ, ARCH="x86_64")
     sh([os.path.join(RACINE, "outils", "appimagetool"), "--appimage-extract-and-run", "-n", "--comp", "zstd", "--mksquashfs-opt", "-Xcompression-level", "--mksquashfs-opt", "19", APPDIR, sortie], env=env)

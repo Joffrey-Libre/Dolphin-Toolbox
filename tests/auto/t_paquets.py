@@ -15,7 +15,7 @@ r = tempfile.mkdtemp(); t = tempfile.mkdtemp()
 conf = open(P.configuration("0.1.25", r, t, "deb"), encoding="utf-8").read()
 ok('version: "0.1.25"' in conf and "dst: /opt/editeur-pdf-avance" in conf and "dst: /usr/bin/editeur-pdf-avance" in conf
    and "/usr/share/applications/editeur-pdf-avance.desktop" in conf, "configuration : contenu dans /opt, lanceur, raccourci du menu")
-ok("  - sane-utils" in conf and "  - libreoffice-writer" in conf, ".deb : LibreOffice, SANE et CUPS recommandés")
+ok("  - sane-utils" in conf and "libreoffice" not in conf, ".deb : SANE et CUPS recommandés ; pas LibreOffice (déjà installé autrement chez beaucoup)")
 ok("  - sane-backends" in open(P.configuration("0.1.25", r, t, "rpm"), encoding="utf-8").read(), ".rpm : noms des paquets Fedora")
 ok(P.version_de("/x/Editeur-PDF-avance-0.1.25-x86_64.AppImage") == "0.1.25", "version lue dans le nom de l'AppImage")
 # mise à jour : en paquet, page de la version
@@ -45,6 +45,14 @@ ok("<pkgname>editeur-pdf-avance</pkgname>" in fiche and '<icon type="stock">edit
 ok("  postinstall: " in conf and "  postremove: " in conf and "appstreamcli refresh-cache --force" in P.SCRIPT_INDEX
    and P.SCRIPT_INDEX.rstrip().endswith("exit 0"), "index des logithèques remis à jour à l'installation et à la suppression")
 ok("  - pkexec | policykit-1" in conf, ".deb : pkexec recommandé (fenêtre d'autorisation du système)")
+dn = tempfile.mkdtemp()
+open(dn + "/CHANGELOG.md", "w", encoding="utf-8").write("# H\n\n## 0.1.30\n\n- Bouton A & <b>.\n- Button A & <b>.\n\n## 0.1.29\n\n- Vieux.\n- Old.\n\n## 0.1.28\n\n- Publié.\n- Published.\n")
+open(dn + "/CHANGELOG-paquets.md", "w", encoding="utf-8").write("# P\n\n## 0.1.30\n\n- Raccourci.\n- Shortcut.\n")
+ok(P.notes_de_version("0.1.30", dn) == (["Bouton A & <b>.", "Raccourci."], ["Button A & <b>.", "Shortcut."]), "notes : section de la version (éditeur + paquets)")
+ok(P.notes_de_version("0.1.30", dn, "0.1.28")[1] == ["Button A & <b>.", "Old.", "Shortcut."], "notes : tout depuis la dernière version publiée")
+fn = P.fiche_appstream("0.1.30", dn)
+ok("<li>Button A &amp; &lt;b&gt;.</li>" in fn and '<li xml:lang="fr">Raccourci.</li>' in fn, "fiche : notes de version (échappées) sous le numéro de version")
+ok("<description>" not in P.fiche_appstream("9.9.9", dn).split("<releases>")[1], "fiche : pas de notes si la version n'est pas dans le journal")
 import shutil as _sh, subprocess as _sp
 if _sh.which("appstreamcli"):
     f = os.path.join(t, P.IDENT + ".metainfo.xml"); open(f, "w", encoding="utf-8").write(fiche)

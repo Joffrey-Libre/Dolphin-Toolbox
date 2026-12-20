@@ -1,10 +1,10 @@
-import os as _o, tempfile as _t
+import os as _o
 # Gommer par-dessus un texte posé : un seul Ctrl+Z redonne le texte modifiable ; taille de police réglable dans « Modifier le texte »
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtCore import QPointF, QRectF
 from PyQt6.QtGui import QImage, QColor
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m, pdf_annot, pdf_ui

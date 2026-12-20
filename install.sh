@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.231
+# VERSION 0.13.232
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -892,6 +892,8 @@ install_dolphin_convert() {
     cp "$SCRIPT_DIR/scripts/pdf_accounts.py" "$INSTALL_HOME/scripts/dolphin/pdf_accounts.py"
     cp "$SCRIPT_DIR/scripts/projet.py" "$INSTALL_HOME/scripts/dolphin/projet.py"
     cp "$SCRIPT_DIR/scripts/signalement.py" "$INSTALL_HOME/scripts/dolphin/signalement.py"
+    cp "$SCRIPT_DIR/scripts/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.py"
+    cp "$SCRIPT_DIR/scripts/nouveautes.png" "$SCRIPT_DIR/scripts/nouveautes_en.png" "$INSTALL_HOME/scripts/dolphin/"
     cp "$SCRIPT_DIR/scripts/miseajour.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
     cp "$SCRIPT_DIR/scripts/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
     cp "$SCRIPT_DIR/scripts/office.py" "$INSTALL_HOME/scripts/dolphin/office.py"
@@ -1767,6 +1769,8 @@ install_pdf_page_picker() {
     cp "$SCRIPT_DIR/scripts/pdf_accounts.py" "$INSTALL_HOME/scripts/dolphin/pdf_accounts.py"
     cp "$SCRIPT_DIR/scripts/projet.py" "$INSTALL_HOME/scripts/dolphin/projet.py"
     cp "$SCRIPT_DIR/scripts/signalement.py" "$INSTALL_HOME/scripts/dolphin/signalement.py"
+    cp "$SCRIPT_DIR/scripts/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.py"
+    cp "$SCRIPT_DIR/scripts/nouveautes.png" "$SCRIPT_DIR/scripts/nouveautes_en.png" "$INSTALL_HOME/scripts/dolphin/"
     cp "$SCRIPT_DIR/scripts/miseajour.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
     cp "$SCRIPT_DIR/scripts/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
     cp "$SCRIPT_DIR/scripts/office.py" "$INSTALL_HOME/scripts/dolphin/office.py"
@@ -2696,6 +2700,7 @@ uninstall_pdf_page_picker() {
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_import.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_accounts.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/projet.py" "$INSTALL_HOME/scripts/dolphin/signalement.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
+    rm -f "$INSTALL_HOME/scripts/dolphin/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.png" "$INSTALL_HOME/scripts/dolphin/nouveautes_en.png"
     rm -f "$INSTALL_HOME/scripts/dolphin/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/office.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_viewer_ia.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_texte.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_gomme.py" "$INSTALL_HOME/scripts/dolphin/pdf_lot.py" "$INSTALL_HOME/scripts/dolphin/pdf_envoi.py" "$INSTALL_HOME/scripts/dolphin/pdf_ordre.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_print.py"

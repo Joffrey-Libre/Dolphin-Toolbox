@@ -1,5 +1,11 @@
 """Éditeur seul (AppImage) : annonce de mise à jour + téléchargement vérifié (empreinte SHA-256 obligatoire), sans rien remplacer."""
-import hashlib, http.server, io, json, os, sys, tempfile, threading, time
+import hashlib
+import http.server
+import os
+import sys
+import tempfile
+import threading
+import time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; HOME = tempfile.mkdtemp(); os.environ["HOME"] = HOME
 ICI = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(ICI, "..", "..", "scripts"); sys.path.insert(0, S)
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)

@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # « Copier la zone » + « Coller » : une partie d'une page est copiée comme image, puis posée sur une autre page (redimensionnable)
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

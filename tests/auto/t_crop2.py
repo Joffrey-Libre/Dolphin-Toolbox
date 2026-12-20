@@ -18,8 +18,7 @@ seen={}
 def ex(self):
     if self.windowTitle()=="Rogner la page":
         sp=self.findChildren(QDoubleSpinBox); seen["vals"]=[s.value() for s in sp]
-        from PyQt6.QtCore import QPoint, QPointF
-        from PyQt6.QtGui import QMouseEvent
+        from PyQt6.QtCore import QPoint
         from PyQt6.QtTest import QTest as QT
         pv=[w_ for w_ in self.findChildren(m.CropPreview)][0]; self.show(); QT.qWait(200)
         r=pv._screen_frame(); seen["frame0"]=(r.x(),r.y(),r.width(),r.height())

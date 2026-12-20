@@ -21,7 +21,7 @@ w.refresh_order_list(); QTest.qWait(300)
 def order_color():
     it=w.order_list.item(0); pm=it.icon().pixmap(100,130).toImage(); c=pm.pixelColor(pm.width()//2,pm.height()//2); return c.red(),c.blue()
 print("avant",order_color())
-w.start_new()
+w.has_unsaved_work = lambda: False; w.close_document()
 os.environ["FAKE_IMG"]="/tmp/scanB.png"
 w.perform_scan("hpaio:/net/X","Color",300,"T"); QTest.qWait(800)
 for c in w.cards.values(): c.checkbox.setChecked(True)

@@ -2,7 +2,7 @@ import os as _o, tempfile as _t; DATA=_o.path.join(_o.path.dirname(_o.path.abspa
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtTest import QTest
@@ -40,7 +40,6 @@ ok(v.btn_form is not None,"bouton Formulaire dans la visionneuse")
 ok(w.form_source_for(eid) is not None and w.form_source_for(eid).endswith(".pdf"),"source du formulaire trouvée : "+str(w.form_source_for(eid)))
 called={}
 w.open_form_dialog=lambda src=None,page=None:called.update(src=src,page=page)
-from PyQt6.QtCore import QTimer
 v.open_form(); QTest.qWait(300); ok(called.get("src") is not None and not v.isVisible(),"bouton : formulaire ouvert sur "+str(called.get("src"))+" page "+str(called.get("page")))
 # clic droit vignette : entrée présente
 import inspect; ok("Remplir comme formulaire" in inspect.getsource(m.PdfPagePickerWindow.card_menu),"entrée dans le clic droit")

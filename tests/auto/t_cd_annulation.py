@@ -1,6 +1,9 @@
 import os as _o, tempfile as _t
 # Annulation fiable : programmes silencieux, qui ignorent SIGTERM, ou lents. Rien ne doit rester en route.
-import os, sys, time, threading, signal, shutil
+import os
+import sys
+import time
+import threading
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; HOME = _t.mkdtemp(); os.environ["HOME"] = HOME
 sys.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "..", "..", "scripts"))
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)

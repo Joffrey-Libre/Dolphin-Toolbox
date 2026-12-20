@@ -74,7 +74,9 @@ lo() {
 }
 
 dlg() {
-    if [ -z "$DOLPHIN_SANS_KDE" ] && command -v kdialog >/dev/null 2>&1; then kdialog "$@"; return; fi
+    # Depuis l'éditeur seul (AppImage ou paquet), jamais kdialog : lancé avec les bibliothèques Qt de l'éditeur, le kdialog
+    # du système ne démarre pas et son échec ressemblait à « Annuler » (la conversion s'arrêtait sans rien dire, vu sur Mageia).
+    if [ -z "$DOLPHIN_SANS_KDE" ] && [ -z "${APPDIR_EDITEUR:-}" ] && command -v kdialog >/dev/null 2>&1; then kdialog "$@"; return; fi
     for d in "$(dirname "$0")" "$HOME/Logiciels/dolphin-scripts/scripts"; do
         [ -f "$d/qtdialog.py" ] && { python3 "$d/qtdialog.py" "$@"; return; }
     done

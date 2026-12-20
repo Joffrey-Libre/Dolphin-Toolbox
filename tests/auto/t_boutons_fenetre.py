@@ -1,5 +1,5 @@
 """Les grandes fenêtres demandent les boutons Réduire / Agrandir : hors de KDE (Cinnamon, GNOME…), sans cela il n'y a que la croix."""
-import os, re
+import os
 ICI = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(ICI, "..", "..", "scripts")
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
 for f, classes in (("pdf_page_picker.py", ["PdfPagePickerWindow"]), ("pdf_viewer.py", ["PageViewer"]), ("pdf_forms_ui.py", ["FormDialog"]),

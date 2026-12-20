@@ -1,5 +1,10 @@
 """Attente de la fenêtre d'autorisation du système : Annuler, Réessayer et « Saisir le mot de passe ici » doivent fonctionner."""
-import os, re, subprocess, sys, tempfile, stat, time
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
 ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.abspath(os.path.join(ICI, "..", ".."))
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
 inst = open(os.path.join(RACINE, "install.sh"), encoding="utf-8").read()

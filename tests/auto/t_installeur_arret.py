@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Fermer l'assistant PENDANT l'installation : confirmation, puis arrêt de install.sh et de ses commandes en cours."""
-import os, sys, re, subprocess, tempfile, time
+import os
+import re
+import subprocess
+import tempfile
+import time
 ICI = os.path.dirname(os.path.abspath(__file__)); R = os.path.abspath(os.path.join(ICI, "..", ".."))
 def ok(c, m):
     print(("OK   " if c else "ÉCHEC ") + m)

@@ -1,6 +1,8 @@
 """Les gros fichiers de l'éditeur ne gardent plus d'imports inutilisés (liste recopiée à chaque découpage), et rien n'est
 appelé sans être défini. Les imports « sondes » placés dans un try (PyMuPDF, QtSvg, QtPrintSupport) sont permis."""
-import os, re, subprocess, sys
+import os
+import subprocess
+import sys
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts")
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
 FILES = ["pdf_page_picker", "pdf_viewer", "pdf_dialogs", "pdf_finish", "pdf_scan_ui", "pdf_print_ui", "pdf_calib_ui", "pdf_create", "pdf_import", "pdf_accounts", "file_rights", "file_crypt", "cd_rip", "cd_burn"]

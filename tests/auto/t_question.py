@@ -1,10 +1,11 @@
 import os as _o, tempfile as _t; DATA=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"data"); TMP=_t.gettempdir()
 # Question libre sur le document (fenêtre du résumé) : reformulation, passages retrouvés, citations revérifiées, interface.
-import os, sys, tempfile, re
+import os
+import sys
+import tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 from PyQt6.QtWidgets import QApplication
-from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_ai, pdf_ai_review
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
 pages=[(1,"Le contrat est souscrit par la banque X. Vos garanties prennent effet le 14/08/2026."),

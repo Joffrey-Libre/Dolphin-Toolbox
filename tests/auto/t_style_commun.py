@@ -6,7 +6,7 @@ os.environ["QT_QPA_PLATFORM"]="offscreen"; HOME=_t.mkdtemp(); os.environ["HOME"]
 RACINE=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..")
 sys.path.insert(0,_o.path.join(RACINE,"scripts"))
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)
-from PyQt6.QtWidgets import QApplication, QDialog, QPushButton, QVBoxLayout, QDialogButtonBox, QLabel
+from PyQt6.QtWidgets import QApplication, QDialog, QPushButton, QVBoxLayout
 from PyQt6.QtGui import QPalette, QColor
 import outils_commun as oc
 app=QApplication([])

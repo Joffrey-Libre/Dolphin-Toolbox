@@ -4,7 +4,9 @@ import hashlib, http.server, io, os, sys, tempfile, threading, urllib.request, z
 os.environ["QT_QPA_PLATFORM"] = "offscreen"; HOME = tempfile.mkdtemp(); os.environ["HOME"] = HOME
 ICI = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(ICI, "..", "..", "scripts"); sys.path.insert(0, S)
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)
-import proposition_boite as P, composants, miseajour, projet
+import proposition_boite as P
+import miseajour
+import projet
 
 # --- conditions
 def os_release(contenu):

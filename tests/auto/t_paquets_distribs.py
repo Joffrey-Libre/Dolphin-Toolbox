@@ -1,6 +1,8 @@
 """Noms de paquets des deux nouveaux outils (droits, chiffrement) selon la distribution : Fedora, Debian/Ubuntu, Mageia.
 Un nom faux ferait échouer toute l'installation ; les paquets facultatifs absents doivent être ignorés, pas bloquer."""
-import os, subprocess, tempfile, stat
+import os
+import subprocess
+import tempfile
 ICI = os.path.dirname(os.path.abspath(__file__))
 INSTALL = os.path.join(ICI, "..", "..", "install.sh")
 ok = lambda c, t: print(("OK  " if c else "ÉCHEC"), t)

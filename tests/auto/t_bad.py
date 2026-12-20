@@ -2,7 +2,7 @@ import os as _o, tempfile as _t; DATA=_o.path.join(_o.path.dirname(_o.path.abspa
 import os, sys, json, threading, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["DOLPHIN_AI"]="1"
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts")); os.environ["HOME"]=tempfile.mkdtemp()
-from PyQt6.QtWidgets import QApplication, QMessageBox, QDialog
+from PyQt6.QtWidgets import QApplication, QMessageBox
 from PyQt6.QtTest import QTest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 app=QApplication([]); import pdf_page_picker as m, pdf_ai, pdf_ai_review as rv

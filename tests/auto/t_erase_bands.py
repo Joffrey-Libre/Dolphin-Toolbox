@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts")); os.environ["HOME"]=tempfile.mkdtemp()

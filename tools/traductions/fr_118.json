@@ -1,0 +1,6 @@
+[
+ "Fermer le\ndocument",
+ "Ferme ce document sans quitter l'éditeur (Ctrl+W) : la grille se vide, prête pour un nouveau document. Demande confirmation seulement si le travail n'a pas été enregistré.",
+ "Ajouter\ndes pages",
+ "Ajoute les pages d'un autre fichier (PDF, image, document docx, odt, txt…) à la suite du document ouvert.<br>Pour travailler sur un autre document seul, fermez d'abord celui-ci."
+]

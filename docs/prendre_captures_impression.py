@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Captures du volet d'impression (aperçu), de l'étalonnage (mire déjà numérisée) et des petites fenêtres de scan (pages FICTIVES).
 Usage : python3 prendre_captures_impression.py [dossier]"""
-import os, sys, tempfile, random
+import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ICI, "captures")
@@ -49,7 +49,7 @@ QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fichier, ""))
 pp.send_with_lp = lambda *a, **k: (True, "")
 etat = {"n": 0}
 def faux_exec(self):
-    etat["n"] += 1; titre = self.windowText = self.text()
+    etat["n"] += 1; self.windowText = self.text()
     if etat["n"] == 1:
         photo(self, "36-etalonnage-mire-deja-numerisee")
         [b for b in self.buttons() if b.text().startswith(("J'ai déjà", "I already"))][0].click()

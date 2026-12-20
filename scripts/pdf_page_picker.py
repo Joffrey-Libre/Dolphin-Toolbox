@@ -103,6 +103,7 @@ except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
     print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import nouveautes
 import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
@@ -211,6 +212,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
         self.setAcceptDrops(True)      # on peut déposer des fichiers (Dolphin…) dans la fenêtre : ils sont importés
         self.pdf_path = pdf_path
+        self._relais = []              # fenêtres du démarrage gardées ouvertes (voir _relayer)
         # Fichiers à importer dès l'ouverture (lancement avec plusieurs
         # fichiers) : la fenêtre démarre alors à vide, puis les importe
         # tous dans l'ordre reçu.
@@ -325,7 +327,6 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
     def load_and_show(self):
         """Prépare les pages (réparation et miniatures), construit la fenêtre et l'affiche.
         Gère aussi les deux autres départs : assemblage de plusieurs fichiers, et document vide."""
-        self._relais = []
         try:
             self._preparer_et_afficher()
         finally:
@@ -571,16 +572,13 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         tb_outer.addLayout(tb2)
 
         tb.addWidget(self._tool_button(
-            "Nouveau", "new", self.start_new,
-            "Vide entièrement la grille pour repartir de zéro, sans "
-            "fermer la fenêtre. Demande confirmation avant d'effacer "
-            "le travail en cours."))
+            "Fermer le\ndocument", "close", self.close_document,
+            "Ferme ce document sans quitter l'éditeur (Ctrl+W) : la grille se vide, prête pour un nouveau document. "
+            "Demande confirmation seulement si le travail n'a pas été enregistré."))
         tb.addWidget(self._tool_button(
-            "Ajouter", "add", self.import_files,
-            "Importe des pages depuis un autre fichier : PDF, image "
-            "(jpg, png...), ou document (docx, odt, txt - converti "
-            "automatiquement en PDF).<br>Les pages ajoutées apparaissent "
-            "dans la grille, mélangées avec celles du PDF d'origine."))
+            "Ajouter\ndes pages", "add", self.import_files,
+            "Ajoute les pages d'un autre fichier (PDF, image, document docx, odt, txt…) à la suite du document "
+            "ouvert.<br>Pour travailler sur un autre document seul, fermez d'abord celui-ci."))
         tb.addSpacing(2)
         tb.addWidget(self._separator())
         tb.addSpacing(2)
@@ -916,7 +914,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.grid_hint = QLabel(
             "Aucune page pour l'instant.\n\nGlissez des fichiers ici depuis Dolphin,\n"
             "ou copiez-les dans Dolphin (ou une capture d'écran) puis Ctrl + V,\n"
-            "ou utilisez « Ajouter » / « Scanner » en haut.\n\n(Clic droit ici : Ajouter ou Coller)", grid_container)
+            "ou utilisez « Ajouter des pages » / « Scanner » en haut.\n\n(Clic droit ici : ajouter ou coller des fichiers)", grid_container)
         self.grid_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.grid_hint.setWordWrap(True)
         self.grid_hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -1091,15 +1089,10 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         about_btn.clicked.connect(self.show_about)
         st.addWidget(about_btn)
         about_btn.setProperty("role", "about")
-        close_doc_btn = QPushButton("Fermer le document")
-        set_tooltip(close_doc_btn, "Ferme ce document sans quitter l'éditeur (Ctrl+W) : la grille se vide, prête pour "
-                                   "ajouter, numériser ou glisser d'autres fichiers.")
-        close_doc_btn.clicked.connect(self.close_document)
-        st.addWidget(close_doc_btn)
-        cancel_btn = QPushButton("Annuler")
-        set_tooltip(cancel_btn, "Quitte l'éditeur (propose d'abord d'enregistrer si besoin).")
-        cancel_btn.clicked.connect(self.reject)
-        st.addWidget(cancel_btn)
+        quit_btn = QPushButton("Quitter")
+        set_tooltip(quit_btn, "Quitte l'éditeur (propose d'abord d'enregistrer si besoin).")
+        quit_btn.clicked.connect(self.reject)
+        st.addWidget(quit_btn)
         layout.addWidget(status)
 
         self.normalize_checkbox.stateChanged.connect(lambda _s: self.update_status())
@@ -2026,30 +2019,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.refresh_order_list()
         self.update_subheader()
 
-    def start_new(self):
-        """Bouton « Nouveau » : vide la grille pour un nouveau document (après confirmation)."""
-        if self.page_entries:
-            confirm = QMessageBox.question(
-                self, "Nouveau",
-                "Vider la grille pour repartir de zéro ?\n"
-                "Le travail en cours (pages, ordre, réglages) sera perdu.",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No
-            )
-            if confirm != QMessageBox.StandardButton.Yes:
-                return
-
-        # Demande un nom de travail plutôt que de garder "nouveau-document"
-        # figé - une simple validation (Entrée) sans rien taper garde ce
-        # nom par défaut, qui reste pré-rempli dans le champ.
-        name, ok = ask_text(self, "Nouveau document", "Nom du document :", text=NOM_DEFAUT)
-        if not ok:
-            return
-        name = name.strip().removesuffix(".pdf").replace("/", "-") or NOM_DEFAUT
-        self._vider_grille(name, os.path.expanduser("~"))
-
     def _vider_grille(self, name, dossier):
-        """Grille vide pour un nouveau document nommé `name` (dans `dossier`) : commun à « Nouveau » et « Fermer le document »."""
+        """Grille vide pour un nouveau document nommé `name` (dans `dossier`), après « Fermer le document »."""
         self.page_entries = {}
         self.cards = {}
         self.grid_order = []
@@ -2238,6 +2209,7 @@ def main():
         print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
         sys.exit(2)
 
+    utilise_avant = nouveautes.deja_utilise()       # à demander avant que ce lancement crée ses propres fichiers
     app = QApplication(sys.argv)
     apply_theme_mode(app, load_theme_mode())
 
@@ -2249,6 +2221,11 @@ def main():
             composants.verifier_au_demarrage()
         except Exception:
             log_error(*sys.exc_info())
+
+    try:                    # après une mise à jour : « Ce qui change », une seule fois (rien pour une première utilisation)
+        nouveautes.au_demarrage(utilise_avant)
+    except Exception:
+        log_error(*sys.exc_info())
 
     # Filet de sécurité : Qt6 refuse par défaut de décoder une image
     # dont la mémoire nécessaire dépasse ~256 Mo (protection anti

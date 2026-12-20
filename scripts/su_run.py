@@ -24,7 +24,7 @@ def main():
                 os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             else:
                 os.environ["PATH"] += ":/usr/sbin:/sbin"
-            for k in ("PYTHONHOME", "PYTHONPATH", "QT_PLUGIN_PATH", "TESSDATA_PREFIX", "GS_LIB"):
+            for k in ("PYTHONHOME", "PYTHONPATH", "QT_PLUGIN_PATH", "TESSDATA_PREFIX", "GS_LIB", "GS_OPTIONS"):
                 os.environ.pop(k, None)
         os.execvp("su", ["su", "-c", cmd, "root"])
     sent = False

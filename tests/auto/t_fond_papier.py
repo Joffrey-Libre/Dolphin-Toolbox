@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # « Couleur du fond » : Conserver / Uniformiser / Blanc (fenêtre Transparence et fond des pages)
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

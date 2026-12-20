@@ -3,8 +3,7 @@ import os as _o, sys
 import os
 os.environ["QT_QPA_PLATFORM"]="offscreen"
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
-from PyQt6.QtGui import QGuiApplication, QImage, QPainter, QColor, QFont, QTransform
-from PyQt6.QtCore import QPointF
+from PyQt6.QtGui import QGuiApplication, QImage, QPainter, QColor, QFont
 app=QGuiApplication([]); import pdf_page_picker as m
 from pdf_scanclean import scan_edge_rect
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)

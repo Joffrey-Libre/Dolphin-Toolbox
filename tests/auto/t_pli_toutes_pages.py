@@ -5,7 +5,7 @@ os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
 sys.path.insert(0,_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),"..","..","scripts"))
 from PyQt6.QtWidgets import QApplication, QMessageBox
 from PyQt6.QtGui import QImage, QPainter, QColor, QFont, QPen
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import QRectF
 from PyQt6.QtTest import QTest
 app=QApplication([]); import pdf_page_picker as m
 ok=lambda c,t:print(("OK  " if c else "ÉCHEC"),t)

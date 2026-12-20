@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # Surligneur rectangle : un clic-glissé pose un aplat fluo droit, le texte dessous reste lisible ; sélectionnable, annulable
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()

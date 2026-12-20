@@ -1,4 +1,4 @@
-import os as _o, tempfile as _t
+import os as _o
 # « Nettoyer et rogner » : case « Garder la couleur du papier » (netteté sans blanchir le fond)
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"]="offscreen"; os.environ["HOME"]=tempfile.mkdtemp()
