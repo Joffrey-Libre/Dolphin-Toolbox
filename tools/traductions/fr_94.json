@@ -12,8 +12,6 @@
  "Prépare un rapport (versions, système, erreurs) que vous pouvez relire avant de l'envoyer. Rien n'est envoyé sans votre accord.",
  "Rechercher une mise à jour",
  "Vérifie sur GitHub si une version plus récente est publiée. Rien n'est installé sans votre accord.",
- "Vérifier une fois par semaine",
- "Au plus une vérification par semaine, discrète. Décochez pour ne plus jamais en faire.",
  "♥ Soutenir le projet (facultatif)",
  "Le logiciel est libre et gratuit, toutes les fonctions restent disponibles. Si vous le souhaitez, vous pouvez soutenir son auteur : c'est entièrement facultatif.",
  "Vous avez la version la plus récente (ou la vérification est impossible : êtes-vous connecté à Internet ?).",

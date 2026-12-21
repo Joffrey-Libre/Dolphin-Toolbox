@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.232
+# VERSION 0.13.234
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -90,6 +90,77 @@ safe_log_file() {
     printf '%s' "$p"
 }
 
+# Boîtes de dialogue kdialog traduites : textes passés par le catalogue (scripts/i18n.py --kd) et boutons (Oui/Non…)
+# d'après LANGUAGE. La langue est relue à chaque appel (variable DOLPHIN_LANG, choix mémorisé, puis langue du système),
+# donc même les premières fenêtres suivent la langue du système. Sans effet en français ; en cas d'échec, texte français.
+if command -v kdialog >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/scripts/i18n.py" ]; then
+    KDIALOG_BIN="$(command -v kdialog)"
+    kdialog() {
+        local _args=() _l
+        _l=$(python3 "$SCRIPT_DIR/scripts/i18n.py" --lang 2>/dev/null)
+        if [ "$_l" = "en" ]; then
+            mapfile -d '' -t _args < <(python3 "$SCRIPT_DIR/scripts/i18n.py" --kd "$@" 2>/dev/null)
+            [ "${#_args[@]}" -eq "$#" ] || _args=("$@")
+            LANGUAGE=en LC_MESSAGES=C "$KDIALOG_BIN" "${_args[@]}"
+        else
+            "$KDIALOG_BIN" "$@"
+        fi
+    }
+fi
+
+# Cherche qdbus (nom variable selon la distribution) : sert à piloter la barre de progression kdialog.
+find_qdbus() {
+    local candidate
+    QDBUS_CMD=""
+    for candidate in qdbus6 qdbus-qt6 qdbus; do
+        if command -v "$candidate" &> /dev/null; then
+            QDBUS_CMD="$candidate"
+            break
+        fi
+    done
+}
+
+# Téléchargement de la mise à jour avec une barre de progression (kdialog, bouton Annuler). Pas de durée maximale fixe :
+# curl abandonne seulement si le débit reste sous 1 Ko/s pendant une minute (connexion coupée ou bloquée).
+# $1 = adresse, $2 = fichier de destination. Code de retour : 0 = fichier complet, 2 = annulé, autre = échec.
+telecharger_avec_progression() {
+    local url="$1" dest="$2" total ref service chemin pid taille pct rc modele texte
+    total=$(curl -fsSIL --max-time 20 "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="content-length:"{n=$2} END{print n+0}')
+    curl -fsSL --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$url" -o "$dest" 2>/dev/null &
+    pid=$!
+    find_qdbus
+    ref=""
+    if [ -n "$QDBUS_CMD" ] && command -v kdialog >/dev/null 2>&1; then
+        ref=$(kdialog --title "Mise à jour" --progressbar "Téléchargement de la mise à jour…" 100 2>/dev/null)
+        modele=$(python3 "$SCRIPT_DIR/scripts/i18n.py" --kd "Téléchargement de la mise à jour… {} Mo sur {} Mo" 2>/dev/null | tr -d '\0')
+        case "$modele" in *"{}"*"{}"*) ;; *) modele="Téléchargement de la mise à jour… {} Mo sur {} Mo" ;; esac
+    fi
+    if [ -n "$ref" ]; then
+        service=${ref%% *}; chemin=${ref#* }
+        "$QDBUS_CMD" "$service" "$chemin" showCancelButton true >/dev/null 2>&1
+        while kill -0 "$pid" 2>/dev/null; do
+            if [ "$("$QDBUS_CMD" "$service" "$chemin" wasCancelled 2>/dev/null)" = "true" ]; then
+                kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+                "$QDBUS_CMD" "$service" "$chemin" close >/dev/null 2>&1
+                return 2
+            fi
+            taille=$(stat -c %s "$dest" 2>/dev/null || echo 0)
+            if [ "${total:-0}" -gt 0 ]; then
+                pct=$(( taille * 100 / total )); [ "$pct" -gt 99 ] && pct=99
+                "$QDBUS_CMD" "$service" "$chemin" Set "" value "$pct" >/dev/null 2>&1
+                texte=${modele/"{}"/$(( taille / 1048576 ))}
+                "$QDBUS_CMD" "$service" "$chemin" setLabelText "${texte/"{}"/$(( total / 1048576 ))}" >/dev/null 2>&1
+            fi
+            sleep 0.5
+        done
+        wait "$pid"; rc=$?
+        "$QDBUS_CMD" "$service" "$chemin" close >/dev/null 2>&1
+        return $rc
+    fi
+    command -v kdialog >/dev/null 2>&1 && kdialog --passivepopup "Téléchargement de la mise à jour en cours…" 6 >/dev/null 2>&1 &
+    wait "$pid"
+}
+
 # Mode « Mise à jour » (lancé par l'éditeur après accord de la personne) : télécharge la dernière version publiée
 # sur GitHub, puis relance l'installeur de cette version. Les réglages (~/.config) ne sont jamais touchés.
 if [ "${1:-}" = "--mise-a-jour" ]; then
@@ -100,13 +171,17 @@ if [ "${1:-}" = "--mise-a-jour" ]; then
     fi
     case "$_ref" in *[!A-Za-z0-9._-]*|"") _ref="" ;; esac       # étiquette de version : lettres, chiffres, point, tiret seulement
     _tmp=$(mktemp -d)
-    command -v kdialog >/dev/null 2>&1 && kdialog --passivepopup "Téléchargement de la mise à jour en cours…" 6 >/dev/null 2>&1 &
     if [ -n "$_depot" ] && [ -n "$_ref" ]; then
         # Archive de la version publiée + son empreinte SHA-256 (publiées ensemble). Depuis la 0.13.211 l'empreinte est
         # obligatoire : sans elle, ou si elle ne correspond pas, rien n'est installé (aucun repli sur une archive non vérifiée).
         _nomzip="Boite-a-outils-Dolphin-${_ref#v}.zip"
         _base="https://github.com/$_depot/releases/download/$_ref"
-        if curl -fsSL --max-time 180 "$_base/$_nomzip" -o "$_tmp/maj.zip" 2>/dev/null; then
+        telecharger_avec_progression "$_base/$_nomzip" "$_tmp/maj.zip"; _rc=$?
+        if [ "$_rc" = 2 ]; then                               # « Annuler » pendant le téléchargement : rien n'est installé
+            rm -rf "$_tmp"
+            exit 0
+        fi
+        if [ "$_rc" = 0 ]; then
             _attendu=""
             if curl -fsSL --max-time 30 "$_base/$_nomzip.sha256" -o "$_tmp/maj.sha256" 2>/dev/null; then
                 _attendu=$(awk 'NR==1{print $1}' "$_tmp/maj.sha256" | tr 'A-F' 'a-f')
@@ -344,18 +419,6 @@ require_kdialog() {
     fi
 }
 
-# Cherche qdbus (nom variable selon la distribution) : sert à piloter la barre de progression kdialog.
-find_qdbus() {
-    local candidate
-    QDBUS_CMD=""
-    for candidate in qdbus6 qdbus-qt6 qdbus; do
-        if command -v "$candidate" &> /dev/null; then
-            QDBUS_CMD="$candidate"
-            break
-        fi
-    done
-}
-
 # Demande le mot de passe administrateur (fenêtre kdialog) et le vérifie.
 # $1 = « l'installation » / « la désinstallation » ; $2 = « Installation » / « Désinstallation » (messages d'annulation).
 ask_admin_password() {
@@ -387,23 +450,6 @@ ask_admin_password() {
 
 require_kdialog
 
-# Boîtes de dialogue kdialog traduites : textes passés par le catalogue (scripts/i18n.py --kd) et boutons (Oui/Non…)
-# d'après LANGUAGE. La langue est relue à chaque appel (variable DOLPHIN_LANG, choix mémorisé, puis langue du système),
-# donc même les premières fenêtres suivent la langue du système. Sans effet en français ; en cas d'échec, texte français.
-if command -v kdialog >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/scripts/i18n.py" ]; then
-    KDIALOG_BIN="$(command -v kdialog)"
-    kdialog() {
-        local _args=() _l
-        _l=$(python3 "$SCRIPT_DIR/scripts/i18n.py" --lang 2>/dev/null)
-        if [ "$_l" = "en" ]; then
-            mapfile -d '' -t _args < <(python3 "$SCRIPT_DIR/scripts/i18n.py" --kd "$@" 2>/dev/null)
-            [ "${#_args[@]}" -eq "$#" ] || _args=("$@")
-            LANGUAGE=en LC_MESSAGES=C "$KDIALOG_BIN" "${_args[@]}"
-        else
-            "$KDIALOG_BIN" "$@"
-        fi
-    }
-fi
 find_qdbus
 
 # ============================================================
@@ -2148,7 +2194,7 @@ if $MAJ_SIMPLE; then
         for _p in $(feature_pkgs "$_id"); do
             [ "$_p" = "ffmpeg" ] && continue
             # présent sous son nom, ou fourni par un autre paquet (nom « capacité ») : sinon il manque vraiment
-            if ! real_pkg_name "$_p" >/dev/null 2>&1 && ! { [ "$PM" = "dnf" ] && rpm -q --whatprovides "$_p" >/dev/null 2>&1; } \
+            if ! real_pkg_name "$_p" >/dev/null 2>&1 && ! { [ "$PM" != "apt" ] && rpm -q --whatprovides "$_p" >/dev/null 2>&1; } \
                && ! { [ "$PM" = "apt" ] && dpkg -s "$_p" >/dev/null 2>&1; }; then
                 MAJ_NEED_ROOT=true; slog "mise à jour simple : paquet absent : $_p"
             fi
@@ -3242,7 +3288,7 @@ detect_platform() {
     DIST_ID="$id"; DIST_NAME="${name:-$id}"; DIST_VERSION="$ver"
     # Mageia déclare ID_LIKE="mandriva fedora" : on teste donc son ID AVANT « fedora »
     case " $id $like " in
-        *" mageia "*)            DIST_FAMILY="mageia"; PM="dnf" ;;
+        *" mageia "*)            DIST_FAMILY="mageia"; PM="urpmi" ;;   # outil de référence de Mageia (urpmi et dnf ne partagent pas leur historique)
         *" fedora "*|*" rhel "*) DIST_FAMILY="fedora"; PM="dnf" ;;
         *" debian "*|*" ubuntu "*) DIST_FAMILY="debian"; PM="apt" ;;
         *) DIST_FAMILY="unknown"; PM="" ;;
@@ -3276,6 +3322,8 @@ pkg_exists() {
         [ -n "$(apt-cache policy "$1" 2>/dev/null | sed -n 's/ *Candidate: //p' | grep -v '(none)')" ]
     elif [ "$PM" = "dnf" ] && command -v dnf >/dev/null 2>&1; then
         dnf -q list --available "$1" >/dev/null 2>&1 || rpm -q "$1" >/dev/null 2>&1
+    elif [ "$PM" = "urpmi" ] && command -v urpmq >/dev/null 2>&1; then
+        urpmq "$1" >/dev/null 2>&1 || rpm -q "$1" >/dev/null 2>&1
     else
         return 0
     fi
@@ -3336,16 +3384,17 @@ map_pkg() {
 
 pm_refresh() {
     [ "$PM" = "apt" ] && { run_sudo env DEBIAN_FRONTEND=noninteractive apt-get update &>> "$LOG" || true; }
+    [ "$PM" = "urpmi" ] && { run_sudo urpmi.update -a &>> "$LOG" || true; }      # listes des sources à jour (urpmi)
     return 0
 }
 
 # Installe des paquets (noms déjà traduits).
 pm_install() {
-    if [ "$PM" = "apt" ]; then
-        run_sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
-    else
-        run_sudo dnf install -y "$@"
-    fi
+    case "$PM" in
+        apt) run_sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
+        urpmi) run_sudo urpmi --auto "$@" ;;
+        *) run_sudo dnf install -y "$@" ;;
+    esac
 }
 
 # Paquets que les sources de logiciels n'ont pas pu fournir (remplie par pm_install_tolerant).
@@ -3379,7 +3428,11 @@ pm_install_tolerant() {
 
 # Texte (une ligne) qui aide à vérifier les sources de logiciels, selon le gestionnaire de paquets.
 sources_hint() {
-    if [ "$PM" = "apt" ]; then printf '%s' "apt policy"; else printf '%s' "dnf repo list --all"; fi
+    case "$PM" in
+        apt) printf '%s' "apt policy" ;;
+        urpmi) printf '%s' "urpmq --list-media active" ;;
+        *) printf '%s' "dnf repo list --all" ;;
+    esac
 }
 
 # Retire exactement ces paquets (jamais de cascade).
@@ -3668,6 +3721,7 @@ pm_available() {
     case "$PM" in
         apt) command -v apt-get >/dev/null 2>&1 && command -v dpkg-query >/dev/null 2>&1 ;;
         dnf) command -v dnf >/dev/null 2>&1 && command -v rpm >/dev/null 2>&1 ;;
+        urpmi) command -v urpmi >/dev/null 2>&1 && command -v urpmq >/dev/null 2>&1 && command -v rpm >/dev/null 2>&1 ;;
         *) return 1 ;;
     esac
 }
@@ -3730,12 +3784,9 @@ Les installer maintenant ?" || { slog "composants Qt refusés : ancien menu"; re
     slog "composants Qt : élévation par $ROOT_MODE"
     kdialog --passivepopup "Installation des composants Qt en cours, patientez quelques instants…" 8 &
     : > "$bs_log"
-    if [ "$PM" = "apt" ]; then
-        run_sudo env DEBIAN_FRONTEND=noninteractive apt-get update >>"$bs_log" 2>&1
-        run_sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y $pkgs >>"$bs_log" 2>&1
-    else
-        run_sudo dnf install -y $pkgs >>"$bs_log" 2>&1
-    fi
+    LOG="$bs_log" pm_refresh
+    # shellcheck disable=SC2086  # $pkgs : liste de noms fixes (map_pkg), séparés par des espaces
+    pm_install $pkgs >>"$bs_log" 2>&1
     SUDO_PASS=""
     if python3 -c "import PyQt6.QtWidgets, PyQt6.QtSvg" 2>/dev/null; then
         slog "composants Qt installés : assistant graphique disponible"

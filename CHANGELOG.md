@@ -2,6 +2,13 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.234
+
+- Mises à jour : recherche une fois par jour, et barre de progression pendant le téléchargement.
+- Mageia : les paquets s'installent avec urpmi, l'outil de la distribution.
+- Updates: checked once a day, and a progress bar during the download.
+- Mageia: packages are installed with urpmi, the distribution's own tool.
+
 ## 0.13.232
 
 - Éditeur : boutons plus clairs (« Fermer le document » remplace « Nouveau », « Ajouter des pages », « Quitter »).

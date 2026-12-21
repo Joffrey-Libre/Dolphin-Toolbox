@@ -106,30 +106,39 @@ def lire_os_release(chemin="/etc/os-release"):
     return infos
 
 
-def detecter_distribution(chemin="/etc/os-release"):
+# Gestionnaires avec lesquels l'éditeur installe lui-même les composants ; sur les systèmes en lecture seule (rpm-ostree,
+# transactional-update), il affiche seulement la commande à copier, car il faut redémarrer pour en profiter.
+INSTALLATION_AUTO = ("dnf", "urpmi", "zypper", "pacman", "apt")
+LECTURE_SEULE = ("rpm-ostree", "transactional-update")
+
+
+def detecter_distribution(chemin="/etc/os-release", ostree="/run/ostree-booted",
+                          transactionnel="/usr/sbin/transactional-update"):
     """(famille, gestionnaire, nom affichable). Mêmes règles que l'installeur de la Boîte à outils Dolphin."""
     infos = lire_os_release(chemin)
     ident, like = infos.get("ID", ""), infos.get("ID_LIKE", "")
     nom = infos.get("PRETTY_NAME") or infos.get("NAME") or ident or "?"
     mots = f" {ident} {like} ".lower()
     if " mageia " in mots:
-        famille, gestionnaire = "mageia", "dnf"
+        famille, gestionnaire = "mageia", "urpmi"          # outil de référence de Mageia (urpmi et dnf ne partagent pas leur historique)
     elif " fedora " in mots or " rhel " in mots:
         famille, gestionnaire = "fedora", "dnf"
     elif " suse " in mots or " opensuse " in mots or ident.lower().startswith("opensuse") or ident.lower() == "sles":
-        # Éditions à système en lecture seule (MicroOS, Aeon, Kalpa) : les paquets ne s'installent pas à la volée.
-        if any(x in mots for x in ("microos", "aeon", "kalpa")) or os.path.exists("/usr/sbin/transactional-update"):
-            return "inconnue", "", nom
         famille, gestionnaire = "suse", "zypper"
+        # Éditions à système en lecture seule (MicroOS, Aeon, Kalpa) : paquets ajoutés par transactional-update.
+        if any(x in mots for x in ("microos", "aeon", "kalpa")) or os.path.exists(transactionnel):
+            gestionnaire = "transactional-update"
     elif " arch " in mots or " manjaro " in mots or ident.lower() in ("arch", "manjaro", "endeavouros"):
         famille, gestionnaire = "arch", "pacman"
     elif " debian " in mots or " ubuntu " in mots:
         famille, gestionnaire = "debian", "apt"
     else:
         return "inconnue", "", nom
-    # Système immuable (Silverblue, Kinoite…) : les paquets ne s'installent pas à la volée.
-    if os.path.exists("/run/ostree-booted"):
-        return "inconnue", "", nom
+    # Système immuable (Silverblue, Kinoite…) : paquets ajoutés par rpm-ostree ; ailleurs, pas de commande connue.
+    if os.path.exists(ostree):
+        if famille != "fedora":
+            return "inconnue", "", nom
+        gestionnaire = "rpm-ostree"
     return famille, gestionnaire, nom
 
 
@@ -227,6 +236,8 @@ def commande_installation(gestionnaire, paquets, mode="pkexec"):
         base = ["/bin/sh", "-c", SCRIPT_APT, "sh"] + list(paquets)
     elif gestionnaire == "dnf":
         base = ["dnf", "install", "-y"] + list(paquets)
+    elif gestionnaire == "urpmi":
+        base = ["urpmi", "--auto"] + list(paquets)
     elif gestionnaire == "zypper":
         base = ["zypper", "--non-interactive", "install", "--"] + list(paquets)
     elif gestionnaire == "pacman":
@@ -271,13 +282,19 @@ def verifier_mot_de_passe(mot_de_passe, famille):
 
 
 def texte_commande(gestionnaire, paquets):
-    """Commande à copier-coller à la main (distribution reconnue, mais pkexec absent)."""
+    """Commande à copier-coller dans un terminal, pour installer soi-même les composants."""
+    if gestionnaire == "rpm-ostree":
+        return "rpm-ostree install " + " ".join(paquets)
+    if gestionnaire == "transactional-update":
+        return "sudo transactional-update pkg install " + " ".join(paquets)
     if gestionnaire == "apt":
         return "sudo apt-get update && sudo apt-get install -y " + " ".join(paquets)
     if gestionnaire == "zypper":
         return "sudo zypper install " + " ".join(paquets)
     if gestionnaire == "pacman":
         return "sudo pacman -S --needed " + " ".join(paquets)
+    if gestionnaire == "urpmi":
+        return 'su -c "urpmi ' + " ".join(paquets) + '"'
     return "sudo dnf install -y " + " ".join(paquets)
 
 
@@ -607,7 +624,7 @@ def commande_retrait(gestionnaire, paquets, mode="pkexec"):
         return None
     if gestionnaire == "apt":
         base = ["apt-get", "remove", "-y", "--no-autoremove"] + list(paquets)
-    elif gestionnaire in ("dnf", "zypper"):
+    elif gestionnaire in ("dnf", "urpmi", "zypper"):
         base = ["rpm", "-e"] + list(paquets)          # rpm -e : jamais de cascade
     elif gestionnaire == "pacman":
         base = ["pacman", "-R", "--noconfirm"] + list(paquets)      # sans -s : jamais de cascade
@@ -675,7 +692,7 @@ def desinstaller(parent=None):
     """Fenêtre « Désinstaller » : composants ajoutés et/ou éditeur lui-même."""
     from PyQt6.QtWidgets import QCheckBox, QDialogButtonBox, QMessageBox, QDialog
     famille, gestionnaire, nom = detecter_distribution()
-    ajoutes = paquets_ajoutes() if famille != "inconnue" else []
+    ajoutes = paquets_ajoutes() if gestionnaire in INSTALLATION_AUTO else []
     _raccourcis, appimage = elements_editeur()
     html = (f"<p><b>{_t('Désinstaller')}</b></p>"
             f"<p>{_t('Choisissez ce que vous voulez retirer. Vos documents ne sont jamais touchés.')}</p>")
@@ -703,7 +720,9 @@ def desinstaller(parent=None):
         case_e.setText(_t("Supprimer l’éditeur lui-même"))
         case_e.setEnabled(False)
         griser(case_e)
-        commande = "sudo apt remove editeur-pdf-avance" if paquet == "deb" else "sudo dnf remove editeur-pdf-avance"
+        commande = {"deb": "sudo apt remove editeur-pdf-avance"}.get(paquet) or {
+            "urpmi": 'su -c "urpme editeur-pdf-avance"', "zypper": "sudo zypper remove editeur-pdf-avance"}.get(
+            gestionnaire, "sudo dnf remove editeur-pdf-avance")
         le = QLabel("<i>" + _t("L’éditeur a été installé par un paquet : désinstallez-le avec votre logithèque, ou avec la commande :")
                     + " <nobr><code>" + commande + "</code></nobr></i>")      # la commande ne se coupe jamais
     else:
@@ -1001,7 +1020,7 @@ def verifier_au_demarrage(chemin_os_release="/etc/os-release"):
     manquants = composants_manquants(famille, langues=ocr_langues.lire())
     if not assistant.deja_vu():
         assistant.lancer(famille, gestionnaire, nom, depart=0)          # première fois : bienvenue, composants, résumé
-    elif manquants:
+    elif manquants and not assistant.composants_refuses():
         assistant.lancer(famille, gestionnaire, nom, depart=1)          # il manque encore quelque chose : on le repropose
     else:
         proposer_raccourcis()

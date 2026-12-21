@@ -19,6 +19,7 @@ def faux(nom, corps):
 # apt-cache et dnf factices : seuls les paquets listés dans $DISPO existent
 faux("apt-cache", 'for p in $DISPO; do [ "$p" = "$2" ] && { echo "$p:"; echo "  Candidate: 1.0"; exit 0; }; done; echo "$2:"; echo "  Candidate: (none)"')
 faux("dnf", 'for p in $DISPO; do [ "$p" = "$4" ] && exit 0; done; exit 1')
+faux("urpmq", 'for p in $DISPO; do [ "$p" = "$1" ] && exit 0; done; exit 1')
 faux("rpm", 'exit 1')
 def paquets(famille, pm, dispo, feature):
     env = dict(os.environ, PATH=bac + ":" + os.environ["PATH"], DISPO=" ".join(dispo))
@@ -38,10 +39,10 @@ p = paquets("debian", "apt", DEB12, "file_crypt"); ok(p == ["python3-pyqt6", "py
 p = paquets("debian", "apt", DEB_VIEUX, "file_rights"); ok("policykit-1" in p and "pkexec" not in p, f"Debian ancien : droits → policykit-1 ({p})")
 p = paquets("debian", "apt", DEB_VIEUX, "file_crypt"); ok("kleopatra" not in p and "gnupg" in p, f"Debian sans Kleopatra : ignoré, reste ({p})")
 # Mageia
-p = paquets("mageia", "dnf", MGA, "file_rights"); ok(p == ["python3-qt6", "polkit"], f"Mageia : droits ({p})")
-p = paquets("mageia", "dnf", MGA, "file_crypt"); ok(p == ["python3-qt6", "gnupg2", "pinentry-qt5", "tar", "kleopatra"], f"Mageia : chiffrement ({p})")
-p = paquets("mageia", "dnf", [x for x in MGA if x != "kleopatra"], "file_crypt"); ok("kleopatra" not in p, f"Mageia sans Kleopatra : ignoré ({p})")
-p = paquets("mageia", "dnf", MGA + ["pinentry-qt6"], "file_crypt"); ok("pinentry-qt6" in p and "pinentry-qt5" not in p, f"Mageia avec pinentry-qt6 : préféré ({p})")
+p = paquets("mageia", "urpmi", MGA, "file_rights"); ok(p == ["python3-qt6", "polkit"], f"Mageia : droits ({p})")
+p = paquets("mageia", "urpmi", MGA, "file_crypt"); ok(p == ["python3-qt6", "gnupg2", "pinentry-qt5", "tar", "kleopatra"], f"Mageia : chiffrement ({p})")
+p = paquets("mageia", "urpmi", [x for x in MGA if x != "kleopatra"], "file_crypt"); ok("kleopatra" not in p, f"Mageia sans Kleopatra : ignoré ({p})")
+p = paquets("mageia", "urpmi", MGA + ["pinentry-qt6"], "file_crypt"); ok("pinentry-qt6" in p and "pinentry-qt5" not in p, f"Mageia avec pinentry-qt6 : préféré ({p})")
 # Aucun paquet vide ni doublon
 for fam, pm, dispo in (("debian", "apt", DEB12), ("mageia", "dnf", MGA)):
     for f in ("file_rights", "file_crypt"):
@@ -50,5 +51,5 @@ for fam, pm, dispo in (("debian", "apt", DEB12), ("mageia", "dnf", MGA)):
 # --- extraction de CD : cdparanoia, eject ; ffmpeg est géré à part (RPM Fusion)
 ok(paquets("fedora", "dnf", [], "cd_rip") == ["python3-pyqt6", "cdparanoia", "ffmpeg", "eject", "cdrdao"], "Fedora : CD = python3-pyqt6 cdparanoia ffmpeg eject cdrdao")
 p = paquets("debian", "apt", DEB12 + ["cdparanoia", "ffmpeg", "eject", "cdrdao"], "cd_rip"); ok(p == ["python3-pyqt6", "python3-pyqt6.qtsvg", "cdparanoia", "ffmpeg", "eject", "cdrdao"], f"Debian : CD ({p})")
-p = paquets("mageia", "dnf", MGA + ["cdparanoia", "ffmpeg", "eject", "cdrdao"], "cd_rip"); ok(p == ["python3-qt6", "cdparanoia", "ffmpeg", "eject", "cdrdao"], f"Mageia : CD ({p})")
+p = paquets("mageia", "urpmi", MGA + ["cdparanoia", "ffmpeg", "eject", "cdrdao"], "cd_rip"); ok(p == ["python3-qt6", "cdparanoia", "ffmpeg", "eject", "cdrdao"], f"Mageia : CD ({p})")
 ok("DO_VIDEO || $DO_AUDIO || $DO_CD_RIP" in texte, "ffmpeg (RPM Fusion) aussi installé pour l'extraction de CD")

@@ -4,7 +4,7 @@
 La fenêtre ne s'affiche d'elle-même qu'une fois, au deuxième lancement de l'éditeur (le premier est réservé à
 l'assistant des composants), et seulement si :
   - le bureau est KDE Plasma (la Boîte à outils s'intègre au clic droit de Dolphin) ;
-  - la distribution est prise en charge par la Boîte à outils (familles qui utilisent dnf ou apt) ;
+  - la distribution est prise en charge par la Boîte à outils (Fedora, Mageia, Debian/Ubuntu) ;
   - la Boîte à outils n'est pas déjà installée.
 Elle reste ensuite accessible depuis « À propos ». Personne d'autre ne la voit.
 
@@ -75,9 +75,9 @@ def bureau_kde(env=None):
 
 
 def distribution_prise_en_charge(chemin_os_release="/etc/os-release"):
-    """La Boîte à outils s'installe avec dnf (Fedora, Mageia) ou apt (Debian, Ubuntu et dérivées)."""
+    """La Boîte à outils s'installe avec dnf (Fedora), urpmi (Mageia) ou apt (Debian, Ubuntu et dérivées)."""
     famille, gestionnaire, _nom = composants.detecter_distribution(chemin_os_release)
-    return gestionnaire in ("dnf", "apt")
+    return gestionnaire in ("dnf", "urpmi", "apt")
 
 
 def concernee(env=None, chemin_os_release="/etc/os-release"):

@@ -2,6 +2,17 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.1.44
+
+- Composants : bouton « Copier la commande » pour les installer soi-même.
+- Fedora atomique (Silverblue, Kinoite) et openSUSE MicroOS : commande adaptée à copier.
+- Mageia : composants installés avec urpmi, l'outil de la distribution.
+- Nouvelle case « Ne plus me proposer ces composants au démarrage ».
+- Components: "Copy the command" button to install them yourself.
+- Atomic Fedora (Silverblue, Kinoite) and openSUSE MicroOS: suitable command to copy.
+- Mageia: components installed with urpmi, the distribution's own tool.
+- New box "Don't offer these components at startup again".
+
 ## 0.1.40
 
 - Boutons plus clairs : « Fermer le document » remplace « Nouveau », « Ajouter des pages », « Quitter ».

@@ -12,8 +12,6 @@
  "Prepares a report (versions, system, errors) that you can review before sending it. Nothing is sent without your consent.",
  "Check for updates",
  "Checks on GitHub whether a newer version has been published. Nothing is installed without your consent.",
- "Check once a week",
- "At most one discreet check per week. Uncheck to never check again.",
  "♥ Support the project (optional)",
  "The software is free and open, and all features remain available. If you wish, you can support its author: it is entirely optional.",
  "You have the latest version (or the check is not possible: are you connected to the Internet?).",

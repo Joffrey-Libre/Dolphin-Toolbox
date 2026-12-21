@@ -1477,11 +1477,9 @@ class AboutDialog(QDialog):
             set_tooltip(upd_btn, "Vérifie sur GitHub si une version plus récente est publiée. Rien n'est téléchargé ni installé sans votre accord.")
             upd_btn.clicked.connect(self.chercher_maj)
             second.addWidget(upd_btn)
-            self.cb_maj = QCheckBox("Vérifier une fois par jour" if miseajour.MISE_A_JOUR_APPIMAGE else "Vérifier une fois par semaine")
+            self.cb_maj = QCheckBox("Vérifier une fois par jour")
             self.cb_maj.setChecked(miseajour.actif())
-            set_tooltip(self.cb_maj, "Au plus une vérification par jour, discrète (une simple lecture de la page des versions sur GitHub). Décochez pour ne plus jamais en faire."
-                        if miseajour.MISE_A_JOUR_APPIMAGE else
-                        "Au plus une vérification par semaine, discrète. Décochez pour ne plus jamais en faire.")
+            set_tooltip(self.cb_maj, "Au plus une vérification par jour, discrète (une simple lecture de la page des versions sur GitHub). Décochez pour ne plus jamais en faire.")
             self.cb_maj.toggled.connect(miseajour.regler_actif)
             second.addWidget(self.cb_maj)
         try:

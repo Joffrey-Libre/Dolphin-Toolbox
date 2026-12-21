@@ -191,7 +191,7 @@ Si quelqu'un souhaite en faire un paquet pour sa distribution, la licence GPL-3.
 
 ## 🔍 Ce que fait l'installeur, concrètement
 
-- **Les dépendances passent par le gestionnaire de paquets de votre distribution** (`dnf` ou `apt`), depuis ses dépôts officiels ; la liste est affichée avant l'installation, et le mot de passe administrateur est demandé par le système (polkit). Sur Fedora, le dépôt **RPM Fusion** n'est ajouté que si vous choisissez la vidéo, l'audio ou l'extraction de CD (pour `ffmpeg`).
+- **Les dépendances passent par le gestionnaire de paquets de votre distribution** (`dnf` sous Fedora, `urpmi` sous Mageia, `apt` sous Debian et Ubuntu), depuis ses dépôts officiels ; la liste est affichée avant l'installation, et le mot de passe administrateur est demandé par le système (polkit). Sur Fedora, le dépôt **RPM Fusion** n'est ajouté que si vous choisissez la vidéo, l'audio ou l'extraction de CD (pour `ffmpeg`).
 - **Les fichiers de la Boîte à outils vont dans votre dossier personnel** (voir le tableau ci-dessous) ; seule l'imprimante virtuelle PDF touche au système : son réglage (`/etc/cups/cups-pdf.conf`, avec sauvegarde), un petit script de notification (`/usr/local/bin/cups-pdf-notify.sh`) et, si votre système utilise AppArmor, une règle qui l'autorise.
 - **Les mises à jour sont vérifiées** : l'empreinte SHA-256 publiée avec chaque version est obligatoire, sinon la mise à jour est refusée.
 - **La désinstallation retire tout ce qui a été ajouté**, fonction par fonction, et un journal daté garde la trace de chaque installation et de chaque retrait.
@@ -227,7 +227,7 @@ Relancez simplement l'installeur (`~/Logiciels/dolphin-scripts/install.sh`) et c
 
 **Debian 13 :** le composant `pkexec` n'est pas installé par défaut. Avant l'installation, tapez `sudo apt install pkexec` : l'assistant utilisera alors la fenêtre d'autorisation du système. Sans lui, l'assistant vous le signale et peut continuer avec la saisie du mot de passe.
 
-⚠️ **Fedora** est la distribution de référence (testée en conditions réelles). **Debian 13** (via `apt`) et **Mageia 10** (via `dnf` ; OCR indisponible, le paquet manque) ont été installés et essayés en machine virtuelle, ainsi que **Kubuntu 26.04** ; **Ubuntu 26.10** a été signalé comme fonctionnel par un utilisateur ; les autres dérivés d'Ubuntu ne sont pas testés. Prise en charge **expérimentale** depuis la 0.10.0 : l'installeur détecte la distribution, adapte les noms de paquets et affiche un avertissement sous Plasma 5. Il faut KDE (Dolphin et kdialog) ; sans KDE, l'installation est refusée. Les autres distributions (openSUSE, Arch…) ne sont pas prises en charge.
+⚠️ **Fedora** est la distribution de référence (testée en conditions réelles). **Debian 13** (via `apt`) et **Mageia 10** (via `urpmi` ; OCR indisponible, le paquet manque) ont été installés et essayés en machine virtuelle, ainsi que **Kubuntu 26.04** ; **Ubuntu 26.10** a été signalé comme fonctionnel par un utilisateur ; les autres dérivés d'Ubuntu ne sont pas testés. Prise en charge **expérimentale** depuis la 0.10.0 : l'installeur détecte la distribution, adapte les noms de paquets et affiche un avertissement sous Plasma 5. Il faut KDE (Dolphin et kdialog) ; sans KDE, l'installation est refusée. Les autres distributions (openSUSE, Arch…) ne sont pas prises en charge.
 
 ## 🐧 Installation manuelle (autres distributions KDE)
 

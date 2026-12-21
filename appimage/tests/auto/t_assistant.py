@@ -124,6 +124,53 @@ verif(c.pages.currentIndex() == 2 and not vus and "Tous les composants nécessai
 # distribution inconnue
 d = A.Assistant("inconnue", "", "Gentoo", depart=1)
 verif(d.paquets_a_installer() == [] and d.b_principal.text() == "Suivant", "distribution inconnue : pas d'installation automatique")
+verif(d.b_copier.text() == "Copier la liste" and not d.b_copier.isHidden(), "distribution inconnue : Copier la liste")
+
+# système en lecture seule (Fedora atomique) : commande à copier, aucune installation par l'éditeur
+present_avant = C.commande_systeme
+C.commande_systeme = lambda n: None
+k = A.Assistant("fedora", "rpm-ostree", "Fedora Linux 44 (Kinoite)", depart=1)
+verif(k.paquets_a_installer() == [] and k.b_principal.text() == "Suivant", "lecture seule : pas d'installation par l'éditeur")
+verif("rpm-ostree install" in k.lab_paquets.text() and "sane-backends" in k.lab_paquets.text(), "lecture seule : commande rpm-ostree affichée")
+verif(k.b_copier.text() == "Copier la commande" and not k.b_copier.isHidden(), "lecture seule : bouton Copier la commande")
+k._copier()
+verif(QApplication.clipboard().text().startswith("rpm-ostree install "), "lecture seule : la commande est copiée")
+verif(all(x.isEnabled() for x in k.cases.values()), "lecture seule : composants à cocher pour la commande")
+for x in k.cases.values():
+    x.setChecked(False)
+verif(k.b_copier.isHidden() or "sane-backends" not in C.texte_commande(k.gestionnaire, k.paquets_voulus()), "lecture seule : la commande suit les cases")
+verif(k.case_refus is not None and not k.case_refus.isChecked(), "case « Ne plus me proposer » décochée par défaut")
+# LibreOffice : en Flatpak sur ces systèmes, jamais dans la commande rpm-ostree
+k.tous["office"] = {"id": "office", "nom": "LibreOffice", "role": "", "paquets": ["libreoffice-writer"]}
+k.absents.add("office")
+k.cases["office"] = k.cases.get("office") or type(k.case_refus)("LibreOffice")
+k.cases["office"].setEnabled(True)
+k.cases["office"].setChecked(True)
+k.cases["sane"].setChecked(True)
+cmd = k.commande_manuelle().split("\n")
+verif(len(cmd) == 2 and cmd[0].startswith("rpm-ostree install ") and "libreoffice" not in cmd[0] and cmd[1] == "flatpak install " + A.office.FLATPAK_ID, "lecture seule : LibreOffice par Flatpak, à part")
+# ce qui est dans la commande n'est disponible qu'après le redémarrage
+k.cases["office"].setChecked(False)
+k.cases["sane"].setChecked(True)
+reste = [{"id": "sane"}, {"id": "office"}, {"id": "ocr", "codes": ["deu", "ita"]}]
+k.langues_a_installer = lambda: ["deu"]
+absents, attente = k.separer_attente(reste)
+verif([m["id"] for m in absents] == ["office", "ocr"] and absents[1]["codes"] == ["ita"], "lecture seule : seul ce qui n'est pas dans la commande reste absent")
+verif([m["id"] for m in attente] == ["sane", "ocr"] and attente[1]["codes"] == ["deu"], "lecture seule : le reste attend le redémarrage")
+# installation automatique : on peut aussi copier la commande
+f = A.Assistant("fedora", "dnf", "Fedora Linux 44", depart=1)
+verif(f.b_copier.text() == "Copier la commande" and not f.b_copier.isHidden() and f.b_principal.text() == "Installer", "installation automatique : Installer et Copier la commande")
+f._copier()
+verif(QApplication.clipboard().text().startswith("sudo dnf install -y "), "installation automatique : commande dnf copiée")
+verif(f.separer_attente([{"id": "sane"}]) == ([{"id": "sane"}], []), "installation automatique : rien en attente")
+C.commande_systeme = present_avant
+
+# « Ne plus me proposer ces composants au démarrage »
+verif(not A.composants_refuses(), "pas de refus au départ")
+A.noter_refus(True)
+verif(A.composants_refuses(), "refus mémorisé")
+A.noter_refus(False)
+verif(not A.composants_refuses(), "refus retiré en décochant")
 
 # quitter
 q = A.Assistant("debian", "apt", "Debian")
@@ -155,4 +202,10 @@ C.composants_manquants = lambda *a, **k: []
 C.proposer_raccourcis = lambda: appels.append("rac")
 C.verifier_au_demarrage()
 verif(appels == ["rac"], "déjà vu et tout présent : pas d’assistant")
+appels.clear()
+A.noter_refus(True)
+C.composants_manquants = lambda *a, **k: [{"id": "cups", "nom": "CUPS", "role": "impression", "paquets": ["cups"]}]
+C.verifier_au_demarrage()
+verif(appels == ["rac"], "composant absent mais « Ne plus me proposer » coché : pas d’assistant au démarrage")
+A.noter_refus(False)
 print(f"\n{ok} vérifications réussies"); sys.exit(0)

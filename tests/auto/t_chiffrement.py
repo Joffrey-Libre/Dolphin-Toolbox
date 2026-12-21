@@ -75,7 +75,7 @@ ti_sans=fc.texte_intro(False); ti_avec=fc.texte_intro(True)
 ok(all(m in ti_avec for m in ("définitivement illisibles","avant","copie","Kleopatra")),"texte d'explication : irréversible, mot de passe avant la clé, copie d'abord")
 cmd_k=fc.commande_installer_kleopatra()
 ok(cmd_k in ti_sans and "install kleopatra" not in ti_avec,"Kleopatra absente : la commande d'installation est donnée, sinon pas")
-for contenu,attendu in (('ID=fedora\n',"sudo dnf install kleopatra"),('ID=mageia\nID_LIKE="mandriva fedora"\n',"sudo dnf install kleopatra"),('ID=ubuntu\nID_LIKE=debian\n',"sudo apt install kleopatra"),('ID=debian\n',"sudo apt install kleopatra"),('ID=kubuntu\nID_LIKE="ubuntu debian"\n',"sudo apt install kleopatra")):
+for contenu,attendu in (('ID=fedora\n',"sudo dnf install kleopatra"),('ID=mageia\nID_LIKE="mandriva fedora"\n','su -c "urpmi kleopatra"'),('ID=ubuntu\nID_LIKE=debian\n',"sudo apt install kleopatra"),('ID=debian\n',"sudo apt install kleopatra"),('ID=kubuntu\nID_LIKE="ubuntu debian"\n',"sudo apt install kleopatra")):
     fo=_t.mktemp(); open(fo,"w").write(contenu); ok(fc.commande_installer_kleopatra(fo)==attendu,"commande Kleopatra : "+contenu.split()[0]+" → "+attendu.split()[1])
 ok(isinstance(fc.kleopatra_installee(),bool),"détection de Kleopatra")
 ok(not fc.intro_deja_vue(),"avant le premier chiffrement : explication pas encore vue")

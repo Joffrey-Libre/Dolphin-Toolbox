@@ -1,0 +1,20 @@
+[
+ "Command to run in a terminal:",
+ "Copy the command",
+ "Copies the installation command, so you can run it yourself in a terminal",
+ "You can also install these components yourself, with this command to run in a terminal:",
+ "Your system “{}” is read-only: the editor cannot install components on it by itself. To add them:",
+ "click “Copy the command”;",
+ "paste it into a terminal and run it;",
+ "once the command has finished, click “Next”, then restart the computer.",
+ "On this system, LibreOffice is installed as a Flatpak, without restarting",
+ "Don't offer these components at startup again",
+ "The assistant will no longer open by itself; the editor's “OCR languages…” button takes you back to it",
+ "Commands to run in a terminal:",
+ "You can install them later with the editor's “OCR languages…” button.",
+ "Available once the command has been run and the computer restarted:",
+ "OCR languages…",
+ "Chooses the text recognition languages (several possible) and installs those that are missing.",
+ "Uninstall…",
+ "Removes the components added by the editor and/or the editor itself."
+]

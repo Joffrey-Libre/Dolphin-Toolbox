@@ -15,7 +15,8 @@ FED, DEB, SUSE, ARCH = (os_release("ID=fedora\n"), os_release("ID=ubuntu\nID_LIK
                         os_release("ID=opensuse-tumbleweed\nID_LIKE=suse\n"), os_release("ID=manjaro\nID_LIKE=arch\n"))
 KDE, GNOME = {"XDG_CURRENT_DESKTOP": "KDE"}, {"XDG_CURRENT_DESKTOP": "GNOME"}
 ok(P.bureau_kde(KDE) and not P.bureau_kde(GNOME) and not P.bureau_kde({"XDG_CURRENT_DESKTOP": "X-Cinnamon"}), "KDE reconnu, GNOME et Cinnamon non")
-ok(P.concernee(KDE, FED) and P.concernee(KDE, DEB), "KDE + Fedora ou Ubuntu : concerné")
+MGA = os_release('ID=mageia\nID_LIKE="mandriva fedora"\n')
+ok(P.concernee(KDE, FED) and P.concernee(KDE, DEB) and P.concernee(KDE, MGA), "KDE + Fedora, Ubuntu ou Mageia : concerné")
 ok(not P.concernee(GNOME, FED), "GNOME : jamais proposé")
 ok(not P.concernee(KDE, SUSE) and not P.concernee(KDE, ARCH), "openSUSE, Manjaro (pas encore pris en charge) : pas proposé")
 ok(not P.a_proposer(1, KDE, FED), "premier lancement : rien (place à l'assistant des composants)")

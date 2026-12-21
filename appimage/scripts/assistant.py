@@ -16,6 +16,7 @@ sys.path.insert(0, ICI)
 
 import composants as C          # noqa: E402
 import ocr_langues as OL        # noqa: E402
+import office                   # noqa: E402
 
 _t = C._t
 
@@ -26,6 +27,7 @@ FONCTIONS = {
     "cups": (True, ["Imprimer (bouton « Imprimer »)"]),
 }
 MARQUE_VU = "assistant-vu"
+MARQUE_REFUS = "composants-refuses"      # « Ne plus me proposer ces composants au démarrage »
 
 
 def marque_vu():
@@ -40,6 +42,22 @@ def noter_vu():
     try:
         os.makedirs(C.dossier_donnees(), exist_ok=True)
         open(marque_vu(), "w").close()
+    except OSError:
+        pass
+
+
+def composants_refuses():
+    return os.path.exists(os.path.join(C.dossier_donnees(), MARQUE_REFUS))
+
+
+def noter_refus(refus):
+    marque = os.path.join(C.dossier_donnees(), MARQUE_REFUS)
+    try:
+        if refus:
+            os.makedirs(C.dossier_donnees(), exist_ok=True)
+            open(marque, "w").close()
+        elif os.path.exists(marque):
+            os.remove(marque)
     except OSError:
         pass
 
@@ -61,7 +79,7 @@ def html_liste(textes):
     return "<ul>" + "".join(f"<li><b>{t}</b></li>" for t in textes) + "</ul>"
 
 
-def fenetre_indisponibles(manquants, parent=None):
+def fenetre_indisponibles(manquants, parent=None, refus=False):
     """Fenêtre à part : tout ce qui ne fonctionnera pas, en gras ; cadre rouge pour les fonctions perdues en entier."""
     from PyQt6.QtWidgets import QDialog, QVBoxLayout, QLabel, QFrame, QDialogButtonBox
     from PyQt6.QtCore import Qt
@@ -94,7 +112,8 @@ def fenetre_indisponibles(manquants, parent=None):
         a.setTextFormat(Qt.TextFormat.RichText)
         a.setWordWrap(True)
         v.addWidget(a)
-    pied = QLabel(_t("Cette fenêtre reviendra au prochain lancement tant que ces composants manquent. Vous pourrez les installer alors."))
+    pied = QLabel(_t("Vous pourrez les installer plus tard avec le bouton « Langues OCR… » de l’éditeur.") if refus else
+                  _t("Cette fenêtre reviendra au prochain lancement tant que ces composants manquent. Vous pourrez les installer alors."))
     pied.setWordWrap(True)
     v.addWidget(pied)
     bb = QDialogButtonBox()
@@ -135,7 +154,8 @@ class Assistant:
         from PyQt6.QtCore import Qt
         from PyQt6.QtGui import QIcon, QPixmap
         self.famille, self.gestionnaire, self.nom_distribution = famille, gestionnaire, nom_distribution
-        self.auto = famille != "inconnue"
+        self.auto = gestionnaire in C.INSTALLATION_AUTO           # l'éditeur installe lui-même
+        self.lecture_seule = gestionnaire in C.LECTURE_SEULE      # commande à copier, puis redémarrage
         self.depuis_editeur = depuis_editeur
         self.quitter = False
         self.journal = ""
@@ -143,6 +163,7 @@ class Assistant:
         self.echec = False
         self.raccourcis_crees = False
         self.manquants_finaux = []
+        self.attente = []
         self.Qt = Qt
 
         # Ce que le système a, et ce qui manque
@@ -203,6 +224,11 @@ class Assistant:
         li = QVBoxLayout(interieur)
         if self.auto:
             info = _t("Distribution détectée :") + f" <b>{nom_distribution}</b> ({gestionnaire})"
+        elif self.lecture_seule:
+            info = (_t("Votre système « {} » est en lecture seule : l’éditeur ne peut pas y installer de composants lui-même. Pour les ajouter :").format(nom_distribution) +
+                    "<ol><li>" + _t("cliquez sur « Copier la commande » ;") + "</li><li>" +
+                    _t("collez-la dans un terminal et lancez-la ;") + "</li><li>" +
+                    _t("une fois la commande terminée, cliquez sur « Suivant », puis redémarrez l’ordinateur.") + "</li></ol>")
         else:
             info = _t("Votre système ({}) n’est pas reconnu pour une installation automatique. Installez ces composants avec le gestionnaire de paquets de votre distribution.").format(nom_distribution)
         lab = QLabel("<p>" + info + "</p>")
@@ -217,11 +243,13 @@ class Assistant:
             present = ident not in self.absents
             c = QCheckBox(f"{_t(m['nom'])} — {_t(m['role'])}" + ("  (" + _t("déjà installé") + ")" if present else ""))
             c.setChecked(True)
-            c.setEnabled(not present and self.auto)
+            c.setEnabled(not present and (self.auto or self.lecture_seule))
             if not c.isEnabled():
                 C.griser(c)
             if present:
                 c.setToolTip(_t("Déjà présent sur votre ordinateur"))
+            elif ident == "office" and self.lecture_seule:
+                c.setToolTip(_t("Sur ce système, LibreOffice s’installe en Flatpak, sans redémarrage"))
             else:
                 c.setToolTip(_t("Cochez pour installer ce composant"))
             c.toggled.connect(self.maj_paquets)
@@ -247,7 +275,7 @@ class Assistant:
             it.setData(Qt.ItemDataRole.UserRole, code)
             it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             it.setCheckState(Qt.CheckState.Checked if code in choix else Qt.CheckState.Unchecked)
-            if not self.auto and not deja:
+            if not (self.auto or self.lecture_seule) and not deja:
                 it.setFlags(it.flags() & ~Qt.ItemFlag.ItemIsEnabled)
             self.liste.addItem(it)
         self.liste.itemChanged.connect(lambda _i: self.maj_paquets())
@@ -274,13 +302,21 @@ class Assistant:
                 self.case_raccourci.setToolTip(_t("Place un raccourci de l’éditeur sur le Bureau ; vous pourrez le supprimer à tout moment"))
             self.case_raccourci.setChecked(False)
             li.addWidget(self.case_raccourci)
+        self.case_refus = None
+        if self.absents or [c for c in OL.lire() if c not in self.systeme_langues]:
+            self.case_refus = QCheckBox(_t("Ne plus me proposer ces composants au démarrage"))
+            self.case_refus.setChecked(composants_refuses())
+            self.case_refus.setToolTip(_t("L’assistant ne s’ouvrira plus tout seul ; le bouton « Langues OCR… » de l’éditeur permet d’y revenir"))
+            li.addWidget(self.case_refus)
         self.lab_paquets = QLabel()
         self.lab_paquets.setWordWrap(True)
         self.lab_paquets.setTextFormat(Qt.TextFormat.RichText)
-        li.addWidget(self.lab_paquets)
+        self.lab_paquets.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.lab_paquets.setContentsMargins(9, 4, 9, 0)          # aligné sur le contenu de la zone qui défile
         li.addStretch(1)
         defil.setWidget(interieur)
-        l1.addWidget(defil)
+        l1.addWidget(defil, 1)
+        l1.addWidget(self.lab_paquets)      # hors de la zone qui défile : la commande et les paquets restent toujours visibles
         self.pages.addWidget(p1)
 
         # ── Page 2 : Résumé
@@ -302,8 +338,7 @@ class Assistant:
         self.b_journal = QPushButton(_t("Voir le journal"))
         self.b_journal.setToolTip(_t("Affiche le détail de l’installation, pour les plus curieux"))
         self.b_journal.hide()
-        self.b_copier = QPushButton(_t("Copier la liste"))
-        self.b_copier.setToolTip(_t("Copie la liste des paquets dans le presse-papiers"))
+        self.b_copier = QPushButton()
         self.b_copier.hide()
         bas.addWidget(self.b_journal)
         bas.addWidget(self.b_copier)
@@ -348,15 +383,29 @@ class Assistant:
         return [c for c in self.langues_cochees() if c not in self.systeme_langues]
 
     def paquets_a_installer(self):
-        if not self.auto:
-            return []
+        """Paquets que l'éditeur installera lui-même (aucun sur un système en lecture seule ou non reconnu)."""
+        return self.paquets_voulus() if self.auto else []
+
+    def paquets_voulus(self):
+        """Paquets des composants et des langues cochés, avec les noms de la distribution."""
         paquets = []
         for i in self.composants_a_installer():
-            paquets += self.tous[i]["paquets"]
+            if not (self.lecture_seule and i == "office"):          # en Flatpak sur ces systèmes (commande_manuelle)
+                paquets += self.tous[i]["paquets"]
         langues = self.langues_a_installer()
         if langues:
             paquets += C._paquets(self.famille, [f"tesseract-langpack-{c}" for c in langues])
         return list(dict.fromkeys(paquets))
+
+    def commande_manuelle(self):
+        """Commande(s) à copier pour installer soi-même les composants cochés (une par ligne)."""
+        lignes = []
+        paquets = self.paquets_voulus()
+        if paquets:
+            lignes.append(C.texte_commande(self.gestionnaire, paquets))
+        if self.lecture_seule and "office" in self.composants_a_installer():
+            lignes.append("flatpak install " + office.FLATPAK_ID)
+        return "\n".join(lignes)
 
     def paquets_manuels(self):
         """Sans installation automatique : tout ce qui manque, pour que l'utilisateur l'installe lui-même."""
@@ -367,10 +416,14 @@ class Assistant:
 
     def maj_paquets(self):
         paquets = self.paquets_a_installer()
-        if self.auto and paquets:
+        if paquets:
             txt = ("<p>" + _t("Paquets qui seront installés (dépôts officiels de votre distribution) :") + " <b>" + ", ".join(paquets) +
                    "</b>.<br>" + _t("Un mot de passe administrateur vous sera demandé. Ces paquets sont ajoutés, avec ceux dont ils ont besoin ; rien n’est retiré.") + "</p>")
-        elif self.auto:
+        elif self.lecture_seule and self.commande_manuelle():
+            lignes = self.commande_manuelle().split("\n")
+            txt = ("<p>" + (_t("Commandes à lancer dans un terminal :") if len(lignes) > 1 else _t("Commande à lancer dans un terminal :")) +
+                   "<br><code>" + "<br>".join(lignes) + "</code></p>")
+        elif self.auto or self.lecture_seule:
             txt = "<p>" + _t("Rien à installer : tout ce dont vous avez besoin est déjà présent.") + "</p>"
         else:
             txt = ("<p>" + _t("À installer vous-même :") + " <b>" + ", ".join(self.paquets_manuels() or ["—"]) + "</b></p>")
@@ -379,7 +432,7 @@ class Assistant:
             self._boutons_composants()
 
     def _boutons_composants(self):
-        if self.auto and self.paquets_a_installer():
+        if self.paquets_a_installer():
             self.b_principal.setText(_t("Installer"))
             self.b_principal.setToolTip(_t("Installe les composants cochés (mot de passe administrateur demandé)"))
             self.b_secondaire.setText(_t("Ne pas installer"))
@@ -389,7 +442,14 @@ class Assistant:
             self.b_principal.setText(_t("Suivant"))
             self.b_principal.setToolTip(_t("Passer au résumé"))
             self.b_secondaire.hide()
-        self.b_copier.setVisible(not self.auto)
+        if self.auto or self.lecture_seule:
+            self.b_copier.setText(_t("Copier la commande"))
+            self.b_copier.setToolTip(_t("Copie la commande d’installation, pour la lancer vous-même dans un terminal"))
+            self.b_copier.setVisible(bool(self.commande_manuelle()))
+        else:
+            self.b_copier.setText(_t("Copier la liste"))
+            self.b_copier.setToolTip(_t("Copie la liste des paquets dans le presse-papiers"))
+            self.b_copier.show()
 
     # ── Navigation
     def aller(self, n):
@@ -437,7 +497,10 @@ class Assistant:
 
     def _copier(self):
         from PyQt6.QtWidgets import QApplication
-        QApplication.clipboard().setText("\n".join(self.paquets_manuels()))
+        if self.auto or self.lecture_seule:
+            QApplication.clipboard().setText(self.commande_manuelle())
+        else:
+            QApplication.clipboard().setText("\n".join(self.paquets_manuels()))
 
     # ── Installation et fin
     def valider(self):
@@ -464,16 +527,39 @@ class Assistant:
         C.fusionner_tessdata()
         self._memoriser_langues()
         self._raccourcis()
-        reste = self.manquants_apres()
+        if self.case_refus is not None:
+            noter_refus(self.case_refus.isChecked())
+        reste, self.attente = self.separer_attente(self.manquants_apres())
         self.manquants_finaux = reste
         if reste:
-            C._exec(fenetre_indisponibles(reste, self.dialogue))
+            C._exec(fenetre_indisponibles(reste, self.dialogue, refus=bool(self.case_refus and self.case_refus.isChecked())))
         self.construire_resume(reste)
         self.aller(2)
 
+    def separer_attente(self, reste):
+        """Système en lecture seule : ce qui figure dans la commande à copier n'est disponible qu'après le redémarrage.
+        Renvoie (vraiment absents, en attente du redémarrage)."""
+        if not self.lecture_seule:
+            return reste, []
+        voulus, langues = set(self.composants_a_installer()), set(self.langues_a_installer())
+        absents, attente = [], []
+        for m in reste:
+            if m["id"] == "ocr":
+                prevues = [c for c in m.get("codes", []) if c in langues]
+                autres = [c for c in m.get("codes", []) if c not in langues]
+                if prevues:
+                    attente.append(dict(m, codes=prevues))
+                if autres:
+                    absents.append(dict(m, codes=autres))
+            else:
+                (attente if m["id"] in voulus else absents).append(m)
+        return absents, attente
+
     def _memoriser_langues(self):
         dispo = C.langues_ocr_presentes() | set(OL.INTEGREES)
-        voulues = [c for c in self.langues_cochees() if c in dispo]
+        # En lecture seule, les langues de la commande sont gardées : elles serviront dès le redémarrage
+        # (la reconnaissance de texte n'utilise de toute façon que les langues réellement installées).
+        voulues = [c for c in self.langues_cochees() if c in dispo or self.lecture_seule]
         try:
             OL.ecrire(voulues or ["fra"])
         except OSError:
@@ -532,13 +618,18 @@ class Assistant:
             else:
                 fait = _t("Un raccourci de l’éditeur a été placé sur le Bureau.")
             parts.append("<p>" + fait + "</p>")
+        if self.attente:
+            textes = [t for _c, t in lignes_indisponibles(self.attente)]
+            parts.append("<p><b>" + _t("Disponible une fois la commande lancée et l’ordinateur redémarré :") + "</b></p>" + html_liste(textes))
         if reste:
             textes = [t for _c, t in lignes_indisponibles(reste)]
             parts.append("<p><b style='color:#d32f2f'>" + _t("Non installé : ces fonctions ne marcheront pas :") + "</b></p>" + html_liste(textes))
-        elif not self.echec:
+        elif not self.echec and not self.attente:
             parts.append("<p>" + _t("Tous les composants nécessaires sont installés.") + "</p>")
         if self.echec and self.paquets_a_installer():
             parts.append("<p>" + _t("L’installation n’a pas abouti (mot de passe refusé, ou paquets introuvables). L’éditeur se lancera quand même ; l’assistant reviendra au prochain lancement.") + "</p>")
+            parts.append("<p>" + _t("Vous pouvez aussi installer ces composants vous-même, avec cette commande à lancer dans un terminal :") +
+                         "<br><code>" + C.texte_commande(self.gestionnaire, self.paquets_a_installer()) + "</code></p>")
         parts.append("<hr><p>" + _t("Rappel : tout est désinstallable à tout moment, avec le bouton « Désinstaller… » en bas de la fenêtre de l’éditeur.") + "</p>")
         self.resume.setText("".join(parts))
 

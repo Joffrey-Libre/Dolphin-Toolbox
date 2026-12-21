@@ -193,7 +193,7 @@ If someone wants to package it for their distribution, the GPL-3.0 license allow
 
 ## 🔍 What the installer actually does
 
-- **Dependencies go through your distribution's package manager** (`dnf` or `apt`), from its official repositories; the list is shown before installation, and the administrator password is requested by the system (polkit). On Fedora, the **RPM Fusion** repository is added only if you choose video, audio or CD ripping (for `ffmpeg`).
+- **Dependencies go through your distribution's package manager** (`dnf` on Fedora, `urpmi` on Mageia, `apt` on Debian and Ubuntu), from its official repositories; the list is shown before installation, and the administrator password is requested by the system (polkit). On Fedora, the **RPM Fusion** repository is added only if you choose video, audio or CD ripping (for `ffmpeg`).
 - **The Toolbox's files go into your home folder** (see the table below); only the virtual PDF printer touches the system: its settings (`/etc/cups/cups-pdf.conf`, with a backup), a small notification script (`/usr/local/bin/cups-pdf-notify.sh`) and, if your system uses AppArmor, a rule that allows it.
 - **Updates are checked**: the SHA-256 checksum published with each version is mandatory, otherwise the update is refused.
 - **Uninstalling removes everything that was added**, feature by feature, and a dated log keeps track of each installation and removal.
@@ -227,7 +227,7 @@ Just re-run the installer (`~/Logiciels/dolphin-scripts/install.sh`) and choose 
 - Dolphin as the file manager
 - An internet connection for package installation
 
-⚠️ **Fedora** is the reference (tested) distribution. **Debian, Kubuntu 26.04 and derivatives** (via `apt`; Ubuntu 26.10 reported working by a user) and **Mageia 10** (via `dnf`, package names verified; OCR unavailable) have **experimental** support since 0.10.0: the installer detects the distribution, adapts package names and shows a warning on Plasma 5. KDE (Dolphin and kdialog) is required; without it the installation is refused. Other distributions (openSUSE, Arch…) are not supported.
+⚠️ **Fedora** is the reference (tested) distribution. **Debian, Kubuntu 26.04 and derivatives** (via `apt`; Ubuntu 26.10 reported working by a user) and **Mageia 10** (via `urpmi`, package names verified; OCR unavailable) have **experimental** support since 0.10.0: the installer detects the distribution, adapts package names and shows a warning on Plasma 5. KDE (Dolphin and kdialog) is required; without it the installation is refused. Other distributions (openSUSE, Arch…) are not supported.
 
 ## 🐧 Manual Installation (other KDE distributions)
 

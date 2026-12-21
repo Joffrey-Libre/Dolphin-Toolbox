@@ -1,0 +1,20 @@
+[
+ "Commande à lancer dans un terminal :",
+ "Copier la commande",
+ "Copie la commande d’installation, pour la lancer vous-même dans un terminal",
+ "Vous pouvez aussi installer ces composants vous-même, avec cette commande à lancer dans un terminal :",
+ "Votre système « {} » est en lecture seule : l’éditeur ne peut pas y installer de composants lui-même. Pour les ajouter :",
+ "cliquez sur « Copier la commande » ;",
+ "collez-la dans un terminal et lancez-la ;",
+ "une fois la commande terminée, cliquez sur « Suivant », puis redémarrez l’ordinateur.",
+ "Sur ce système, LibreOffice s’installe en Flatpak, sans redémarrage",
+ "Ne plus me proposer ces composants au démarrage",
+ "L’assistant ne s’ouvrira plus tout seul ; le bouton « Langues OCR… » de l’éditeur permet d’y revenir",
+ "Commandes à lancer dans un terminal :",
+ "Vous pourrez les installer plus tard avec le bouton « Langues OCR… » de l’éditeur.",
+ "Disponible une fois la commande lancée et l’ordinateur redémarré :",
+ "Langues OCR…",
+ "Choisit les langues de la reconnaissance de texte (plusieurs possibles) et installe celles qui manquent.",
+ "Désinstaller…",
+ "Retire les composants ajoutés par l'éditeur et/ou l'éditeur lui-même."
+]

@@ -37,14 +37,24 @@ Le même éditeur, au même contenu, existe en paquet : il s'installe dans le me
   ```
   sudo apt install ./editeur-pdf-avance_X.Y.Z-1_amd64.deb
   ```
-- **`.rpm`** : Fedora, Mageia, openSUSE… En ligne de commande :
+- **`.rpm`** : Fedora, Mageia, openSUSE… Sous Fedora, en ligne de commande :
   ```
   sudo dnf install ./editeur-pdf-avance-X.Y.Z-1.x86_64.rpm
   ```
+  Sous Mageia, avec urpmi, l'outil de la distribution (mot de passe root demandé) :
+  ```
+  su -c "urpmi ./editeur-pdf-avance-X.Y.Z-1.x86_64.rpm"
+  ```
+  Sous openSUSE :
+  ```
+  sudo zypper install --allow-unsigned-rpm ./editeur-pdf-avance-X.Y.Z-1.x86_64.rpm
+  ```
 
-Mise à jour : l'éditeur annonce les nouvelles versions et ouvre leur page ; installez le nouveau paquet par-dessus l'ancien. Désinstallation : avec la logithèque, ou `sudo apt remove editeur-pdf-avance` / `sudo dnf remove editeur-pdf-avance`. Les paquets ne sont pas signés (il n'y a pas de dépôt) : vérifiez leur empreinte comme pour l'AppImage.
+Mise à jour : l'éditeur annonce les nouvelles versions et ouvre leur page ; installez le nouveau paquet par-dessus l'ancien. Désinstallation : avec la logithèque, ou `sudo apt remove editeur-pdf-avance` / `sudo dnf remove editeur-pdf-avance` (sous Mageia : `su -c "urpme editeur-pdf-avance"`). Les paquets ne sont pas signés (il n'y a pas de dépôt) : vérifiez leur empreinte comme pour l'AppImage.
 
-Testés par l'auteur : `.deb` sur Debian 13, Kubuntu 26.04 et Linux Mint 22.3 ; `.rpm` sur Fedora 45 et Mageia 10.
+Testés par l'auteur : `.deb` sur Debian 13, Kubuntu 26.04 et Linux Mint 22.3 ; `.rpm` sur Fedora 45, Mageia 10 et openSUSE Leap 16.1.
+
+Ces paquets reprennent tel quel le contenu de l'AppImage testée : l'éditeur et ses propres composants (Python, Qt, Tesseract, Ghostscript…) sont installés ensemble dans `/opt/editeur-pdf-avance`. C'est ce qui permet un seul paquet pour toutes les distributions, mais ces composants ne profitent pas des mises à jour de votre distribution : ils sont mis à jour à chaque nouvelle version de l'éditeur. Ce ne sont donc pas des paquets construits selon les règles des dépôts officiels.
 
 ## Premier lancement
 
@@ -54,7 +64,7 @@ Un assistant détecte ce que votre ordinateur possède déjà (LibreOffice, scan
 
 L'AppImage demande une distribution récente (bibliothèque système glibc 2.38 ou plus) : Ubuntu 24.04 et dérivées (Linux Mint 22, Zorin OS, Kubuntu…), Debian 13, Fedora 39 ou plus, openSUSE Leap 16, Mageia 10, Arch Linux et Manjaro. Elle ne démarre pas sur les systèmes plus anciens (Debian 12, Ubuntu 22.04, Linux Mint 21…).
 
-Testée par l'auteur sur Fedora 44, Debian 13, Kubuntu 26.04, Mageia 10, Manjaro, openSUSE Leap 16.1, Linux Mint 22.3 et Zorin OS 18 ; par des utilisateurs sur Linux Mint 23, LMDE 7 et openSUSE Tumbleweed. L'installation automatique des composants fonctionne sur les familles Fedora, Debian/Ubuntu, Mageia, openSUSE et Arch ; ailleurs, l'assistant affiche la liste à installer vous-même.
+Testée par l'auteur sur Fedora 44, Debian 13, Kubuntu 26.04, Mageia 10, Manjaro, openSUSE Leap 16.1, Linux Mint 22.3 et Zorin OS 18 ; par des utilisateurs sur Linux Mint 23, LMDE 7 et openSUSE Tumbleweed. L'installation automatique des composants fonctionne sur les familles Fedora, Debian/Ubuntu, Mageia, openSUSE et Arch, avec un bouton pour copier la commande si vous préférez l'installer vous-même. Sur les systèmes en lecture seule (Fedora Silverblue ou Kinoite, openSUSE MicroOS), l'assistant affiche la commande adaptée à copier ; ailleurs, la liste à installer vous-même.
 
 ## Ce qui n'est pas inclus
 

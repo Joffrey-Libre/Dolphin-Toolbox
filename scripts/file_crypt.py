@@ -247,7 +247,7 @@ def tester_cle(empreinte, passphrase=None, gnupghome=None):
 
 
 def commande_installer_kleopatra(os_release="/etc/os-release"):
-    """Commande à taper pour installer Kleopatra selon la distribution (Fedora et Mageia : dnf ; Debian, Ubuntu : apt)."""
+    """Commande à taper pour installer Kleopatra selon la distribution (Fedora : dnf ; Mageia : urpmi ; Debian, Ubuntu : apt)."""
     try:
         with open(os_release, encoding="utf-8") as fh:
             t = fh.read().lower()
@@ -255,7 +255,7 @@ def commande_installer_kleopatra(os_release="/etc/os-release"):
         t = ""
     ids = " ".join(l.split("=", 1)[1].strip().strip('"') for l in t.splitlines() if l.startswith(("id=", "id_like=")))
     if "mageia" in ids.split():
-        return "sudo dnf install kleopatra"
+        return 'su -c "urpmi kleopatra"'
     if "debian" in ids.split() or "ubuntu" in ids.split():
         return "sudo apt install kleopatra"
     return "sudo dnf install kleopatra"

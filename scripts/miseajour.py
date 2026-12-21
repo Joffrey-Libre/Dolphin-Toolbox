@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recherche de mise à jour : une requête par jour au plus (par semaine pour la boîte à outils) vers l'API publique de GitHub.
+"""Recherche de mise à jour : une requête par jour au plus vers l'API publique de GitHub.
 
 Rien n'est envoyé sur la personne (pas de compte, pas d'identifiant) ; la réponse est seulement lue. Désactivable.
 Cette recherche INFORME : rien n'est téléchargé ni installé sans un clic de la personne.
@@ -34,8 +34,8 @@ MISE_A_JOUR_INTEGREE = not MISE_A_JOUR_APPIMAGE
 # système, la mise à jour se fait par un nouveau paquet (page de la version), jamais en remplaçant des fichiers.
 PAQUET = os.environ.get("EDITEUR_PAQUET", "") if MISE_A_JOUR_APPIMAGE and os.environ.get("EDITEUR_PAQUET") in ("deb", "rpm") else ""
 
-# Une vérification par jour au plus pour l'AppImage ; le bandeau fermé (« Plus tard ») revient après 7 jours.
-INTERVALLE_VERIF = 24 * 3600 if MISE_A_JOUR_APPIMAGE else INTERVALLE
+# Une vérification par jour au plus ; le bandeau fermé (« Plus tard ») revient après 7 jours.
+INTERVALLE_VERIF = 24 * 3600
 
 # Adresses acceptées pour le téléchargement : la page de publication du projet, puis les serveurs de fichiers de GitHub.
 HOTES_TELECHARGEMENT = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
