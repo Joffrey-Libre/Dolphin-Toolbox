@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.234
+# VERSION 0.13.237
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -3311,7 +3311,7 @@ platform_warning() {
     if [ -n "$PLASMA_MAJOR" ] && [ "$PLASMA_MAJOR" -lt 6 ] 2>/dev/null; then
         printf 'Plasma %s détecté : cet outil est conçu pour Plasma 6. Certaines fonctions peuvent manquer ou ne pas apparaître dans le menu clic droit.' "$PLASMA_VER"
     elif [ "$DIST_FAMILY" = "mageia" ]; then
-        printf "%s" "Mageia (testé sous Mageia 10) : deux composants manquent dans les dépôts. ocrmypdf : l'entrée « OCR » du clic droit sur un PDF n'est pas proposée ; l'éditeur PDF, lui, fait quand même l'OCR avec Tesseract. PyMuPDF : l'éditeur PDF fonctionne sans, mais le menu du profil au clic ne suggère rien sur les formulaires non éditables. ffmpeg (fonctions Vidéo et Audio, extraction de CD) : il vient du dépôt Tainted, désactivé par défaut sur une Mageia neuve ; activez-le dans le Centre de contrôle Mageia (« Gérer les sources de logiciels ») avant d'installer ces fonctions."
+        printf "%s" "Mageia (testé sous Mageia 10) : deux composants manquent dans les dépôts. ocrmypdf : l'entrée « OCR » du clic droit sur un PDF n'est pas proposée ; l'éditeur PDF, lui, fait quand même l'OCR avec Tesseract. PyMuPDF : l'éditeur PDF fonctionne sans, mais le menu du profil au clic ne suggère rien sur les formulaires non éditables. ffmpeg : celui des dépôts principaux suffit pour l'audio, l'extraction de CD et la vidéo WebM ; pour les conversions vidéo en MP4 (H.264) et H.265, activez le dépôt Tainted dans le Centre de contrôle Mageia (« Gérer les sources de logiciels »), puis mettez ffmpeg à jour."
     fi
 }
 
@@ -3351,6 +3351,7 @@ map_pkg() {
             tesseract-langpack-fra) echo tesseract-fra ;;
             qt6-qtsvg) ;;                                       # déjà inclus dans python3-qt6
             python3-pymupdf|ocrmypdf) ;;                        # absents des dépôts Mageia
+            eject) ;;                                           # la commande eject fait partie d'util-linux (toujours installé)
             pinentry-qt) first_pkg pinentry-qt6 pinentry-qt5 ;; # fenêtre de mot de passe de GnuPG ; Mageia les sépare par version de Qt
             kleopatra) first_pkg kleopatra ;;                   # facultatif : si le dépôt ne l'a pas, on l'ignore au lieu de tout arrêter
             *) echo "$p" ;;

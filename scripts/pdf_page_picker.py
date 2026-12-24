@@ -94,7 +94,7 @@ except ImportError:
 
 try:
     from PyQt6.QtWidgets import (
-        QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QWidget, QGridLayout, QCheckBox, QListWidget, QFrame, QMessageBox, QProgressDialog, QFileDialog, QButtonGroup, QComboBox, QAbstractItemView, QToolButton, QSizePolicy, QSlider, QSplitter
+        QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QWidget, QCheckBox, QListWidget, QFrame, QMessageBox, QProgressDialog, QFileDialog, QButtonGroup, QComboBox, QAbstractItemView, QToolButton, QSizePolicy, QSlider, QSplitter
     )
     from PyQt6.QtCore import Qt, QEventLoop, QTimer, QSize, QRectF
     from PyQt6.QtGui import QIcon, QImageReader, QPalette
@@ -120,6 +120,7 @@ from pdf_scanclean import (
     save_straight_pref, save_orient_pref
 )
 from pdf_grid import (
+    LONG_DOCUMENT, GrilleCartes,
     THUMB_W_MIN, THUMB_W_MAX, THUMB_W_DEFAULT, CARD_PAD, GRID_SPACING, ORDER_W_MIN, ORDER_W_MAX, load_order_width,
     save_order_width, load_thumb_width, save_thumb_width, GridRubberBand, PageCard, OrderListWidget
 )
@@ -258,13 +259,13 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.page_entries = {}
         self.next_entry_id = 1
         self.grid = None
-        self.grid_position = 0  # prochaine case libre dans la grille
         self.repaired_cache = {}    # évite de réparer le même PDF source plusieurs fois
         self.repair_diagnostics = []  # pour pouvoir dire précisément ce qui s'est passé
         self.setWindowTitle(f"Éditeur de PDF avancé · version {APP_VERSION}")
         self.setMinimumSize(1180, 760)
         self.resize(1500, 880)
         self.grid_scroll = None
+        self._avance_grille = None   # très long document : fait avancer la barre pendant la pose des vignettes
         self.original_entries = {}   # état d'origine de chaque page retouchée (pour « Original »)
         self.order_view_mode = "thumbs"
         self._tool_buttons = []   # (bouton, nom d'icône, rôle de couleur)
@@ -421,7 +422,19 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         )
         pump_events(100)
 
-        repaired_source, images, mismatch = self.render_pages_robust(self.pdf_path, work_dir)
+        def page_tick(faites, total):
+            """Avance la barre page par page pendant le rendu et laisse la fenêtre répondre."""
+            if total:
+                progress.setMaximum(total)
+                progress.setLabelText(f"Génération des aperçus de pages...\n\nPage {min(faites, total)} sur {total}")
+                progress.setValue(min(faites, total - 1))      # jamais le maximum : la fenêtre se fermerait d'elle-même
+            pump_events(1)
+        repaired_source, images, mismatch = self.render_pages_robust(self.pdf_path, work_dir, tick=page_tick)
+        if len(images) > LONG_DOCUMENT:
+            progress.setLabelText(f"Affichage des {len(images)} pages...\nMerci de patienter.")
+            progress.setValue(0)
+            pump_events(50)
+            self._avance_grille = lambda n: (progress.setValue(min(n, len(images) - 1)), pump_events(1))
         # La fenêtre de préparation reste ouverte jusqu'à l'affichage de l'éditeur (relais, voir _relayer) ;
         # en cas d'erreur, elle est fermée avant le message.
 
@@ -893,20 +906,20 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         scroll.setObjectName("gridScroll")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        grid_container = QWidget()
+        grid_container = self.grid = GrilleCartes()
         grid_container.setObjectName("gridContainer")
-        self.grid = QGridLayout()
-        self.grid.setSpacing(GRID_SPACING)
-        self.grid.setContentsMargins(14, 14, 14, 14)
-        self.grid.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.grid_columns = 4
-        self.grid_position = 0
         self.grid_scroll = scroll
 
-        for entry_id, entry in self.page_entries.items():
-            self.add_card_to_grid(entry_id, entry["thumb_path"])
+        for rang, (entry_id, entry) in enumerate(self.page_entries.items()):
+            self.add_card_to_grid(entry_id, entry["thumb_path"], placer=False)
+            if rang == 0:
+                self.grid.mesurer(self.cards[entry_id], len(self.page_entries), self.grid_columns)
+            self.grid.placer(self.cards[entry_id], rang, self.grid_columns)
+            if self._avance_grille is not None and rang % 50 == 0:
+                self._avance_grille(rang)
+        self.renumber_cards()
 
-        grid_container.setLayout(self.grid)
         scroll.setWidget(grid_container)
         self._rubber = GridRubberBand(self, scroll, grid_container)
         grid_container.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -963,6 +976,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         right_col.addLayout(tabs)
 
         self.order_list = OrderListWidget()
+        self.order_list.verticalScrollBar().valueChanged.connect(self._icones_visibles)
         self.order_list.on_drop = self.handle_order_drop
         set_tooltip(self.order_list,
             "Ordre dans lequel les pages cochées seront assemblées "
@@ -1416,15 +1430,18 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         if self._prefetch_list:
             self._prefetch_timer.start()
 
-    def add_card_to_grid(self, entry_id, thumb_path):
-        """Crée la carte d'une page et l'ajoute à la grille."""
+    def add_card_to_grid(self, entry_id, thumb_path, placer=True):
+        """Crée la carte d'une page et l'ajoute à la grille. placer=False : l'appelant ajoute plusieurs cartes et
+        appelle relayout_grid() une seule fois à la fin (sinon toutes les cartes sont replacées à chaque ajout)."""
         self.prefetch_highres(entry_id)
         card = PageCard(entry_id, thumb_path, self.on_page_toggled, self.show_preview,
-                        thumb_w=self.thumb_w, on_drag=self.card_drag, on_menu=self.card_menu)
+                        thumb_w=self.thumb_w, on_drag=self.card_drag, on_menu=self.card_menu,
+                        a_la_demande=len(self.page_entries) > LONG_DOCUMENT)
         self.cards[entry_id] = card
         if entry_id not in self.grid_order:
             self.grid_order.append(entry_id)
-        self.relayout_grid()
+        if placer:
+            self.relayout_grid()
 
     # ---------- taille des miniatures ----------
     def show_size_pct(self, value):
@@ -1710,8 +1727,9 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
 
     def reset_order(self):
         """Remet la grille (donc aussi « Ordre final ») dans l'ordre d'origine."""
-        natural = [e for e in self.page_entries.keys() if e in self.grid_order]
-        extra = [e for e in self.grid_order if e not in natural]
+        presentes = set(self.grid_order)
+        natural = [e for e in self.page_entries if e in presentes]
+        extra = [e for e in self.grid_order if e not in self.page_entries]
         if natural + extra == self.grid_order:
             return
         reply = QMessageBox.question(
@@ -1734,19 +1752,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         déplacement explicite (▲/▼) - jamais depuis le simple fait de
         cocher/décocher une case, pour que les positions restent
         stables pendant qu'on travaille."""
-        for entry_id in self.grid_order:
-            card = self.cards.get(entry_id)
-            if card is not None:
-                self.grid.removeWidget(card)
-        self.grid_position = 0
-        for entry_id in self.grid_order:
-            card = self.cards.get(entry_id)
-            if card is None:
-                continue
-            row = self.grid_position // self.grid_columns
-            col = self.grid_position % self.grid_columns
-            self.grid.addWidget(card, row, col)
-            self.grid_position += 1
+        self.grid.disposer([self.cards[eid] for eid in self.grid_order if eid in self.cards], self.grid_columns)
         self.renumber_cards()
         self.update_grid_hint()
 
@@ -1758,16 +1764,15 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         disparaît automatiquement si elle y revient exactement. Les
         pages simplement décalées d'un cran pour laisser la place à
         une autre ne sont jamais marquées."""
-        natural_order = list(self.page_entries.keys())
+        place = {eid: n for n, eid in enumerate(self.page_entries, start=1)}      # position naturelle de chaque page
         if hasattr(self, "btn_reset_order"):
-            self.btn_reset_order.setEnabled(
-                [e for e in self.grid_order if e in natural_order] != natural_order)
+            self.btn_reset_order.setEnabled([e for e in self.grid_order if e in place] != list(place))
         for i, entry_id in enumerate(self.grid_order, start=1):
             card = self.cards.get(entry_id)
             if card is None:
                 continue
             card.set_display_number(i)
-            original_pos = natural_order.index(entry_id) + 1 if entry_id in natural_order else None
+            original_pos = place.get(entry_id)
             moved = (
                 entry_id in self.explicitly_moved
                 and original_pos is not None
@@ -1791,11 +1796,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         checked_before = {
             eid for eid, card in self.cards.items() if card.checkbox.isChecked()
         }
-        while self.grid.count():
-            item = self.grid.takeAt(0)
-            widget = item.widget()
-            if widget:
-                widget.setParent(None)
+        for card in self.cards.values():
+            card.setParent(None)
         self.cards = {}
         self.grid_order = [eid for eid in self.grid_order if eid in self.page_entries]
         # Ajoute en fin de liste toute entrée qui n'y figurerait pas
@@ -1804,9 +1806,9 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         for eid in self.page_entries:
             if eid not in self.grid_order:
                 self.grid_order.append(eid)
-        self.grid_position = 0
         for entry_id, entry in self.page_entries.items():
-            self.add_card_to_grid(entry_id, entry["thumb_path"])
+            self.add_card_to_grid(entry_id, entry["thumb_path"], placer=False)
+        self.relayout_grid()
         # Les cartes sont neuves : on réapplique ce qui n'est pas dans
         # grid_order (repère ✎, rotation affichée) - la rotation, elle,
         # restait appliquée au PDF final alors que la miniature l'oubliait.
@@ -2033,7 +2035,6 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self._icon_cache.clear()
         self._card_sizes.clear()
         self._marked_icons.clear()
-        self.grid_position = 0
         # Remplace la référence au PDF d'origine par le nom choisi -
         # on repart d'une page blanche, plus rien à voir avec le
         # fichier ouvert au départ. Ça garde le titre et le nom de

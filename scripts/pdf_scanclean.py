@@ -559,30 +559,40 @@ def erase_dark_corners(img, max_side=700):
     if paper < 110:
         return img
     limit = paper * 0.78
-    seen = bytearray(sw * sh)
-    stack = []
+    seen = bytearray(sw * sh)          # 1 = zone sombre reliée au bord ET assez grande pour être une bande ou un coin
+    done = bytearray(sw * sh)
+    mini = max(30, int(0.001 * sw * sh))   # plus petit : un caractère ou un trait de texte qui touche le bord, jamais une bande de scanner
+    seeds = []
     for x in range(sw):
-        stack += [x, (sh - 1) * sw + x]
+        seeds += [x, (sh - 1) * sw + x]
     for y in range(sh):
-        stack += [y * sw, y * sw + sw - 1]
+        seeds += [y * sw, y * sw + sw - 1]
     count = 0
-    while stack:
-        i = stack.pop()
-        if seen[i]:
+    for seed in seeds:
+        if done[seed]:
             continue
-        y, x = divmod(i, sw)
-        if data[y * bpl + x] >= limit:
-            continue
-        seen[i] = 1
-        count += 1
-        if x > 0:
-            stack.append(i - 1)
-        if x < sw - 1:
-            stack.append(i + 1)
-        if y > 0:
-            stack.append(i - sw)
-        if y < sh - 1:
-            stack.append(i + sw)
+        zone, stack = [], [seed]
+        while stack:
+            i = stack.pop()
+            if done[i]:
+                continue
+            y, x = divmod(i, sw)
+            if data[y * bpl + x] >= limit:
+                continue
+            done[i] = 1
+            zone.append(i)
+            if x > 0:
+                stack.append(i - 1)
+            if x < sw - 1:
+                stack.append(i + 1)
+            if y > 0:
+                stack.append(i - sw)
+            if y < sh - 1:
+                stack.append(i + sw)
+        if len(zone) >= mini:
+            for i in zone:
+                seen[i] = 1
+            count += len(zone)
     if count == 0 or count > 0.30 * sw * sh:
         return img
     paper_c = _paper_color(img)
@@ -740,7 +750,7 @@ def scan_edge_rect(img, dpi=200, bite_mm=2.0, max_side=700):
         soft_t = paper * 0.88                              # contenu pâle (logo orangé, bandeau, numéro de page) : protégé aussi
         streak_t, last, gap = paper * 0.82, None, 0
         max_run = max(3, round(1.5 / 25.4 * (dpi or 200) * k))
-        run_start, run_end, i_end = None, None, min(n, int(n * 0.07))
+        run_start, run_end, i_end = None, None, min(n, int(n * 0.07), round(10 / 25.4 * (dpi or 200) * k))   # au-delà de 10 mm du bord : le cadre du document, pas un trait du scanner
         for i in range(depth, i_end + 1):
             f_s = frac(get(i), streak_t, lo, hi) if i < i_end else 0.0
             # un trait du scanner collé au bord (moins de 2,5 % de la page) peut être interrompu ; plus loin il doit être presque continu
@@ -1163,9 +1173,9 @@ def page_is_blank(img, min_ink=30):
     return ink < min_ink
 
 
-def page_has_color(img, min_fraction=0.0015):
+def page_has_color(img, min_fraction=0.0008):
     """Vrai si la page contient de vraies couleurs (logo, tampon, texte coloré) et pas seulement un papier jauni
-    ou un fond pâle : au moins 0,15 % des points sont nettement colorés (écart de 60 ou plus entre le canal le
+    ou un fond pâle : au moins 0,08 % des points sont nettement colorés (un petit logo suffit) (écart de 60 ou plus entre le canal le
     plus fort et le plus faible) sans être sombres. Sert au réglage automatique du nettoyage : une lettre en noir
     et blanc reste en niveaux de gris (fichier léger), une facture à logo garde ses couleurs."""
     if img is None or img.isNull():
@@ -1233,6 +1243,83 @@ def page_is_clean(img, max_haze=0.25):
     return haze < max_haze
 
 
+def _convert_ok(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, timeout=120).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def flat_tints_map(img, work_dir, tag):
+    """Carte des grands aplats gris uniformes d'une page (bandeau gris d'un tableau, case grisée) : chemin d'une image en
+    niveaux de gris (1 = papier, moins = teinte de l'aplat), ou None s'il n'y en a pas. Sert à la netteté en gris : la page
+    est divisée par cette carte avant le filtre (l'aplat devient du papier : plus de bandeau blanchi cerné d'un halo sombre),
+    puis le résultat y est multiplié (l'aplat retrouve sa teinte, le texte reste net). Un aplat est une zone large, plus
+    sombre que le papier (de 7 à 50 %) et plate (1 % d'écart au plus sur une petite fenêtre) : l'ombre d'un pli (dégradé),
+    le papier jauni (le papier lui-même) et les lettres (trop fines) n'en font jamais partie. Tailles relatives à la page :
+    l'aperçu réduit et le résultat final donnent la même carte."""
+    w0, h0 = img.width(), img.height()
+    if max(w0, h0) != 1000:                                # la carte se calcule toujours à la même taille : rapide, et l'aperçu trouve les mêmes aplats que le résultat
+        img = img.scaled(round(w0 * 1000 / max(w0, h0)), round(h0 * 1000 / max(w0, h0)),
+                         Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    w, h = img.width(), img.height()
+    side = max(w, h)
+    ferme = max(2, round(side / 250.0))                  # referme les lettres posées sur l'aplat
+    bord = max(1, round(side / 330.0))                   # bord flou d'un aplat, laissé hors de la mesure de planéité
+    fen = max(3, round(side / 75.0)) | 1                 # rayon de la mesure de planéité (large : une ombre très douce ne passe pas pour un aplat)
+    large = max(1, round(side / 700.0))                  # rayon : avec le bord retiré, environ 2,7 mm de large au total ; plus fin que ça (gros chiffres gras, titre), pas un aplat
+    src = os.path.join(work_dir, f"ft-src-{tag}.ppm")
+    out = os.path.join(work_dir, f"ft-map-{tag}.pgm")
+    img.save(src, "PPM")
+    large_fen = max(3, round(side / 8.0 / 8.0)) | 1        # fenêtre large (travail à 12,5 %) : plus épaisse qu'un bandeau, plus mince qu'une ombre de pli
+    regonfle = max(3, round(side / 8.0 / 8.0)) | 1
+    cmd = ["convert", src, "-colorspace", "Gray",
+           "(", "+clone", "-filter", "Box", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", f"{w}x{h}!", ")",
+           "-compose", "Divide_Src", "-composite", "-morphology", "Close", f"Disk:{ferme}", "-blur", "0x1",      # [0] teinte relative au papier, lettres effacées
+           "(", "+clone", "-threshold", "93%", "-negate", ")",                                                     # [1] plus sombre que le papier d'au moins 7 %
+           "(", "-clone", "0", "-threshold", "50%", ")",                                                           # [2] mais pas sombre (ni lettre ni ombre dure)
+           "(", "-clone", "1", "-clone", "2", "-compose", "Multiply", "-composite", ")",                           # [3] zone de teinte d'aplat
+           "(", "-clone", "3", "-morphology", "Erode", f"Square:{bord}", ")",                                      # [4] la même, sans son bord flou
+           # Planéité mesurée entre points de la zone seulement : le papier autour d'un bandeau fin ne compte pas, une ombre (dégradé) reste écartée
+           "(", "-clone", "0", "-clone", "4", "-compose", "Multiply", "-composite", "-morphology", "Dilate", f"Square:{fen}", ")",                        # [5] le plus clair
+           "(", "-clone", "4", "-negate", "-clone", "0", "-compose", "Lighten", "-composite", "-morphology", "Erode", f"Square:{fen}", ")",               # [6] le plus sombre
+           "(", "-clone", "5", "-clone", "6", "-compose", "Minus_Src", "-composite", "-threshold", "1%", "-negate", ")",     # [7] plat (écart <= 1 %)
+           "(", "-clone", "4", "-clone", "7", "-compose", "Multiply", "-composite", ")",                           # [8] teinte d'aplat ET plat
+           # [9] le plus clair dans une fenêtre large : le papier autour ; [10] blanc là où la teinte est nettement plus sombre que lui
+           # (un dégradé d'ombre n'est jamais « nettement plus sombre que le papier tout autour » : il a le même ordre de clarté à ses bords)
+           "(", "-clone", "0", "-filter", "Triangle", "-resize", "12.5%", "-morphology", "Dilate", f"Square:{large_fen}", "-resize", f"{w}x{h}!", ")",
+           "(", "-clone", "9", "-clone", "0", "-compose", "Minus_Src", "-composite", "-threshold", "7%", ")",
+           # [11] graine = plat ET nettement plus sombre que le papier voisin ; regonflée dans la zone de teinte jusqu'au bord exact
+           # de l'aplat (un grand aplat est repris en entier), puis 0 sur l'aplat
+           "(", "-clone", "8", "-clone", "10", "-compose", "Multiply", "-composite", "-morphology", "Open", f"Square:{large}",
+           "-filter", "Triangle", "-resize", "12.5%", "-morphology", "Dilate", f"Square:{regonfle}", "-resize", f"{w}x{h}!",
+           "-clone", "3", "-compose", "Multiply", "-composite", "-negate", ")",
+           "-delete", "1-10", "-compose", "Lighten", "-composite", out]
+    if not _convert_ok(cmd) or not os.path.isfile(out):
+        return None
+    if (w, h) != (w0, h0) and not _convert_ok(["convert", out, "-filter", "Triangle", "-resize", f"{w0}x{h0}!", out]):
+        return None
+    try:
+        info = subprocess.run(["convert", out, "-format", "%[fx:minima]", "info:"], capture_output=True, text=True, timeout=60).stdout
+        if float(info) > 0.99:
+            return None
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    return out
+
+
+def _combine_with_map(img, map_path, mode, work_dir, tag):
+    """img divisée (mode « Divide_Src ») ou multipliée (« Multiply ») par la carte des aplats ; img inchangée en cas d'échec."""
+    a = os.path.join(work_dir, f"ft-a-{tag}.ppm")
+    b = os.path.join(work_dir, f"ft-b-{tag}.ppm")
+    img.save(a, "PPM")
+    if _convert_ok(["convert", a, map_path, "-compose", mode, "-composite", b]):
+        res = QImage(b)
+        if not res.isNull():
+            return res
+    return img
+
+
 def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=None):
     """Nettoyage d'une page (QImage) selon les options {sharp, color ("auto", True ou False), keep_paper (rend sa teinte au papier blanchi par la netteté), erase (bandes repeintes, taille gardée), edges (bandes retirées + rognage), blank, bite, fixed} : d'abord les
     bords (sinon les bandes faussent la netteté), puis la netteté, puis le blanc, puis la marge fixe
@@ -1263,15 +1350,20 @@ def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=
     if opts.get("sharp"):
         params = dict(DEFAULT_PARAMS)
         keep = opts.get("color")
+        page = img if ref is None else (ref.toImage() if hasattr(ref, "toImage") else ref)   # la page entière : l'aperçu réduit choisit comme le résultat final
         if keep == "auto":
-            keep = page_has_color(img)          # automatique : en couleur seulement si la page a des couleurs franches
+            keep = page_has_color(page)         # automatique : en couleur seulement si la page a des couleurs franches
         params["filter"] = "autocolor" if keep else "auto"      # « Garder les couleurs » : pas de passage en gris
-        if keep and page_is_clean(img):
+        if keep and page_is_clean(page):
             params["filter"] = "gentle"                         # scan déjà propre : blanc du papier et netteté légère seulement
         before = out
-        res = render_pipeline(QPixmap.fromImage(out), params, work_dir, f"cl-{tag}", ref=ref, responsive=responsive)
+        tints = flat_tints_map(out, work_dir, f"cl-{tag}") if params["filter"] == "auto" else None
+        entree = _combine_with_map(out, tints, "Divide_Src", work_dir, f"d-{tag}") if tints else out    # aplats gris traités comme du papier
+        res = render_pipeline(QPixmap.fromImage(entree), params, work_dir, f"cl-{tag}", ref=ref, responsive=responsive)
         if res is not None and not res.isNull():
             out = res.toImage()
+            if tints:
+                out = _combine_with_map(out, tints, "Multiply", work_dir, f"m-{tag}")                   # puis ils retrouvent leur teinte
             if opts.get("keep_paper"):
                 # « Garder la couleur du papier » : la netteté a blanchi le papier ; on lui rend sa teinte d'origine (le texte reste net).
                 pc = paper_color(before, 0.5)

@@ -481,6 +481,14 @@ def fix_words_image(image_path, psm=None):
     return words
 
 
+def _chroma(c):
+    """Vivacité d'une couleur (entier 0xRRGGBB ou QColor) : écart entre son canal le plus fort et le plus faible."""
+    if not isinstance(c, int):
+        c = c.rgb()
+    r, g, b = (c >> 16) & 255, (c >> 8) & 255, c & 255
+    return max(r, g, b) - min(r, g, b)
+
+
 def erase_patch(img, rect, smooth=0):
     """Pièce de fond pour gommer `rect` : QImage de la taille de la zone, ou None quand un aplat suffit (fond
     uniforme, fond sombre, case de couleur différente, zone énorme). Sur un fond qui change d'un endroit à l'autre
@@ -491,6 +499,8 @@ def erase_patch(img, rect, smooth=0):
     r = QRect(int(rect.left()), int(rect.top()), int(rect.width()), int(rect.height())).intersected(QRect(0, 0, W, H))
     if r.width() < 4 or r.height() < 4 or r.width() * r.height() > 0.35 * W * H:
         return None
+    if _fond_clair_des_bords(img, QRectF(r)) is not None:
+        return None                                # zone à cheval sur deux fonds : un aplat du fond clair, pas un dégradé entre les deux
     ring, _fg = fix_sample_colors(img, QRectF(r))
     if ring.lightness() < 110:
         return None
@@ -549,13 +559,17 @@ def erase_patch(img, rect, smooth=0):
         px.sort()
         ref = px[(len(px) * 3) // 4][0]             # le papier est plutôt clair : l'encre est bien plus sombre que cette valeur
         ref = max(ref, ring_l - 30)                  # et jamais plus sombre que le papier autour de la zone (trait de cadre voisin)
-        paper = [t for t in px if t[0] >= ref - 22]
+        paper = [t for t in px if t[0] >= ref - 22 and _chroma(t[1]) <= ring_chroma + 45]   # pas de trait de couleur vive (filigrane orange, surligneur) : ce n'est pas du papier
         if len(paper) < 4:
             return None
+        chromas = sorted(_chroma(t[1]) for t in paper)
+        net = chromas[len(chromas) // 4] + 14                # le papier de la bande est plus terne que le bord pâle (anti-crénelage) d'un trait de couleur qui la coupe
+        paper = [t for t in paper if _chroma(t[1]) <= net] or paper
         return QColor(paper[(len(paper) * 55) // 100][1])   # un peu au-dessus de la médiane (sur la clarté) : quelques pixels d'encre ou de trait ne tirent pas la couleur vers le sombre
 
     pas = max(1, min(4, n // 300))                  # sur une zone large, une colonne sur 2 à 4 suffit (même rendu, bien plus rapide)
     ring_l = ring.lightness()
+    ring_chroma = _chroma(ring.rgb())
     cols = list(range(0, n, pas))
     b_s = {i: sample(i, 0) for i in cols}
     a_s = {i: sample(i, 1) for i in cols}
@@ -735,8 +749,8 @@ def erase_blended(img, rect, strength, fill=None):
                 ov = ibuf[irow + x]
                 sr, sg, sb = (sv >> 16) & 255, (sv >> 8) & 255, sv & 255
                 orr, og, ob = (ov >> 16) & 255, (ov >> 8) & 255, ov & 255
-                if (max(orr, og, ob) + min(orr, og, ob)) // 2 < (max(sr, sg, sb) + min(sr, sg, sb)) // 2 - 22:
-                    continue                                # encre voisine : jamais recouverte
+                if abs((max(orr, og, ob) + min(orr, og, ob)) // 2 - (max(sr, sg, sb) + min(sr, sg, sb)) // 2) > 22:
+                    continue                                # encre voisine, ou fond d'une autre teinte (marge blanche à côté d'un aplat gris) : jamais recouvert
                 obuf[orow + x] = 0xFF000000 | (int(sr * a + orr * (1 - a) + 0.5) << 16) | (int(sg * a + og * (1 - a) + 0.5) << 8) | int(sb * a + ob * (1 - a) + 0.5)
     return out
 
@@ -857,7 +871,50 @@ def _valeurs(img, x0, x1, y0, y1, step):
     return [img.pixel(x, y) for y in range(y0, y1, step) for x in range(x0, x1, step)]
 
 
+def _tour_de_zone(img, rect):
+    """Couleur du papier tout autour de la zone, morceau par morceau et dans l'ordre du tour (haut, droite, bas, gauche) : liste
+    de (clarté, couleur), avec None là où il n'y a que de l'encre (gros trait noir, lettre) ou hors de la page."""
+    W, H = img.width(), img.height()
+    x0, x1 = max(0, int(rect.left())), min(W, int(rect.right()) + 1)
+    y0, y1 = max(0, int(rect.top())), min(H, int(rect.bottom()) + 1)
+    g, t, pas = 3, 4, 6                            # lu de 3 à 7 pixels au-delà de la zone, par morceaux de 6 pixels
+    xs, ys = range(x0, max(x0 + 1, x1 - pas + 1), pas), range(y0, max(y0 + 1, y1 - pas + 1), pas)
+    blocs = [(x, y0 - g - t, x + pas, y0 - g) for x in xs] + [(x1 + g, y, x1 + g + t, y + pas) for y in ys]
+    blocs += [(x, y1 + g, x + pas, y1 + g + t) for x in reversed(xs)] + [(x0 - g - t, y, x0 - g, y + pas) for y in reversed(ys)]
+    tour = []
+    for bx0, by0, bx1, by1 in blocs:
+        if bx0 < 0 or by0 < 0 or bx1 > W or by1 > H:
+            tour.append(None)
+            continue
+        px = sorted((QColor(v).lightness(), v) for v in _valeurs(img, bx0, bx1, by0, by1, 1))
+        clarte, v = px[(len(px) * 3) // 4]         # plutôt clair : un trait fin ou un bout de lettre ne compte pas
+        tour.append((clarte, v) if clarte >= 110 else None)
+    return tour
+
+
+def _fond_clair_des_bords(img, rect, ecart=30):
+    """Zone à cheval sur deux fonds très différents (marge blanche et aplat gris d'un tableau) : couleur du fond le plus clair
+    (le papier), sinon None. Les deux fonds se reconnaissent à une marche nette entre deux teintes stables quand on fait le tour
+    de la zone ; une ombre ou un dégradé change peu à peu, et un trait noir n'est pas un fond : dans ces cas, None."""
+    tour = _tour_de_zone(img, rect)
+    n, cote = len(tour), 4                         # 4 morceaux (24 pixels) de teinte stable de chaque côté de la marche
+    if n < 2 * cote + 1:
+        return None
+    clairs = []
+    for i in range(n):
+        avant, apres = [tour[(i - k) % n] for k in range(1, cote + 1)], [tour[(i + k) % n] for k in range(1, cote + 1)]   # le morceau i peut être sur la marche
+        if None in avant or None in apres:
+            continue
+        la, lb = [c[0] for c in avant], [c[0] for c in apres]
+        if max(la) - min(la) <= 8 and max(lb) - min(lb) <= 8 and abs(sum(la) - sum(lb)) >= ecart * cote:
+            clairs.append(max(avant[1], apres[1]))
+    return QColor(max(clairs)[1]) if clairs else None
+
+
 def _erase_fill_color(img, rect):
+    deux_fonds = _fond_clair_des_bords(img, rect)
+    if deux_fonds is not None:
+        return deux_fonds
     ring, _fg = fix_sample_colors(img, rect)
     if ring.lightness() < 110:
         return ring                                  # fond sombre : on reste sur la couleur autour

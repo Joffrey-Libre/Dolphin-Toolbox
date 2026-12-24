@@ -11,7 +11,8 @@ Contenu, du plus visible au plus discret :
   1. Numérotation des pages   (numbering) : « 3 », « 3 / 12 », « Page 3 »…
   2. Filigrane                (watermark) : un texte en travers des pages
   3. Nettoyage des infos      (clean_info) : retire auteur, logiciel, dates
-     (remove_watermarks : retire un filigrane déjà présent, s'il est « propre »)
+     (remove_watermarks : retire un filigrane déjà présent, s'il est « propre » ;
+     ecrire_signets, relier_liens : remettent les signets et les liens internes des PDF d'origine)
   4. Mot de passe + droits    (encrypt)    : AES 256 bits, via qpdf
 
 Les numéros et le filigrane sont dessinés avec Qt dans un PDF « calque »
@@ -252,6 +253,32 @@ def run_qpdf(args, password=None, timeout=QPDF_TIMEOUT):
                           capture_output=True, text=True, timeout=timeout)
 
 
+def _appliquer(src_pdf, dst_pdf, objets, quoi):
+    """Copie src_pdf dans dst_pdf en y remplaçant (ou ajoutant) les objets donnés, au format JSON de qpdf.
+    quoi : nom de l'opération, pour le message. Lève RuntimeError en cas d'échec."""
+    json_path = dst_pdf + ".maj.json"
+    try:
+        with open(json_path, "w", encoding="utf-8") as fh:
+            json.dump({"qpdf": [{"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False}, objets]}, fh)
+        res = run_qpdf(["--update-from-json=" + json_path, src_pdf, dst_pdf])
+    finally:
+        try:
+            os.remove(json_path)
+        except OSError:
+            pass
+    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
+        raise RuntimeError(f"{quoi} impossible : " + res.stderr.strip()[-200:])
+
+
+def _objets_et_pages(pdf_path):
+    """Contenu d'un PDF sans ses flux : (en-tête, objets, références des pages dans l'ordre). Lève RuntimeError s'il est illisible."""
+    res = run_qpdf(["--json=2", "--json-stream-data=none", "--json-key=qpdf", "--json-key=pages", pdf_path])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture du PDF impossible : " + res.stderr.strip()[-200:])
+    lu = json.loads(res.stdout)
+    return lu["qpdf"][0], lu["qpdf"][1], [p["object"] for p in lu["pages"]]
+
+
 def check_pdf(pdf_path, password=None):
     """Vérifie un PDF (chiffré ou non) : renvoie (valide, nombre_de_pages)."""
     chk = run_qpdf(["--check", pdf_path], password)
@@ -402,21 +429,7 @@ def clean_info(src_pdf, dst_pdf):
     root_key = "obj:" + trailer["/Root"]
     catalog = dict(objs[root_key]["value"])
     catalog.pop("/Metadata", None)
-    update = {"qpdf": [
-        {"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False},
-        {"trailer": {"value": trailer}, root_key: {"value": catalog}}]}
-    json_path = dst_pdf + ".maj.json"
-    try:
-        with open(json_path, "w", encoding="utf-8") as fh:
-            json.dump(update, fh)
-        res = run_qpdf(["--update-from-json=" + json_path, src_pdf, dst_pdf])
-    finally:
-        try:
-            os.remove(json_path)
-        except OSError:
-            pass
-    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
-        raise RuntimeError("nettoyage des informations impossible : " + res.stderr.strip()[-200:])
+    _appliquer(src_pdf, dst_pdf, {"trailer": {"value": trailer}, root_key: {"value": catalog}}, "nettoyage des informations")
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -576,20 +589,200 @@ def neutralize_actions(src_pdf, dst_pdf):
     for cle, valeur in modifies.items():
         o = objs.get(cle) or {}
         maj[cle] = {"stream": {"dict": valeur}} if "stream" in o else {"value": valeur}
-    update = {"qpdf": [{"jsonversion": 2, "pushedinheritedpageresources": False, "calledgetallpages": False}, maj]}
-    json_path = dst_pdf + ".actions.json"
-    try:
-        with open(json_path, "w", encoding="utf-8") as fh:
-            json.dump(update, fh)
-        res = run_qpdf(["--update-from-json=" + json_path, src_pdf, dst_pdf])
-    finally:
-        try:
-            os.remove(json_path)
-        except OSError:
-            pass
-    if res.returncode not in (0, 3) or not os.path.isfile(dst_pdf):
-        raise RuntimeError("retrait des actions automatiques impossible : " + res.stderr.strip()[-200:])
+    _appliquer(src_pdf, dst_pdf, maj, "retrait des actions automatiques")
     return compte[0]
+
+
+# ─────────────────────────────────────────────────────────────────────
+# 3 quater : signets (le sommaire affiché à côté du document) et liens internes
+# ─────────────────────────────────────────────────────────────────────
+# Les signets appartiennent au document, pas aux pages : l'assemblage page par page les laisse de côté. Il en va de même pour
+# la table des destinations (« #chapitre-2 » mène page 15), sans laquelle les liens d'une page de sommaire ne mènent nulle part.
+# On les relit dans chaque PDF d'origine, puis on les recrée vers les pages du fichier final.
+def lire_signets(pdf_path):
+    """Signets d'un PDF, tels que qpdf les décrit (titre, page, position, sous-signets). Liste vide s'il n'y en a pas."""
+    res = run_qpdf(["--json=2", "--json-key=outlines", pdf_path])
+    if res.returncode not in (0, 3):
+        raise RuntimeError("lecture des signets impossible : " + res.stderr.strip()[-200:])
+    return json.loads(res.stdout).get("outlines") or []
+
+
+def signets_du_document(provenance, lire=lire_signets):
+    """Signets à écrire dans le document assemblé. provenance : pour chaque page finale, None ou (PDF d'origine, numéro de page).
+    Renvoie une liste de {titre, page, vers, ouvert, enfants} ; page = position dans le document final (à partir de 0).
+    Un signet suit sa page. Si elle a été retirée, il disparaît, sauf s'il garde des sous-signets : il mène alors au premier."""
+    arrivee, sources = {}, []
+    for i, origine in enumerate(provenance):
+        if origine:
+            arrivee.setdefault(tuple(origine), i)          # page présente en double : le signet mène à la première
+            if origine[0] not in sources:
+                sources.append(origine[0])
+
+    def position(vers):
+        """Endroit précis de la page (« /XYZ », gauche, haut, zoom…), sans la page elle-même ; None s'il n'est pas lisible."""
+        simple = isinstance(vers, list) and len(vers) > 1 and all(v is None or isinstance(v, (int, float)) for v in vers[2:])
+        return vers[1:] if simple and str(vers[1]).startswith("/") else None
+
+    def garder(noeuds, source, deplace):
+        gardes = []
+        for n in noeuds:
+            enfants = garder(n.get("kids") or [], source, deplace)
+            page, vers = arrivee.get((source, n.get("destpageposfrom1"))), n.get("dest")
+            if page is None and not enfants:
+                continue
+            if page is None:
+                page, vers = enfants[0]["page"], None
+            gardes.append({"titre": n.get("title") or "", "page": page, "vers": position(vers),
+                           "ouvert": bool(n.get("open")), "enfants": enfants})
+        return sorted(gardes, key=lambda g: g["page"]) if deplace else gardes
+
+    signets = []
+    for source in sources:
+        ordre = [arrivee[cle] for cle in sorted(c for c in arrivee if c[0] == source)]
+        signets += garder(lire(source), source, ordre != sorted(ordre))
+    return signets
+
+
+def destinations_nommees(pdf_path):
+    """Table des destinations d'un PDF : {nom: (numéro de page, position dans la page)}."""
+    _entete, objs, pages = _objets_et_pages(pdf_path)
+    numero = {ref: i + 1 for i, ref in enumerate(pages)}
+
+    def lire(valeur):
+        for _ in range(20):                                # suit les renvois d'un objet à l'autre
+            if not (isinstance(valeur, str) and "obj:" + valeur in objs):
+                return valeur
+            valeur = objs["obj:" + valeur].get("value")
+        return None
+
+    table = {}
+
+    def noter(nom, valeur):
+        valeur = lire(valeur)
+        if isinstance(valeur, dict):
+            valeur = lire(valeur.get("/D"))
+        if isinstance(valeur, list) and len(valeur) > 1 and valeur[0] in numero:
+            table.setdefault(nom, (numero[valeur[0]], valeur[1:]))
+
+    catalogue = lire(objs["trailer"]["value"]["/Root"]) or {}
+    for nom, valeur in (lire(catalogue.get("/Dests")) or {}).items():       # ancienne forme : un simple dictionnaire
+        noter(nom, valeur)
+    a_lire, vus = [(lire(catalogue.get("/Names")) or {}).get("/Dests")], set()      # forme courante : un arbre de noms
+    while a_lire:
+        ref = a_lire.pop()
+        if isinstance(ref, str):
+            if ref in vus:
+                continue
+            vus.add(ref)
+        noeud = lire(ref) or {}
+        a_lire += lire(noeud.get("/Kids")) or []
+        noms = lire(noeud.get("/Names")) or []
+        for nom, valeur in zip(noms[::2], noms[1::2]):
+            noter(nom, valeur)
+    return table
+
+
+def relier_liens(src_pdf, dst_pdf, provenance):
+    """Fait mener les liens internes « par nom » directement à leur page dans le document assemblé (provenance : voir
+    signets_du_document). Renvoie le nombre de liens rétablis ; 0 : rien à faire, dst_pdf n'est pas créé."""
+    _entete, objs, pages = _objets_et_pages(src_pdf)
+    arrivee, tables, maj, faits = {}, {}, {}, 0
+    for i, origine in enumerate(provenance):
+        if origine:
+            arrivee.setdefault(tuple(origine), i)
+
+    def vers_page(nom, source):
+        if source not in tables:
+            tables[source] = destinations_nommees(source)
+        page, position = tables[source].get(nom, (None, None))
+        cible = arrivee.get((source, page))
+        return None if cible is None else [pages[cible]] + position
+
+    def relier(lien, source):
+        """Le lien corrigé, ou None s'il n'y a rien à changer."""
+        action = lien.get("/A")
+        if isinstance(action, str):
+            action = (objs.get("obj:" + action) or {}).get("value")
+        nom = lien.get("/Dest")
+        if nom is None and isinstance(action, dict) and action.get("/S") == "/GoTo":
+            nom = action.get("/D")
+        vers = vers_page(nom, source) if lien.get("/Subtype") == "/Link" and isinstance(nom, str) else None
+        return None if vers is None else dict({k: v for k, v in lien.items() if k != "/A"}, **{"/Dest": vers})
+
+    for ref, origine in zip(pages, provenance):
+        page = objs["obj:" + ref]["value"]
+        annots, porteur = page.get("/Annots"), None
+        if isinstance(annots, str):
+            porteur, annots = annots, (objs.get("obj:" + annots) or {}).get("value")
+        if not origine or not isinstance(annots, list):
+            continue
+        dans_la_page = list(annots)
+        for k, a in enumerate(annots):
+            lien = (objs.get("obj:" + a) or {}).get("value") if isinstance(a, str) else a
+            nouveau = relier(lien, origine[0]) if isinstance(lien, dict) else None
+            if nouveau is None:
+                continue
+            faits += 1
+            if isinstance(a, str):
+                maj["obj:" + a] = {"value": nouveau}
+            else:
+                dans_la_page[k] = nouveau
+        if dans_la_page != annots:
+            cle, valeur = ("obj:" + porteur, dans_la_page) if porteur else ("obj:" + ref, dict(page, **{"/Annots": dans_la_page}))
+            maj[cle] = {"value": valeur}
+    if maj:
+        _appliquer(src_pdf, dst_pdf, maj, "rétablissement des liens")
+    return faits
+
+
+def ecrire_signets(src_pdf, dst_pdf, signets, pages_refaites=()):
+    """Écrit les signets dans une copie du PDF. pages_refaites : pages dont le contenu a changé de place (image, format A4) ;
+    leurs signets mènent en haut de la page. Lève RuntimeError en cas d'échec."""
+    entete, objs, pages = _objets_et_pages(src_pdf)
+    refaites, libre, maj = set(pages_refaites), entete["maxobjectid"], {}
+
+    def haut(page):
+        """Bord haut de la page (la taille peut être notée une seule fois, plus haut dans l'arbre des pages)."""
+        ref = page
+        for _ in range(50):
+            noeud = (objs.get("obj:" + str(ref)) or {}).get("value") or {}
+            boite = noeud.get("/MediaBox")
+            if isinstance(boite, str):
+                boite = (objs.get("obj:" + boite) or {}).get("value")
+            if isinstance(boite, list) and len(boite) == 4:
+                return max(boite[1], boite[3])
+            ref = noeud.get("/Parent")
+        return 842
+
+    def nouveau():
+        nonlocal libre
+        libre += 1
+        return f"{libre} 0 R"
+
+    def poser(freres, parent):
+        """Écrit une liste de signets de même niveau ; renvoie (premier, dernier, nombre de signets visibles)."""
+        refs, visibles = [nouveau() for _ in freres], len(freres)
+        for i, s in enumerate(freres):
+            page = pages[s["page"]]
+            vers = s["vers"] if s["vers"] and s["page"] not in refaites else ["/XYZ", None, haut(page), None]
+            d = {"/Title": "u:" + s["titre"], "/Parent": parent, "/Dest": [page] + list(vers)}
+            if i:
+                d["/Prev"] = refs[i - 1]
+            if i + 1 < len(refs):
+                d["/Next"] = refs[i + 1]
+            if s["enfants"]:
+                d["/First"], d["/Last"], n = poser(s["enfants"], refs[i])
+                d["/Count"] = n if s["ouvert"] else -n
+                visibles += n if s["ouvert"] else 0
+            maj["obj:" + refs[i]] = {"value": d}
+        return refs[0], refs[-1], visibles
+
+    racine = nouveau()
+    premier, dernier, n = poser(signets, racine)
+    maj["obj:" + racine] = {"value": {"/Type": "/Outlines", "/First": premier, "/Last": dernier, "/Count": n}}
+    cle = "obj:" + objs["trailer"]["value"]["/Root"]
+    maj[cle] = {"value": dict(objs[cle]["value"], **{"/Outlines": racine})}
+    _appliquer(src_pdf, dst_pdf, maj, "écriture des signets")
 
 
 # ─────────────────────────────────────────────────────────────────────

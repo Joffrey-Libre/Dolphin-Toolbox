@@ -481,6 +481,45 @@ class CreateMixin:
         pdf_finish.apply_marks(path, out, self.finish_numbering, self.finish_watermark, work_dir)
         os.replace(out, path)
 
+    def _provenance(self, order):
+        """Pour chaque page finale : (PDF d'origine, numéro de page), ou None. Une page retouchée (devenue image) garde la sienne."""
+        entrees = [self.page_entries[eid] for eid in order]
+        entrees = [(self.original_entries.get(eid) or e) if e["is_image"] else e for eid, e in zip(order, entrees)]
+        return [None if e.get("is_image") else (e["source_path"], e["source_page"]) for e in entrees]
+
+    def _liens_step(self, busy, path, order):
+        """Étape « liens » : les liens internes (page de sommaire…) mènent de nouveau à leur page. Juste après l'assemblage,
+        car la compression efface les liens sans destination. Un échec ici ne bloque pas l'enregistrement."""
+        if pdf_finish is None:
+            return
+        tmp = path + ".liens.pdf"
+        try:
+            if busy.call(pdf_finish.relier_liens, path, tmp, self._provenance(order)):
+                os.replace(tmp, path)
+        except Exception as exc:                         # noqa: BLE001
+            print(f"[liens] impossible de les conserver : {exc}", file=sys.stderr)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+
+    def _signets_step(self, busy, path, order, format_a4=False):
+        """Étape « signets » : remet dans path les signets des PDF d'origine, vers les pages gardées. À la fin, car la mise
+        au format A4 les efface. Un échec ici ne bloque pas l'enregistrement : le fichier reste valide."""
+        if pdf_finish is None:
+            return
+        refaites = [i for i, eid in enumerate(order) if format_a4 or self.page_entries[eid]["is_image"]]
+        tmp = path + ".avecsignets.pdf"
+        try:
+            signets = busy.call(pdf_finish.signets_du_document, self._provenance(order))
+            if signets:
+                busy.call(pdf_finish.ecrire_signets, path, tmp, signets, refaites)
+                os.replace(tmp, path)
+        except Exception as exc:                         # noqa: BLE001
+            print(f"[signets] impossible de les conserver : {exc}", file=sys.stderr)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+
     def _security_step(self, busy, path):
         """Étape « sécurité » : nettoyage des informations puis chiffrement (toujours
         en dernier). Renvoie le mot de passe d'ouverture (None s'il n'y en a pas)."""
@@ -638,6 +677,8 @@ class CreateMixin:
             elif os.path.isfile(cleaned_path):
                 os.remove(cleaned_path)  # nettoyage du résidu si le remplacement n'a pas eu lieu
 
+            self._liens_step(busy, output_path, visible_order)
+
             if unwm:
                 busy.stage("Retrait du filigrane existant...\nMerci de patienter.", *plan["unwm"])
                 busy.call(self._remove_watermark_step, output_path)
@@ -649,6 +690,7 @@ class CreateMixin:
                 if marks:
                     busy.stage("Ajout des numéros / du filigrane...\nMerci de patienter.", *plan["marks"])
                     self._apply_marks_step(output_path, work_dir)
+                self._signets_step(busy, output_path, visible_order)
                 return True
 
             want_normalize = self.normalize_checkbox.isChecked()
@@ -754,6 +796,8 @@ class CreateMixin:
                 finally:
                     if os.path.exists(sans_actions):
                         os.remove(sans_actions)
+
+            self._signets_step(busy, output_path, visible_order, want_normalize)
 
             open_password = None
             if secure:

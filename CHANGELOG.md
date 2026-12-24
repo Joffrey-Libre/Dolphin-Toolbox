@@ -2,6 +2,19 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.237
+
+- Enregistrement : les signets et les liens internes du PDF sont conservés.
+- Très longs documents : ouverture bien plus rapide (testée avec 10 000 pages).
+- Gomme rectangle : plus de voile gris, et filigranes de couleur mieux effacés.
+- Netteté : bandeaux gris des tableaux et petits logos en couleur conservés, plus de halo autour des titres.
+- Bandes du scan : les cadres à plus de 1 cm du bord sont conservés.
+- Saving: the PDF's bookmarks and internal links are kept.
+- Very long documents: much faster opening (tested with 10,000 pages).
+- Rectangle eraser: no more grey haze, and coloured watermarks erased more cleanly.
+- Sharpness: grey table header rows and small colour logos are kept, no more halo around titles.
+- Scan bands: frames more than 1 cm from the edge are kept.
+
 ## 0.13.234
 
 - Mises à jour : recherche une fois par jour, et barre de progression pendant le téléchargement.

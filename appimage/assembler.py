@@ -23,7 +23,7 @@ COMMUNS = ("scripts", "docs", "tests", "tools", "LICENSE")
 RACINE_APPIMAGE = ("construire_appimage.py", "construire_appimage.md", "AppRun.modele", "construire_paquets.py")
 # Tests de l'installeur de la Boîte à outils (install.sh, assistant d'installation) : sans objet pour l'AppImage.
 TESTS_BOITE_SEULEMENT = {
-    "t_guide_raccourcis.py",
+    "t_guide_raccourcis.py", "t_urpmi_mageia.py",
     "t_assistant_en_tete.py", "t_attente_autorisation.py", "t_catalogue_groupes.py", "t_desinstall_fin.py",
     "t_desinstallation_complete.py", "t_fichiers_obsoletes.py", "t_imprimante_pdf_attente.py", "t_installation_outils.py",
     "t_installeur_arret.py", "t_installeur_lecteur.py", "t_installeur_modules.py", "t_installeur_question.py",

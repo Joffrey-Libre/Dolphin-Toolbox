@@ -98,14 +98,14 @@ class ImportMixin:
         # Étape 1 : qpdf + pdftoppm
         best_source = self.get_repaired_source(src_path)
         best_thumbs = render_pages(best_source, work_dir, name_prefix=name_prefix,
-                                   tick=None if tick is None else (lambda done: tick(done, expected_pages)))
+                                   tick=None if tick is None else (lambda done: tick(done, expected_pages)), pages=expected_pages)
         best_suspicious = count_suspicious(best_thumbs)
 
         # Étape 2 : ghostscript (nouveau PDF) + pdftoppm
         if best_thumbs and best_suspicious > 0:
             gs_source = self.force_gs_repair(src_path)
             if gs_source not in (best_source, src_path):
-                gs_thumbs = render_pages(gs_source, work_dir, name_prefix=f"{name_prefix}gs")
+                gs_thumbs = render_pages(gs_source, work_dir, name_prefix=f"{name_prefix}gs", pages=expected_pages)
                 gs_suspicious = count_suspicious(gs_thumbs)
                 if gs_suspicious < best_suspicious:
                     best_source, best_thumbs, best_suspicious = gs_source, gs_thumbs, gs_suspicious
@@ -501,9 +501,10 @@ class ImportMixin:
                     "is_image": False,
                     "rotation": 0,
                 }
-                self.add_card_to_grid(entry_id, thumb_path)
+                self.add_card_to_grid(entry_id, thumb_path, placer=False)
                 new_ids.append(entry_id)
                 added_count += 1
+            self.relayout_grid()
 
         progress.setValue(len(files) * STEP)
         self.update_subheader()

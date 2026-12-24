@@ -1,14 +1,18 @@
 """Éditeur : liste « Ordre final » (sélection, déplacement des pages, glisser-déposer)."""
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPixmap, QTransform
 from PyQt6.QtWidgets import QApplication, QListWidgetItem
+from pdf_grid import LONG_DOCUMENT, lire_reduit
 from pdf_ui import Busy, tt, with_page_border
 
 try:
     import pdf_finish            # numéros, filigrane, mot de passe (module de l'éditeur)
 except ImportError:
     pdf_finish = None            # sans lui, les boutons Finitions / Sécurité n'apparaissent pas
+
+
+ICONE_EN_ATTENTE = Qt.ItemDataRole.UserRole + 1      # rang de la page dont l'icône reste à préparer
 
 
 class OrdreMixin:
@@ -107,7 +111,7 @@ class OrdreMixin:
         # source d'ordre désormais, ce numéro est garanti exact à tout
         # moment, y compris juste après un déplacement.
         grid_positions = {eid: i for i, eid in enumerate(self.grid_order, start=1)}
-        natural_order = list(self.page_entries.keys())
+        place = {eid: n for n, eid in enumerate(self.page_entries, start=1)}      # position naturelle de chaque page
         visible = self.get_visible_order()
         # numéros / filigrane : dessinés aussi sur les vignettes d'« Ordre final »
         show_marks = bool(pdf_finish and pdf_finish.marks_active(self.finish_numbering, self.finish_watermark))
@@ -119,9 +123,16 @@ class OrdreMixin:
                 if err:
                     wm_pages = set()      # plage invalide (pages retirées) : pas de filigrane affiché
             marks_key = repr((self.finish_numbering, self.finish_watermark, self.normalize_checkbox.isChecked()))
+        self._reglages_icones = (show_marks, len(visible), marks_key, wm_pages)
+        # très long document : chaque icône n'est préparée que lorsqu'elle apparaît à l'écran (_icones_visibles)
+        long_document = len(visible) > LONG_DOCUMENT
+        if long_document:
+            vide = QPixmap(144, 192)
+            vide.fill(Qt.GlobalColor.transparent)
+            vide = QIcon(vide)
         for rank, entry_id in enumerate(visible, start=1):
             src_pos = grid_positions.get(entry_id, "?")
-            original_pos = natural_order.index(entry_id) + 1 if entry_id in natural_order else None
+            original_pos = place.get(entry_id)
             moved = (
                 entry_id in self.explicitly_moved
                 and original_pos is not None
@@ -142,41 +153,15 @@ class OrdreMixin:
                     f"Page déplacée — occupait la position {original_pos} "
                     f"dans la grille, se trouve maintenant en position {src_pos}."
                 ))
-            entry = self.page_entries.get(entry_id)
-            if entry:
-                thumb_path = entry.get("thumb_path", "")
-                rot = (entry.get("rotation", 0) or 0) % 360      # « Pivoter » / orientation auto : la vignette suit
-                if show_marks:
-                    key = (thumb_path, rot, rank, len(visible), marks_key)
-                    icon = self._marked_icons.get(key)
-                    if icon is None:
-                        thumb = QPixmap(thumb_path)
-                        if not thumb.isNull() and rot:
-                            thumb = thumb.transformed(QTransform().rotate(rot), Qt.TransformationMode.SmoothTransformation)
-                        if not thumb.isNull():
-                            small = thumb.scaled(144, 192, Qt.AspectRatioMode.KeepAspectRatio,
-                                                 Qt.TransformationMode.SmoothTransformation)
-                            icon = QIcon(with_page_border(
-                                self._marked_thumb(small, entry, rank, len(visible), wm_pages)))
-                            if len(self._marked_icons) > 600:
-                                self._marked_icons.clear()
-                            self._marked_icons[key] = icon
-                else:
-                    icon = self._icon_cache.get((thumb_path, rot))
-                    if icon is None:
-                        thumb = QPixmap(thumb_path)
-                        if not thumb.isNull() and rot:
-                            thumb = thumb.transformed(QTransform().rotate(rot), Qt.TransformationMode.SmoothTransformation)
-                        if not thumb.isNull():
-                            icon = QIcon(with_page_border(thumb.scaled(
-                                144, 192, Qt.AspectRatioMode.KeepAspectRatio,
-                                Qt.TransformationMode.SmoothTransformation
-                            )))
-                            self._icon_cache[(thumb_path, rot)] = icon
-                if icon is not None:
-                    item.setIcon(icon)
+            if long_document:
+                item.setIcon(vide)
+                item.setData(ICONE_EN_ATTENTE, rank)
+            else:
+                item.setIcon(self._icone_ordre(entry_id, rank))
             item.setData(Qt.ItemDataRole.UserRole, entry_id)
             self.order_list.addItem(item)
+        if long_document:
+            QTimer.singleShot(0, self._icones_visibles)
         self._refresh_card_marks(visible, show_marks, wm_pages)
         self.update_grid_hint()
         self.create_btn.setEnabled(len(visible) > 0)
@@ -187,6 +172,42 @@ class OrdreMixin:
         if self.finish_btn is not None:
             self.finish_btn.setEnabled(len(visible) > 0)
         self.update_status()
+
+    def _icone_ordre(self, entry_id, rank):
+        """Petite image d'une page pour « Ordre final » : tournée comme la page, avec les numéros / le filigrane s'il y en a."""
+        show_marks, total, marks_key, wm_pages = self._reglages_icones
+        entry = self.page_entries.get(entry_id) or {}
+        thumb_path = entry.get("thumb_path", "")
+        rot = (entry.get("rotation", 0) or 0) % 360      # « Pivoter » / orientation auto : la vignette suit
+        cache = self._marked_icons if show_marks else self._icon_cache
+        key = (thumb_path, rot, rank, total, marks_key) if show_marks else (thumb_path, rot)
+        icon = cache.get(key)
+        if icon is None:
+            thumb = lire_reduit(thumb_path, 288, 384)
+            if thumb.isNull():
+                return QIcon()
+            if rot:
+                thumb = thumb.transformed(QTransform().rotate(rot), Qt.TransformationMode.SmoothTransformation)
+            thumb = thumb.scaled(144, 192, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            if show_marks:
+                thumb = self._marked_thumb(thumb, entry, rank, total, wm_pages)
+                if len(cache) > 600:
+                    cache.clear()
+            icon = cache[key] = QIcon(with_page_border(thumb))
+        return icon
+
+    def _icones_visibles(self):
+        """Prépare les icônes en attente des pages visibles dans « Ordre final » (très long document)."""
+        zone = self.order_list.viewport().rect()
+        for row in range(self.order_list.count()):
+            item = self.order_list.item(row)
+            place = self.order_list.visualItemRect(item)
+            if place.top() > zone.bottom():
+                break
+            rank = item.data(ICONE_EN_ATTENTE)
+            if rank and place.bottom() >= zone.top():
+                item.setData(ICONE_EN_ATTENTE, None)
+                item.setIcon(self._icone_ordre(item.data(Qt.ItemDataRole.UserRole), rank))
 
     def on_order_selection_changed(self, current, previous):
         """Surligne dans la grille la vignette correspondant à l'élément

@@ -107,6 +107,14 @@ the options (<i>Normalise to A4, Compress</i>, automatic scan orientation), <i>F
 </table>
 <p><b>Moved</b> pages and <b>modified</b> pages carry distinct visual marks, so you can see at a glance what you have touched.</p>
 
+<h2 id="en-longs">Very long documents</h2>
+<p>The editor also opens documents with several thousand pages. When opening, it prepares an image of each page; the bar moves forward page by page (“Page 1250 of 10000”). It adapts to the computer by itself, with nothing to set:</p>
+<ul>
+<li><b>Processor</b>: from 60 pages, the work is shared between several cores (half of those in the computer, 8 at most, so that everything else stays responsive).</li>
+<li><b>Memory</b>: if little free memory is left, it uses fewer at a time. Beyond 200 pages, thumbnails are only loaded when they appear on screen.</li>
+<li><b>Temporary space</b>: the images are kept in the temporary folder (about 2 GB for 10,000 pages) and deleted when the editor closes.</li>
+</ul>
+<p><b>Measured example</b>: a test PDF with 10,000 pages (79 MB, 1,100 bookmarks, 2,000 notes and highlights) opens in 72 seconds on the author's computer (Fedora 44, 8-core Ryzen 7 5700G processor, 23 GB of memory). The time depends on the computer and on what the pages contain. With a document this size, a slight delay is normal when scrolling and when saving.</p>
 <h2 id="en-numeriser">Scanning from the scanner</h2>
 {fig("24-scanner-personnalise.png", "“Custom…” scanning: a single name per scanner, glass or feeder source.", 60)}
 <p>The one-click presets in the list (colour, text, photo…) use the last scanner used. The <b>Custom…</b> choice opens a window with (it is only asked once: the settings are kept, and the Scan button then scans straight away, until you change the choice; a tooltip reminds you of them):</p>
@@ -142,6 +150,7 @@ the options (<i>Normalise to A4, Compress</i>, automatic scan orientation), <i>F
 <h2 id="en-enregistrer">Saving, printing, creating</h2>
 <ul>
 <li><b>Create the PDF</b> / <b>Save</b> (Ctrl + S): produces the final PDF from the ticked pages, in the chosen order. Before the first save, the editor asks where to write; afterwards, Ctrl + S saves again in the same place. After each save, a small window offers <b>Keep working</b>, <b>Open with Okular</b> or <b>Close</b>; its “Don’t offer this again” box turns it off until the editor is closed.</li>
+<li><b>Bookmarks and links</b>: the PDF's bookmarks (the outline shown next to the document) and the links from one page to another are kept. They follow pages that are moved; when several PDFs are combined, their bookmarks come one after the other. A bookmark disappears with its page. “Normalise to A4” keeps the bookmarks but removes the links placed in the pages, and a retouched page becomes an image, without its links. The editor keeps bookmarks but does not display them: open the PDF in Okular to see them.</li>
 <li><b>Check before creating</b>: before writing the PDF, the editor shows “The PDF will contain N page(s) out of M” and, if there are any, the list of <b>unticked</b> pages that will not be in it. Click “Check first” to go back to the grid, or “Create the PDF” to continue. When all the pages are ticked, a “Don’t ask again” box lets you turn the question off; the warning is always shown as soon as a page is left out.</li>
 <li><b>Print</b> (Ctrl + P): prints the assembled pages, after the <a href="#en-impression">print panel</a> described below.</li>
 <li><b>Email</b>: opens your default mail program with the ticked pages as an attachment (a PDF named after the document). Beyond 5 MB, a question offers to <b>compress first</b> (level chosen in the options) and shows the saving. All that remains is to choose the recipient: nothing is sent by itself, and no file is created next to the original.</li>

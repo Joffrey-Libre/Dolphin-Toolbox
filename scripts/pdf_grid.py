@@ -62,6 +62,7 @@ from pdf_ui import (
 THUMB_W_MIN, THUMB_W_MAX, THUMB_W_DEFAULT = 120, 460, 220
 CARD_PAD = 22         # marges + cadre autour de la miniature
 GRID_SPACING = 12
+LONG_DOCUMENT = 200   # au-delà, les images des pages ne sont lues que lorsqu'elles apparaissent à l'écran
 THUMB_W = THUMB_W_DEFAULT
 THUMB_H = round(THUMB_W * 4 / 3)
 CARD_W = THUMB_W + CARD_PAD
@@ -110,6 +111,39 @@ def save_thumb_width(value):
             fh.write(f"{int(value)}\n")
     except OSError:
         pass
+
+
+class GrilleCartes(QWidget):
+    """Fond de la grille : place lui-même les cartes, toutes de même taille, en lignes de `colonnes` cartes.
+    Un QGridLayout ne convient pas : il ne dépasse pas 524 287 points de haut et écrase les cartes d'un très long document."""
+    MARGE = 14
+    HAUTEUR_MAX = 16777215          # limite de Qt pour une fenêtre ou un cadre (plus de 80 000 pages à la taille normale)
+
+    def placer(self, carte, rang, colonnes):
+        """Place la carte au rang donné (à partir de 0)."""
+        if carte.parent() is not self:
+            carte.setParent(self)
+            carte.show()
+        pas_x, pas_y = self._pas
+        ligne, colonne = divmod(rang, colonnes)
+        carte.setGeometry(self.MARGE + colonne * pas_x, self.MARGE + ligne * pas_y, pas_x - GRID_SPACING, pas_y - GRID_SPACING)
+
+    def mesurer(self, carte, nombre, colonnes):
+        """Taille des cartes (d'après l'une d'elles) et taille de la grille pour ce nombre de cartes."""
+        carte.layout().invalidate()
+        self._pas = (carte.maximumWidth() + GRID_SPACING, carte.sizeHint().height() + GRID_SPACING)
+        lignes = -(-nombre // colonnes)
+        self.setMinimumSize(2 * self.MARGE + min(nombre, colonnes) * self._pas[0] - GRID_SPACING,
+                            min(self.HAUTEUR_MAX, 2 * self.MARGE + lignes * self._pas[1] - GRID_SPACING))
+
+    def disposer(self, cartes, colonnes):
+        """Place toutes les cartes, dans l'ordre donné."""
+        if not cartes:
+            self.setMinimumSize(0, 0)
+            return
+        self.mesurer(cartes[0], len(cartes), colonnes)
+        for rang, carte in enumerate(cartes):
+            self.placer(carte, rang, colonnes)
 
 
 class GridRubberBand(QObject):
@@ -243,6 +277,18 @@ class MarksOverlay(QWidget):
         painter.end()
 
 
+def lire_reduit(chemin, largeur, hauteur):
+    """Lit une image en la réduisant dès la lecture pour tenir dans largeur x hauteur (bien plus rapide que tout lire)."""
+    reader = QImageReader(chemin)
+    size = reader.size()
+    if size.isValid() and size.width() > 0 and size.height() > 0:
+        target = size.scaled(largeur, hauteur, Qt.AspectRatioMode.KeepAspectRatio)
+        if target.width() < size.width():
+            reader.setScaledSize(target)
+    image = reader.read()
+    return QPixmap.fromImage(image) if not image.isNull() else QPixmap(chemin)
+
+
 class PageCard(QFrame):
     """Une case représentant une page : miniature (avec la case à cocher et
     les repères ⇅ / ✎ posés dessus) et son numéro dessous, avec un cadre
@@ -250,7 +296,8 @@ class PageCard(QFrame):
     visionneuse (double-clic), pas directement sur la carte."""
 
     def __init__(self, page_num, image_path, on_toggle, on_preview=None,
-                 thumb_w=THUMB_W_DEFAULT, on_drag=None, on_menu=None):
+                 thumb_w=THUMB_W_DEFAULT, on_drag=None, on_menu=None, a_la_demande=False):
+        """a_la_demande : l'image n'est lue que lorsque la carte apparaît à l'écran (très long document)."""
         super().__init__()
         self.page_num = page_num
         self.on_toggle = on_toggle
@@ -275,28 +322,8 @@ class PageCard(QFrame):
         self.thumb.setObjectName("thumb")
         self.thumb.setFixedSize(self.thumb_w, self.thumb_h)
         self.thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.base_pixmap = self._load(image_path)
-        if not self.base_pixmap.isNull():
-            self.thumb.setPixmap(self.base_pixmap)
-        else:
-            # Le chargement de la miniature a échoué (fichier absent,
-            # permissions, format non supporté...) - on l'affiche
-            # explicitement au lieu de laisser une case blanche
-            # silencieuse qui ressemble à un bug indétectable.
-            self.thumb.setObjectName("thumbMissing")
-            self.thumb.setText(f"⚠️ Miniature\nindisponible\n\n{os.path.basename(image_path)}")
-            self.thumb.setWordWrap(True)
-        set_tooltip(self.thumb,
-            "<b>Glissez</b> la page pour la déplacer (un trait montre où elle ira).<br>"
-            "Clic droit : déplacer au début / à la fin / à une position.<br>"
-            "Double-cliquez pour ouvrir la visionneuse :<br>"
-            "• Voir cette page en grand<br>"
-            "• 🖨️ Imprimer<br>"
-            "• 🖼️ Enregistrer la page en image (JPG / PNG)<br>"
-            "• ↻ Pivoter par 90°<br>"
-            "• ✂️ Rogner : garder seulement un cadre (remplace la page)<br>"
-            "• Régler la luminosité et le contraste"
-        )
+        self.base_pixmap = None
+        self._a_charger = a_la_demande
         layout.addWidget(self.thumb, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.marks = MarksOverlay(self.thumb)       # numéros / filigrane (Finitions)
         self.marks.setGeometry(0, 0, self.thumb_w, self.thumb_h)
@@ -310,12 +337,6 @@ class PageCard(QFrame):
         self.checkbox = QCheckBox(self.thumb)
         self.checkbox.setFixedSize(22, 22)
         self.checkbox.move(7, 7)
-        set_tooltip(self.checkbox,
-            "Cochez pour ajouter cette page à l'ordre final (à droite). "
-            "Un clic n'importe où sur la carte fait la même chose.<br>"
-            "<b>Maj + clic</b> : cochez (ou décochez) d'un coup toutes les pages "
-            "entre la dernière page cliquée et celle-ci."
-        )
         self.checkbox.stateChanged.connect(self._toggled)
 
         # Repères en pastilles, en haut à droite de la miniature : ✎ (orange)
@@ -324,15 +345,8 @@ class PageCard(QFrame):
         # couleurs, deux symboles : pas de confusion sur un long document.
         self.modified_marker = QLabel("✎", self.thumb)
         self.modified_marker.setObjectName("modifiedBadge")
-        set_tooltip(self.modified_marker,
-            "Page modifiée (rotation, recadrage/capture de zone, "
-            "luminosité/contraste, ou « Nettoyer et rogner »).<br>"
-            "« Restaurer » ou « Revenir à la page d'origine » dans la "
-            "visionneuse la remet comme avant."
-        )
         self.moved_marker = QLabel("⇅", self.thumb)
         self.moved_marker.setObjectName("movedBadge")
-        set_tooltip(self.moved_marker, "Page déplacée dans l'ordre final.")
         for badge in (self.modified_marker, self.moved_marker):
             badge.setFixedSize(20, 20)
             badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -341,6 +355,66 @@ class PageCard(QFrame):
 
         self.setLayout(layout)
         self.checkbox.raise_()
+        if not a_la_demande:
+            self._montrer_miniature()
+            self._poser_infobulles()
+
+    def _poser_infobulles(self):
+        """Info-bulles de la carte (en même temps que l'image : leur style coûte cher sur des milliers de cartes)."""
+        set_tooltip(self.thumb,
+            "<b>Glissez</b> la page pour la déplacer (un trait montre où elle ira).<br>"
+            "Clic droit : déplacer au début / à la fin / à une position.<br>"
+            "Double-cliquez pour ouvrir la visionneuse :<br>"
+            "• Voir cette page en grand<br>"
+            "• 🖨️ Imprimer<br>"
+            "• 🖼️ Enregistrer la page en image (JPG / PNG)<br>"
+            "• ↻ Pivoter par 90°<br>"
+            "• ✂️ Rogner : garder seulement un cadre (remplace la page)<br>"
+            "• Régler la luminosité et le contraste"
+        )
+        set_tooltip(self.checkbox,
+            "Cochez pour ajouter cette page à l'ordre final (à droite). "
+            "Un clic n'importe où sur la carte fait la même chose.<br>"
+            "<b>Maj + clic</b> : cochez (ou décochez) d'un coup toutes les pages "
+            "entre la dernière page cliquée et celle-ci."
+        )
+        set_tooltip(self.modified_marker,
+            "Page modifiée (rotation, recadrage/capture de zone, "
+            "luminosité/contraste, ou « Nettoyer et rogner »).<br>"
+            "« Restaurer » ou « Revenir à la page d'origine » dans la "
+            "visionneuse la remet comme avant."
+        )
+        if not self.moved_marker.toolTip():
+            set_tooltip(self.moved_marker, "Page déplacée dans l'ordre final.")
+
+    def _montrer_miniature(self):
+        """Lit l'image de la page et l'affiche."""
+        self._a_charger = False
+        self.base_pixmap = self._load(self.image_path)
+        if not self.base_pixmap.isNull():
+            self.thumb.setPixmap(self.base_pixmap)
+        else:
+            # Le chargement de la miniature a échoué (fichier absent,
+            # permissions, format non supporté...) - on l'affiche
+            # explicitement au lieu de laisser une case blanche
+            # silencieuse qui ressemble à un bug indétectable.
+            self.thumb.setObjectName("thumbMissing")
+            self.thumb.setText(f"⚠️ Miniature\nindisponible\n\n{os.path.basename(self.image_path)}")
+            self.thumb.setWordWrap(True)
+
+    def _charger_si_visible(self):
+        """Carte à l'écran dont l'image n'est pas encore lue : on la lit, puis on remet la rotation choisie."""
+        if self._a_charger:
+            self._montrer_miniature()
+            self._poser_infobulles()
+            if self.rotation:
+                self.set_rotation(self.rotation)
+
+    def paintEvent(self, event):
+        """Qt ne dessine que les cartes visibles : c'est le moment de lire l'image de celles qui attendent."""
+        super().paintEvent(event)
+        if self._a_charger:
+            QTimer.singleShot(0, self._charger_si_visible)
 
     def _place_markers(self):
         """Place les pastilles ✎ et ⇅ en haut à droite de la miniature."""
@@ -357,15 +431,7 @@ class PageCard(QFrame):
     def _load(self, image_path):
         """Lit l'image directement à la taille voulue (lecture réduite, donc
         rapide et peu gourmande en mémoire même avec un gros document)."""
-        reader = QImageReader(image_path)
-        size = reader.size()
-        if size.isValid() and size.width() > 0 and size.height() > 0:
-            target = size.scaled(self.thumb_w * 2 - 8, self.thumb_h * 2 - 8,
-                                 Qt.AspectRatioMode.KeepAspectRatio)
-            if target.width() < size.width():
-                reader.setScaledSize(target)
-        image = reader.read()
-        pix = QPixmap.fromImage(image) if not image.isNull() else QPixmap(image_path)
+        pix = lire_reduit(image_path, self.thumb_w * 2 - 8, self.thumb_h * 2 - 8)
         if pix.isNull():
             return pix
         return self._fit(pix)
@@ -380,7 +446,7 @@ class PageCard(QFrame):
         self.thumb.setFixedSize(self.thumb_w, self.thumb_h)
         self.marks.setGeometry(0, 0, self.thumb_w, self.thumb_h)
         self._place_markers()
-        if self.base_pixmap.isNull():
+        if self._a_charger or self.base_pixmap.isNull():
             return
         self.base_pixmap = self._load(self.image_path)
         self.set_rotation(self.rotation)
@@ -426,7 +492,7 @@ class PageCard(QFrame):
         """Met à jour la miniature affichée sur la carte pour refléter
         une rotation décidée depuis la visionneuse."""
         self.rotation = rotation
-        if not self.base_pixmap.isNull():
+        if not self._a_charger and not self.base_pixmap.isNull():
             rotated = self.base_pixmap.transformed(
                 QTransform().rotate(self.rotation), Qt.TransformationMode.SmoothTransformation
             )
@@ -441,6 +507,9 @@ class PageCard(QFrame):
         dans le nouveau contenu."""
         self.rotation = 0
         self.image_path = new_image_path
+        if self._a_charger:
+            self._a_charger = False
+            self._poser_infobulles()
         self.base_pixmap = self._load(new_image_path)
         if not self.base_pixmap.isNull():
             self.thumb.setPixmap(self.base_pixmap)

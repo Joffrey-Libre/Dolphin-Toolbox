@@ -62,33 +62,60 @@ except ImportError:      # icônes alors prises dans le thème d'icônes du syst
 
 
 
-def render_pages(pdf_path, work_dir, name_prefix="page", tick=None):
+RENDU_SANS_PROGRES = 180      # secondes sans aucune nouvelle page : le rendu est considéré comme bloqué
+
+
+def _tranches(pages):
+    """Découpe un long document pour le rendre sur plusieurs cœurs : liste d'options -f / -l de pdftoppm.
+    La moitié des cœurs annoncés (le reste de l'ordinateur doit rester fluide), 8 au plus, et 500 Mo libres pour chacun."""
+    if not pages or pages < 60:
+        return [[]]
+    try:
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            libre = next(int(ligne.split()[1]) for ligne in fh if ligne.startswith("MemAvailable")) // 1024
+    except (OSError, StopIteration, ValueError):
+        libre = 1000
+    n = max(1, min(8, (os.cpu_count() or 2) // 2, libre // 500))
+    if n == 1:
+        return [[]]
+    bornes = [pages * k // n for k in range(n + 1)]
+    return [["-f", str(a + 1), "-l", str(b)] for a, b in zip(bornes, bornes[1:])]
+
+
+def render_pages(pdf_path, work_dir, name_prefix="page", tick=None, pages=None):
     """Rend chaque page du PDF en image JPEG dans work_dir.
     Renvoie la liste des chemins d'images, dans l'ordre des pages.
     name_prefix permet d'éviter les collisions de noms de fichiers
     quand on importe plusieurs PDF différents dans le même dossier
     de travail.
     tick (facultatif) : fonction appelée environ dix fois par seconde pendant le rendu, avec le nombre de
-    pages déjà rendues ; elle permet à la fenêtre de faire avancer une barre et de rester réactive."""
+    pages déjà rendues ; elle permet à la fenêtre de faire avancer une barre et de rester réactive.
+    pages (facultatif) : nombre de pages, pour répartir un long document sur plusieurs cœurs.
+    Aucune limite de durée tant que des pages arrivent."""
     prefix = os.path.join(work_dir, name_prefix)
     # "-scale-to" borne le plus grand côté en pixels, quelle que soit la taille physique de la page déclarée
     # dans le PDF - contrairement à "-r" (DPI fixe), qui peut produire une image énorme (et donc un QPixmap
     # refusé par Qt, cf. commentaire sur QImageReader.setAllocationLimit) si la page source a une taille
     # aberrante. 1600 px de long côté est largement de quoi remplir la visionneuse en plein écran.
-    cmd = ["pdftoppm", "-jpeg", "-scale-to", "1600", pdf_path, prefix]
-    if tick is None:
-        subprocess.run(cmd, capture_output=True, timeout=180)
-    else:
-        done_pat = re.compile(re.escape(os.path.basename(prefix)) + r"-\d+\.jpg$")
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        start = time.time()
-        while proc.poll() is None:
-            tick(sum(1 for f in os.listdir(work_dir) if done_pat.match(f)))
-            if time.time() - start > 900:       # garde-fou large, pour un très long document
-                proc.kill()
+    done_pat = re.compile(re.escape(os.path.basename(prefix)) + r"-\d+\.jpg$")
+    procs = [subprocess.Popen(["pdftoppm", "-jpeg", "-scale-to", "1600"] + tranche + [pdf_path, prefix],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for tranche in _tranches(pages)]
+    try:
+        faites, dernier = 0, time.monotonic()
+        while any(p.poll() is None for p in procs):
+            n = sum(1 for f in os.listdir(work_dir) if done_pat.match(f))
+            if n != faites:
+                faites, dernier = n, time.monotonic()
+            elif time.monotonic() - dernier > RENDU_SANS_PROGRES:
                 break
+            if tick is not None:
+                tick(n)
             time.sleep(0.1)
-        proc.wait()
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
     base_name = os.path.basename(prefix)
     # Filtre strict (préfixe + tiret + chiffres) plutôt qu'un simple
     # startswith() : sinon name_prefix="import7" capte aussi

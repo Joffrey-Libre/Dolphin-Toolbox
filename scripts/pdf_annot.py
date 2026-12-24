@@ -223,6 +223,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         # 1) lissage du grain, d'autant plus fort que l'image est bruitée ;
         # 2) fond de la page estimé sans les lettres (réduction + dilatation),
         #    puis division : ombre et teinte du papier disparaissent ;
+        #    (réduction « Triangle » : le filtre par défaut rend le papier plus blanc que blanc près des lettres, d'où un halo gris) ;
         # 3) étirement du contraste d'après l'histogramme, léger renforcement
         #    des demi-teintes (écriture au stylo), nettoyage du gris de fond.
         k = side / float(ref_side or side)
@@ -233,7 +234,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
             blur = min(0.8, 0.3 + 0.12 * max(0.0, noise - 1.0)) * k
             gamma = 1.0 if noise <= 4.0 else 0.9
         return ["-colorspace", "Gray", "-blur", f"0x{blur:.2f}",
-                "(", "+clone", "-resize", "12.5%", "-morphology", "Dilate", "Disk:2",
+                "(", "+clone", "-filter", "Triangle", "-resize", "12.5%", "-morphology", "Dilate", "Disk:2",
                 "-blur", "0x1", "-resize", f"{width}x{height}!", ")",
                 "-compose", "Divide_Src", "-composite",
                 *_line_boost_args(width, height),
@@ -257,7 +258,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         blur = min(0.8, 0.3 + 0.12 * max(0.0, noise - 1.0)) * k
         def norm(radius):          # version en couleur, fond divisé canal par canal (dilatation de ce rayon)
             return ["-blur", f"0x{blur:.2f}",
-                    "(", "+clone", "-resize", "12.5%", "-morphology", "Dilate", f"Disk:{radius}",
+                    "(", "+clone", "-filter", "Triangle", "-resize", "12.5%", "-morphology", "Dilate", f"Disk:{radius}",
                     "-blur", "0x1", "-resize", f"{width}x{height}!", ")",
                     "-compose", "Divide_Src", "-composite",
                     "-gamma", f"{gamma:.2f}", "-level", f"4%,{white:.0f}%"]
@@ -269,7 +270,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         # Fermeture assez large pour effacer aussi les gros traits (cases à cocher, gras, signatures) : sinon leur ombre floue
         # restait dans la teinte des fonds et laissait un halo gris autour d'eux.
         tint = ["-resize", "25%", "-morphology", "Close", "Disk:6", "-statistic", "Median", "3x3", "-blur", "0x0.7",
-                "(", "+clone", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-resize", small, ")",
+                "(", "+clone", "-filter", "Box", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", small, ")",
                 "-compose", "Divide_Src", "-composite", "-level", "0%,97%", "-negate", "-evaluate", "Multiply", "1.5", "-negate", "-resize", f"{width}x{height}!"]
         # Masque = couleurs franches (logo, aplat : version à grand rayon, seuil élevé) OU traits colorés même
         # pâles (tampon : version à petit rayon, où un bandeau pâle, plus large qu'un trait, n'en fait pas partie).
@@ -291,7 +292,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         # Scan déjà propre (en couleur) : on ne fait que ramener le blanc du papier à 100 % (division canal par canal par la
         # couleur du papier de la page, estimée sur une image minuscule) et renforcer un peu le trait. Les titres grisés,
         # les logos, les filigranes et les demi-teintes restent tels que scannés.
-        return ["(", "+clone", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-resize", f"{width}x{height}!", ")",
+        return ["(", "+clone", "-filter", "Box", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", f"{width}x{height}!", ")",
                 "-compose", "Divide_Src", "-composite", "-level", "0%,97%", "-unsharp", "0x0.8+0.5+0.02"]   # (traits : cf. _line_boost_args)
     if name == "bw":
         lat = max(9, round(side / 50))

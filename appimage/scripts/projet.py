@@ -18,7 +18,7 @@ DEPOT_BOITE = "Joffrey-Libre/Dolphin-Toolbox"
 APPIMAGE = True
 
 # Numéro de version de l'AppImage (0.1.x), indépendant de celui de la Boîte à outils.
-VERSION_EDITION = "0.1.44"
+VERSION_EDITION = "0.1.46"
 
 # Message affiché dans le terminal quand PyQt6 manque.
 CONSEIL_PYQT = "Cette copie de l'éditeur est incomplète : téléchargez de nouveau l'AppImage."

@@ -51,5 +51,5 @@ for fam, pm, dispo in (("debian", "apt", DEB12), ("mageia", "dnf", MGA)):
 # --- extraction de CD : cdparanoia, eject ; ffmpeg est géré à part (RPM Fusion)
 ok(paquets("fedora", "dnf", [], "cd_rip") == ["python3-pyqt6", "cdparanoia", "ffmpeg", "eject", "cdrdao"], "Fedora : CD = python3-pyqt6 cdparanoia ffmpeg eject cdrdao")
 p = paquets("debian", "apt", DEB12 + ["cdparanoia", "ffmpeg", "eject", "cdrdao"], "cd_rip"); ok(p == ["python3-pyqt6", "python3-pyqt6.qtsvg", "cdparanoia", "ffmpeg", "eject", "cdrdao"], f"Debian : CD ({p})")
-p = paquets("mageia", "urpmi", MGA + ["cdparanoia", "ffmpeg", "eject", "cdrdao"], "cd_rip"); ok(p == ["python3-qt6", "cdparanoia", "ffmpeg", "eject", "cdrdao"], f"Mageia : CD ({p})")
+p = paquets("mageia", "urpmi", MGA + ["cdparanoia", "ffmpeg", "eject", "cdrdao"], "cd_rip"); ok(p == ["python3-qt6", "cdparanoia", "ffmpeg", "cdrdao"], f"Mageia : CD, eject fourni par util-linux ({p})")
 ok("DO_VIDEO || $DO_AUDIO || $DO_CD_RIP" in texte, "ffmpeg (RPM Fusion) aussi installé pour l'extraction de CD")

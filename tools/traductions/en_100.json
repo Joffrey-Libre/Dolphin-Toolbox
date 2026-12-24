@@ -4,7 +4,7 @@
  "the graphics card has only {} GB of video memory (at least 10 are needed).",
  "not enough disk space ({} GB free; at least 20 must remain free after the model, i.e. {} GB free beforehand).",
  "no CD/DVD drive was detected on this computer, which is why this option is greyed out. You can still install it (for example if you plug in an external drive later).",
- "Mageia (tested on Mageia 10): two components are missing from the repositories. ocrmypdf: the “OCR” entry of the right-click menu on a PDF is not offered; the PDF editor still does OCR with Tesseract. PyMuPDF: the PDF editor works without it, but the profile menu on click suggests nothing about non-editable forms. ffmpeg (Video and Audio functions, CD extraction): it comes from the Tainted repository, disabled by default on a fresh Mageia; enable it in the Mageia Control Center (“Manage software sources”) before installing these functions.",
+ "Mageia (tested on Mageia 10): two components are missing from the repositories. ocrmypdf: the “OCR” entry of the right-click menu on a PDF is not offered; the PDF editor still does OCR with Tesseract. PyMuPDF: the PDF editor works without it, but the profile menu on click suggests nothing about non-editable forms. ffmpeg: the one from the main repositories is enough for audio, CD extraction and WebM video; for video conversions to MP4 (H.264) and H.265, enable the Tainted repository in the Mageia Control Center (“Manage software sources”), then update ffmpeg.",
  "Before:",
  "Other close matches:",
  "≈ Close match: {}",

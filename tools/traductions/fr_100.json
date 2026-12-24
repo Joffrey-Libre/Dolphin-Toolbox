@@ -4,7 +4,7 @@
  "la carte graphique n'a que {} Go de mémoire vidéo (il en faut au moins 10).",
  "pas assez de place disque ({} Go libres ; il faut en garder au moins 20 après le modèle, soit {} Go libres avant).",
  "aucun lecteur de CD/DVD n'a été détecté sur cet ordinateur, c'est la raison pour laquelle cette option est grisée. Vous pouvez l'installer quand même (lecteur externe branché plus tard, par exemple).",
- "Mageia (testé sous Mageia 10) : deux composants manquent dans les dépôts. ocrmypdf : l'entrée « OCR » du clic droit sur un PDF n'est pas proposée ; l'éditeur PDF, lui, fait quand même l'OCR avec Tesseract. PyMuPDF : l'éditeur PDF fonctionne sans, mais le menu du profil au clic ne suggère rien sur les formulaires non éditables. ffmpeg (fonctions Vidéo et Audio, extraction de CD) : il vient du dépôt Tainted, désactivé par défaut sur une Mageia neuve ; activez-le dans le Centre de contrôle Mageia (« Gérer les sources de logiciels ») avant d'installer ces fonctions.",
+ "Mageia (testé sous Mageia 10) : deux composants manquent dans les dépôts. ocrmypdf : l'entrée « OCR » du clic droit sur un PDF n'est pas proposée ; l'éditeur PDF, lui, fait quand même l'OCR avec Tesseract. PyMuPDF : l'éditeur PDF fonctionne sans, mais le menu du profil au clic ne suggère rien sur les formulaires non éditables. ffmpeg : celui des dépôts principaux suffit pour l'audio, l'extraction de CD et la vidéo WebM ; pour les conversions vidéo en MP4 (H.264) et H.265, activez le dépôt Tainted dans le Centre de contrôle Mageia (« Gérer les sources de logiciels »), puis mettez ffmpeg à jour.",
  "Avant :",
  "Autres proches :",
  "≈ Proche : {}",
