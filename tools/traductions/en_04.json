@@ -36,7 +36,7 @@
  "\"Undo\" in the viewer goes back.",
  "<b>Page preview</b>",
  "<b>First page preview</b>",
- "Page size: {} × {} px  →  {} × {} px. On the \"After\" preview, the grey bands show what is cut off.",
+ "Page size: {} × {} px  →  {} × {} px. In the “Before” preview, the part cut off is shown in red.",
  "Paper transparency:",
  "Background colour:",
  "Page {}",
@@ -116,5 +116,6 @@
  "Redoes the undone action (Ctrl+Shift+Z)",
  "Size of the text and crosses you add, width of a signature (also changes the selected item).",
  "Size slider: enlarges or shrinks the selected item live (the cross or text you have just placed), without moving it.",
- "Who fills in this form: their information is used by the right-click \"Insert from profile\" and by \"Pre-fill\"."
+ "Who fills in this form: their information is used by the right-click \"Insert from profile\" and by \"Pre-fill\".",
+ "Slider greyed out: this page has no scanner band to crop. To cut the edges anyway, tick “Cut a fixed margin”."
 ]

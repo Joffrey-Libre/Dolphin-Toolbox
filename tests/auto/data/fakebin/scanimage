@@ -1,7 +1,10 @@
 #!/bin/bash
 # faux scanimage pour les tests
 echo "$@" >> /tmp/fake_scan.log
-mkpng() { convert -size 80x110 xc:white "$1"; }
+# feuille blanche de 80 × 110 points, écrite sans ImageMagick (ses règles de sécurité interdisent d'en créer une à partir de rien)
+mkpng() { python3 -c 'import struct, sys, zlib
+b = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + b(b"IHDR", struct.pack(">IIBBBBB", 80, 110, 8, 0, 0, 0, 0)) + b(b"IDAT", zlib.compress((b"\0" + b"\xff" * 80) * 110)) + b(b"IEND", b""))' "$1"; }
 if [ "$1" = "-L" ] && [ -n "$FAKE_NOLIST" ]; then exit 0; fi
 if [ "$1" = "-L" ]; then
 cat <<'T'

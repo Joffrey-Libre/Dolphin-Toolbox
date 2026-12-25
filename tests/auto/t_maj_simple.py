@@ -37,7 +37,7 @@ o = selection()
 ok(o[0] == "false", "sans liste : retour à l'installeur normal")
 # --- téléchargement : étiquette transmise, installeur téléchargé lancé en mode simple, dossier temporaire supprimé
 w = tempfile.mkdtemp(); fb = w + "/bin"; os.makedirs(fb)
-open(fb + "/curl", "w").write('#!/bin/bash\necho "$@" >> %s/curl.log\nout=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\ncase "$out" in *.sha256) cp %s/maj.sha256 "$out"; exit 0;; esac\n[ -n "$out" ] && cp %s/maj.zip "$out"\nexit 0\n' % (w, w, w))
+open(fb + "/curl", "w").write('#!/bin/bash\necho "$@" >> %s/curl.log\ncase " $* " in *" -w "*) printf %%s "${ADRESSE:-https://release-assets.githubusercontent.com/x}";; esac\nout=""; while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done\ncase "$out" in *.sha256) cp %s/maj.sha256 "$out"; exit 0;; esac\n[ -n "$out" ] && cp %s/maj.zip "$out"\nexit 0\n' % (w, w, w))
 open(fb + "/kdialog", "w").write("#!/bin/bash\nexit 0\n")
 for f in ("curl", "kdialog"): os.chmod(fb + "/" + f, 0o755)
 with zipfile.ZipFile(w + "/maj.zip", "w") as z:
@@ -51,6 +51,9 @@ ok("releases/download/v9.9.9/Boite-a-outils-Dolphin-9.9.9.zip" in log, "téléch
 ok("zipball" not in log, "aucun repli sur l'archive automatique de GitHub (non vérifiable)")
 ok(os.path.exists(w + "/vu.txt") and open(w + "/vu.txt").read().strip() == "MAJ=1", "l'installeur téléchargé est lancé en mise à jour simple")
 ok(os.listdir(tmp) == [], "dossier temporaire supprimé après la mise à jour")
+os.remove(w + "/vu.txt")
+r = subprocess.run(["bash", os.path.join(RACINE, "install.sh"), "--mise-a-jour", "v9.9.9"], capture_output=True, text=True, env=dict(env, ADRESSE="https://exemple.org/x"), timeout=60)
+ok(r.returncode == 1 and not os.path.exists(w + "/vu.txt") and os.listdir(tmp) == [], "redirection hors de GitHub : rien n'est installé")
 # --- fin : deux boutons, relance de l'éditeur seulement si choisi
 ok('--yes-label "Relancer l\'éditeur" --no-label "Plus tard"' in src, "fin : boutons « Relancer l'éditeur » et « Plus tard »")
 ok(src.count("ask_admin_password \"la mise à jour") == 1 and "MAJ_NEED_ROOT=true" in src, "mot de passe demandé seulement si un paquet manque")

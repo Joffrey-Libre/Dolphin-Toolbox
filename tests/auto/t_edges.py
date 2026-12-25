@@ -33,3 +33,10 @@ run("texte collé au bord (marge 10 px)",page(left=60,top=40,text_margin=10),"ne
 run("coin triangulaire (scan de travers)",page(right=0,wedge=90),"coupe ≥ ~ partie de la bande à droite")
 run("page sombre / photo",page(paper=(60,60,60)),"None")
 run("bande énorme (30 %)",page(left=500),"None (douteux)")
+# Bord flou de la bande : le curseur « Rogner en plus » agit quand même, sur chaque bord et à chaque résolution
+for dpi in (150, 200, 299, 300, 600):
+    f = dpi / 25.4; w, h = round(210 * f), round(297 * f); im = QImage(w * 2, h * 2, QImage.Format.Format_RGB32); im.fill(QColor("white"))
+    p = QPainter(im); p.fillRect(2 * w - round(8.13 * f), 0, 2 * w, 2 * h, QColor(28, 28, 30)); p.fillRect(0, 2 * h - round(12.21 * f), 2 * w, 2 * h, QColor(120, 120, 122)); p.end()
+    im = im.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    r0, r3 = scan_edge_rect(im, dpi, 0.0), scan_edge_rect(im, dpi, 3.0); dx, dy = (r0[2] - r3[2]) / f, (r0[3] - r3[3]) / f
+    print("OK  " if abs(dx - 3) < .5 and abs(dy - 3) < .5 else "ÉCHEC", f"{dpi} ppp : 3 mm demandés, {dx:.1f} à droite et {dy:.1f} en bas")

@@ -66,6 +66,10 @@ L'AppImage demande une distribution récente (bibliothèque système glibc 2.38 
 
 Testée par l'auteur sur Fedora 44, Debian 13, Kubuntu 26.04, Mageia 10, Manjaro, openSUSE Leap 16.1, Linux Mint 22.3 et Zorin OS 18 ; par des utilisateurs sur Linux Mint 23, LMDE 7 et openSUSE Tumbleweed. L'installation automatique des composants fonctionne sur les familles Fedora, Debian/Ubuntu, Mageia, openSUSE et Arch, avec un bouton pour copier la commande si vous préférez l'installer vous-même. Sur les systèmes en lecture seule (Fedora Silverblue ou Kinoite, openSUSE MicroOS), l'assistant affiche la commande adaptée à copier ; ailleurs, la liste à installer vous-même.
 
+## Et Windows ?
+
+Une version Windows officielle de l'éditeur est prévue. J'ai d'abord voulu une version Linux stable et complète, comme prévu depuis le début. Le travail sur Windows a maintenant commencé, en parallèle des versions Linux. Il demandera du temps, et aucune date n'est fixée : elle ne sortira que lorsque toutes les fonctions marcheront aussi bien que sous Linux.
+
 ## Ce qui n'est pas inclus
 
 - L'**assistant IA** (réservé à la Boîte à outils complète).
@@ -78,6 +82,10 @@ L'éditeur n'exécute jamais les scripts contenus dans un PDF et retire à l'enr
 ## Construire l'AppImage soi-même
 
 Voir [`construire_appimage.md`](construire_appimage.md) et le script `construire_appimage.py`. Les tests automatiques sont dans `tests/auto` (`bash tests/auto/run_all.sh`).
+
+## Versions officielles
+
+Les versions officielles de l'Éditeur de PDF avancé sont publiées uniquement sur cette page. Le logiciel est libre : vous pouvez le modifier et le partager selon la licence GPL 3. Si vous diffusez une version modifiée, merci d'indiquer clairement qu'elle n'est pas officielle et de citer le projet d'origine.
 
 ## Licence
 

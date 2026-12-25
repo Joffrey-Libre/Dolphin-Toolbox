@@ -170,8 +170,8 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
     def __init__(self, window, entry_id):
         """Visionneuse ouverte sur la page entry_id de la fenêtre principale `window`."""
         super().__init__(window)
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.win = window
         self.entry_id = entry_id
         self.base_pix = None
@@ -282,7 +282,8 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             "Ouvre une fenêtre qui reste à côté de la page : <b>transparence du papier</b> (atténue le verso qui se voit à travers une feuille fine) "
             "et <b>couleur du fond</b> : <b>Conserver</b>, <b>Uniformiser</b> (le papier prend la couleur d'une autre page, utile quand quelques feuilles "
             "ont une autre teinte) ou <b>Blanc</b>. Les changements se voient en direct ; « Appliquer à toutes les pages » les étend au document.", width=108)
-        self.btn_flip = self._tb("Retourner", "flip", self.flip, "Retourne la page en miroir (gauche/droite).", width=70)
+        self.btn_flip = self._tb("Inverser\ngauche/droite", "flip", self.flip,
+                                 "Inverse la page comme dans un miroir. Cliquez de nouveau pour revenir à l'état d'avant.", width=70)
         self.btn_trim = self._tb("Nettoyer\net rogner", "magic", self.clean_trim, "Ouvre une fenêtre à cinq choix combinables, avec un aperçu avant / après : <b>netteté</b> (papier blanc, texte net ; les couleurs sont gardées ou non automatiquement, réglable), <b>bandes du scan</b> (repeintes, la taille de la page ne change pas), <b>bords du scan</b> (bandes noires ou grises enlevées et page rognée), <b>blanc</b> autour du contenu (marge de 6 mm gardée) et <b>marge fixe</b> (millimètres par côté). « Annuler » revient en arrière.", width=84)
         self.btn_capture = self._tb("Rogner", "crop", lambda c: self.set_tool("capture", c), "Trace un rectangle autour de ce qui doit rester : une fenêtre permet ensuite d'affiner le cadre (haut, bas, gauche, droite, en millimètres) avant de valider. Le reste de la page est supprimé.", checkable=True, width=66)
         self.btn_erase = self._tb("Gommer", "erase", lambda c: self.set_tool("erase", c), "Efface une zone en la remplissant de la <b>couleur du fond autour</b> (blanc sur une page blanche, rose sur un fond rose...), par exemple pour retirer un numéro ou un montant.<br>Par défaut en <b>rectangle</b> ; le panneau de droite propose aussi un <b>pinceau</b> de taille réglable, plus précis.", checkable=True, width=62)
@@ -308,6 +309,14 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
 
         bottom = self._construire_outils_zone(outer, page_zone, root, side, sl)
         self._construire_ia_et_fin(bottom, root)
+        for b in (self.btn_rotate, self.btn_straighten, self.btn_flip, self.btn_filters, self.btn_paper, self.btn_trim,
+                  self.btn_print, self.btn_saveimg):
+            b.pressed.connect(self.quit_zone_tool)       # une autre fonction : Rogner, Gommer, Copier… s'éteint
+
+    def quit_zone_tool(self):
+        """Éteint l'outil qui attend un tracé sur la page (Rogner, Gommer, Copier le texte, Copier la zone)."""
+        for b in (self.btn_capture, self.btn_erase, self.btn_copytext, self.btn_copyzone):
+            b.setChecked(False)
 
     def _construire_barre_haut(self, bar, root, tb):
         """Barre du haut : Annuler / Rétablir, navigation, zoom et outils de la page."""
@@ -1126,6 +1135,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             if self.annot_tool not in self.ANNOT_TAB_TOOLS[n]:
                 self.set_annot_tool("select")       # l'outil actif n'existe pas dans cet onglet
             self.update_annot_layout()
+            self.sync_annot_panel()                 # couleurs, taille et opacité de l'outil, dès l'ouverture
             self.refresh_annot_cursor()
         else:
             self.ensure_flat()
@@ -1925,10 +1935,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             reopen_flat = bool(saved.get("flat"))
         self.annots, self.sel, self._cur, self._drag = [], None, None, None
         if not keep_zoom:      # page voisine (←/→) : l'outil choisi (Gommer, Rogner, texte…) reste actif ; sinon on repart à zéro
-            self.btn_capture.setChecked(False)
-            self.btn_erase.setChecked(False)
-            self.btn_copytext.setChecked(False)
-            self.btn_copyzone.setChecked(False)
+            self.quit_zone_tool()
         self.sync_controls()
         if not keep_zoom:
             self.zoom_fit = True
@@ -2242,7 +2249,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         return True
 
     def flip(self):
-        """Retourne la page en miroir (gauche/droite)."""
+        """Inverse la page comme dans un miroir (gauche/droite)."""
         self._destructive(lambda pix: QPixmap.fromImage(pix.toImage().mirrored(True, False)))
 
     def current_dpi(self):

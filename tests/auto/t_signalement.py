@@ -37,7 +37,7 @@ ok(miseajour.plus_recente("0.14.0", "0.13.190") and not miseajour.plus_recente("
 miseajour.interroger = lambda *a, **k: None          # le test ne doit jamais interroger GitHub pour de vrai
 ok(miseajour.verifier("0.1") is None and (bool(projet.DEPOT_GITHUB) or not miseajour.actif()), "sans dépôt configuré : aucune requête, aucune mise à jour")
 # configuration : adresses seulement dans projet.py
-ok(not projet.dons_actifs() or all(u.startswith("https://") for _n, u in projet.liens_dons()), "liens de don en https seulement")
+ok(all(projet.lien_don(l).startswith("https://www.paypal.com/") for l in ("fr", "en")), "page de don : PayPal, en https")
 src = {f: open(os.path.join(SCR, f), encoding="utf-8").read() for f in os.listdir(SCR) if f.endswith(".py")}
 ok(not any(re.search(r"[\w.-]+@[\w-]+\.(com|fr|net|org)", v) for f, v in src.items() if f not in ("projet.py",) and "test" not in f and f != "install_wizard.py"),
    "aucune adresse mail en dur hors projet.py")

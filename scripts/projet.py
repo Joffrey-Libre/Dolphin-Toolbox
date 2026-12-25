@@ -21,11 +21,8 @@ VERSION_EDITION = ""
 # Message affiché dans le terminal quand PyQt6 manque.
 CONSEIL_PYQT = "Relancez install.sh (il installe ce qui manque), ou installez le paquet python3-pyqt6."
 
-# Liens pour soutenir le projet : liste de (nom affiché, adresse web). Vide = le cœur et la page de soutien n'apparaissent pas.
-# Exemple : [("PayPal", "https://paypal.me/votrenom"), ("Liberapay", "https://liberapay.com/votrenom")]
-# Volontairement vide pour la première publication : le cœur et la page de soutien n'apparaissent pas. À remplir quand les dons sont prêts.
-LIENS_DONS = []
-# (futur) LIENS_DONS = [("Liberapay", "https://liberapay.com/dolphin-toolbox")]
+# Page de don (bouton ♥, installeur, message affiché une fois). Vide = rien de tout cela n'apparaît.
+PAGE_DON = "https://www.paypal.com/donate/?hosted_button_id=C2PYDKXW2JBG6"
 
 
 def url_depot():
@@ -36,10 +33,10 @@ def url_issues():
     return url_depot() + "/issues/new" if DEPOT_GITHUB else ""
 
 
-def liens_dons():
-    """Liens valides seulement (nom et adresse en https)."""
-    return [(n, u) for n, u in LIENS_DONS if n and str(u).startswith("https://")]
-
-
 def dons_actifs():
-    return bool(liens_dons())
+    return PAGE_DON.startswith("https://")
+
+
+def lien_don(langue):
+    """Page de don dans la langue de l'interface (« fr » ou « en »)."""
+    return PAGE_DON + ("&locale.x=en_US" if langue == "en" else "&locale.x=fr_FR")

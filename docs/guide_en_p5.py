@@ -37,7 +37,7 @@ This window also lets you <b>print it on an A4 page</b> or <b>save it as a PDF</
 <p>If you accept, a progress bar first follows the download (Cancel button to stop it). Then a small “Update in progress” window replaces the functions <b>already installed</b> with their new version, without asking you anything else: no choices to make again, and the administrator password is only requested if the new version needs a missing component. Your settings and signatures are kept. The downloaded file is checked against its checksum (SHA-256) when one is published, and refused if it does not match. At the end, a <b>Restart the editor</b> button reopens it straight away; <b>Later</b> simply closes the window. To add a function you did not have, run the full installer as usual.</p>
 <p>When an update changes something visible (a button renamed or moved, for example), a small <b>“What's new”</b> window presents it at the next launch, with a picture. It is shown only once.</p>
 <h2>Reporting a problem</h2>
-<p>The <b>Report a problem</b> button (“About” window) opens a form. <b>Nothing is sent automatically</b>: you describe the problem, you see the exact list of attached information (version, system, installed components, error logs), with the names of your folders and files hidden. The report is always complete, because without this information the problem cannot be fixed; never the contents of your documents. You can add images, save the report in a compressed file, then send it yourself by e-mail, or attach it to a report on the project page.</p>
+<p>The <b>Report a problem</b> button (“About” window) opens a form. <b>Nothing is sent automatically</b>: you describe the problem, you see the exact list of attached information (version, system, installed components, error logs), with the names of your folders and files hidden. The report is always complete, because without this information the problem cannot be fixed. The contents of your documents are never sent. You can add images, save the report in a compressed file, then send it yourself by e-mail, or attach it to a report on the project page.</p>
 {fig("51-signaler-probleme.png", "The “Report a problem” window: everything that will be attached is visible before sending.", 85)}
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')
 
@@ -86,4 +86,8 @@ This window also lets you <b>print it on an A4 page</b> or <b>save it as a PDF</
 The screenshots in this guide show fictional documents.</p>
 <p>This user guide also exists <b>in French</b>, in the same file: click “Français” on the cover page (or “Version française” at the top of the contents).</p>
 <p>This guide is regenerated with each version from the script <code>docs/generer_guide.py</code>.</p>
+<h2>Supporting the project</h2>
+<p>The <b>♥</b> button, at the bottom of the editor, opens the “Support the project” window. It is <b>entirely optional</b>: every feature stays available to everyone. The <b>Donate</b> button opens a PayPal page in your browser; you can also point your phone at the QR code. This window appears by itself only once.</p>
+{fig("52-soutenir-projet.png", "The “Support the project” window.", 80)}
+{fig("55-page-de-don.png", "The PayPal page that opens (shown here in French): you choose the amount.", 60)}
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')

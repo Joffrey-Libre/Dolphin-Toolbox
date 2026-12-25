@@ -12,16 +12,39 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from PyQt6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox, QProgressDialog
     from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QImage, QPainter
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
     print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
 
+import projet
 from pdf_ui import pump_events
 from pdf_render import (
     render_pages, render_pages_via_ghostscript, detect_image_dpi, short_path_id, get_pdf_page_count,
     render_pages_via_pdfimages, render_pages_via_pymupdf
 )
+
+
+def image_on_white(path, work_dir):
+    """Image à fond transparent (PNG, WebP, GIF) : posée une fois pour toutes sur du blanc, comme une feuille. Sans cela, les
+    outils de nettoyage prennent le vide pour du noir et faussent les couleurs. Renvoie le chemin à utiliser : celui de
+    la copie, ou `path` quand l'image est opaque ou illisible. Le fichier d'origine n'est jamais modifié."""
+    if os.path.splitext(path)[1].lower() not in (".png", ".webp", ".gif"):
+        return path
+    img = QImage(path)
+    if img.isNull() or not img.hasAlphaChannel():
+        return path
+    flat = QImage(img.size(), QImage.Format.Format_RGB32)
+    flat.setDotsPerMeterX(img.dotsPerMeterX())
+    flat.setDotsPerMeterY(img.dotsPerMeterY())
+    flat.fill(Qt.GlobalColor.white)
+    painter = QPainter(flat)
+    painter.drawImage(flat.rect(), img)
+    painter.end()
+    fd, out = tempfile.mkstemp(prefix="fond-blanc-", suffix=".png", dir=work_dir)
+    os.close(fd)
+    return out if flat.save(out, "PNG") else path
 
 
 class ImportMixin:
@@ -317,6 +340,8 @@ class ImportMixin:
         if kind is None:
             QMessageBox.information(
                 self, "Rien à coller",
+                "Rien à coller.\n\nCopiez d'abord des fichiers dans votre gestionnaire de fichiers, ou une image (par exemple "
+                "une capture d'écran), puis revenez ici faire Ctrl + V." if projet.APPIMAGE else
                 "Rien à coller.\n\nCopiez d'abord des fichiers dans Dolphin (clic droit sur un ou plusieurs "
                 "fichiers, « Copier »), ou une image (par exemple une capture avec Spectacle : « Copier »), "
                 "puis revenez ici faire Ctrl + V.")
@@ -453,15 +478,16 @@ class ImportMixin:
                 # on retombe sur une valeur par défaut prudente.
                 entry_id = self.next_entry_id
                 self.next_entry_id += 1
+                page_path = image_on_white(filepath, work_dir)
                 self.page_entries[entry_id] = {
-                    "thumb_path": filepath,
-                    "source_path": filepath,
+                    "thumb_path": page_path,
+                    "source_path": page_path,
                     "source_page": None,
                     "is_image": True,
                     "rotation": 0,
                     "dpi": detect_image_dpi(filepath),
                 }
-                self.add_card_to_grid(entry_id, filepath)
+                self.add_card_to_grid(entry_id, page_path)
                 new_ids.append(entry_id)
                 added_count += 1
                 continue

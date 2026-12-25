@@ -20,7 +20,8 @@ IGNORER = shutil.ignore_patterns("__pycache__", "*.pyc")
 # Dossiers et fichiers de la Boîte à outils repris tels quels (install.sh, dev/, screenshots/ restent à la Boîte à outils).
 COMMUNS = ("scripts", "docs", "tests", "tools", "LICENSE")
 # Fichiers propres à l'AppImage, à la racine de son dépôt.
-RACINE_APPIMAGE = ("construire_appimage.py", "construire_appimage.md", "AppRun.modele", "construire_paquets.py")
+RACINE_APPIMAGE = ("construire_appimage.py", "construire_appimage.md", "AppRun.modele", "construire_paquets.py",
+                   "construire_imagemagick.sh", "imagemagick-policy.xml")
 # Tests de l'installeur de la Boîte à outils (install.sh, assistant d'installation) : sans objet pour l'AppImage.
 TESTS_BOITE_SEULEMENT = {
     "t_guide_raccourcis.py", "t_urpmi_mageia.py",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Captures du choix de langue, de la fenêtre « Signaler un problème » et de la fenêtre « Soutenir le projet » (rien de réel : liens et texte fictifs).
+"""Captures du choix de langue, de la fenêtre « Signaler un problème » et de la fenêtre « Soutenir le projet » (texte du signalement fictif).
 Usage : python3 prendre_captures_divers.py [dossier]. Nécessite PyQt6."""
 import os, sys, tempfile
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -7,7 +7,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(ICI, "captures")
 os.environ["HOME"] = tempfile.mkdtemp()
 sys.path.insert(0, os.path.join(os.path.dirname(ICI), "scripts"))
-from PyQt6.QtWidgets import QApplication, QDialog
+from PyQt6.QtWidgets import QApplication
 from PyQt6.QtTest import QTest
 app = QApplication([])
 def photo(w, nom):
@@ -16,9 +16,7 @@ def photo(w, nom):
 import install_langue
 photo(install_langue.Choix(), "50-choix-langue")
 import signalement
-photo(signalement.creer_fenetre(None, "", "Exemple : le masquage de la page 2 n'a pas été appliqué."), "51-signaler-probleme")
-import projet
-projet.LIENS_DONS = [("Liberapay", "https://liberapay.com/exemple")]
-import pdf_dialogs
-QDialog.exec = lambda self: (photo(self, "52-soutenir-projet"), 0)[1]
-pdf_dialogs.soutenir_projet(None)
+exemple = "Example: the masking on page 2 was not applied." if os.environ.get("DOLPHIN_LANG") == "en" else "Exemple : le masquage de la page 2 n'a pas été appliqué."
+photo(signalement.creer_fenetre(None, "", exemple), "51-signaler-probleme")
+import dons
+photo(dons.fenetre(), "52-soutenir-projet")

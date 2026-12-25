@@ -88,7 +88,7 @@ the question comes back.</p>
 <li><b>The toolbar</b> at the top: <i>Close document, Add pages, Scan</i>, the page tools (<i>Viewer, Clean and trim, Background and transparency, Restore, Front/back</i>), the selection (<i>Select all, Deselect all, Delete</i>),
 the options (<i>Normalise to A4, Compress</i>, automatic scan orientation), <i>Finishing, Security, Form</i>, and finally <i>Print, Email, As ODT, Save</i> and the main button <b>Create the PDF</b>.</li>
 <li><b>The page grid</b> (in the middle): all the pages as numbered thumbnails. The “Page size” slider (or Ctrl + wheel) sets their size.</li>
-<li><b>“Final order”</b> (on the right): the order in which the <i>ticked</i> pages will be assembled, as thumbnails or as a list. The ▲ ▼ arrows move the chosen page up or down, “Remove” takes it out of the final order.</li>
+<li><b>“Final order”</b> (on the right, or on the left if you prefer: button at the top of the panel): the order in which the <i>ticked</i> pages will be assembled, as thumbnails or as a list. The ▲ ▼ arrows move the chosen page up or down, “Remove” takes it out of the final order.</li>
 </ol>
 <p>The status bar, at the bottom, summarises the number of pages, the number of ticked pages and the format.</p>
 

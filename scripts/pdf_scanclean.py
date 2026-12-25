@@ -60,6 +60,7 @@ from pdf_annot import (
 )
 
 
+SCANIMAGE = ["scanimage"]          # programme de numérisation et ses premiers arguments (remplacé sous Windows)
 SCAN_CANCEL_GRACE_MS = 8000        # délai laissé à scanimage pour annuler proprement avant d'être tué
 
 
@@ -251,11 +252,32 @@ def content_crop_geometry(image_path, dpi, margin_mm=6, rotation=0):
     return f"{cw}x{ch}+{x0}+{y0}"
 
 
-def _fine_edge_streaks(img, paper, zone=0.025, min_dark=0.30, block=10, max_share=None):
+def _drawn_spans(data, bpl, sw, sh, limit, near, zone=0.025):
+    """Endroits de chaque bord où un DESSIN ou une lettre touche le bord à `near` pixels près (pas une bande du
+    scanner) : par côté, une suite de 0 et de 1 le long du bord de l'image grise sw × sh."""
+    spans = {"left": bytearray(sh), "right": bytearray(sh), "top": bytearray(sw), "bottom": bytearray(sw)}
+    mx, my = max(1, round(sw * zone)), max(1, round(sh * zone))
+    for area in _edge_zones(data, bpl, sw, sh, limit, near):
+        if _scanner_band(area, sw, sh, near):
+            continue
+        for i in area:
+            y, x = divmod(i, sw)
+            if x < mx:
+                spans["left"][y] = 1
+            if x >= sw - mx:
+                spans["right"][y] = 1
+            if y < my:
+                spans["top"][x] = 1
+            if y >= sh - my:
+                spans["bottom"][x] = 1
+    return spans
+
+
+def _fine_edge_streaks(img, paper, zone=0.025, min_dark=0.30, block=10, max_share=None, drawn=None):
     """Profondeur (pixels de `img`) des traits fins ou interrompus collés aux bords, par côté. Chaque ligne de pixels
     de la zone extérieure est lue en entier ; elle compte comme « trait » si au moins `min_dark` de ses blocs de
     `block` pixels contiennent un pixel sombre (le minimum du bloc, donc un trait de 1 à 3 pixels même pâle ou
-    interrompu est vu). Le texte, lui, n'est jamais aussi proche du bord."""
+    interrompu est vu). `drawn` : endroits où un dessin touche le bord (voir _drawn_spans) ; ils ne comptent pas."""
     out = {"left": 0, "right": 0, "top": 0, "bottom": 0}
     width, height = img.width(), img.height()
     gray = img.convertToFormat(QImage.Format.Format_Grayscale8)
@@ -265,19 +287,30 @@ def _fine_edge_streaks(img, paper, zone=0.025, min_dark=0.30, block=10, max_shar
     data = bytes(ptr)
     thr = paper * 0.80
 
-    def dark_share(line):
-        n = len(line) // block
-        if n < 4:
-            return 0.0
-        return sum(1 for b in range(n) if min(line[b * block:(b + 1) * block]) < thr) / n
+    def content_blocks(name, lo, hi):
+        """Numéros des blocs du bord `name` occupés par un dessin, avec un bloc de garde de chaque côté."""
+        span = (drawn or {}).get(name)
+        if not span or not any(span):
+            return frozenset()
+        k = len(span) / (width if name in ("top", "bottom") else height)
+        hit = {b for b in range((hi - lo) // block)
+               if any(span[int((lo + b * block) * k):int((lo + (b + 1) * block) * k) + 1])}
+        return frozenset(b + d for b in hit for d in (-1, 0, 1))
 
-    touch = max(3, round(0.003 * max(width, height)))        # « collé au bord » : 3 px, ou 0,3 % de la page (7 px sur A4 à 200 ppp)
+    def dark_share(line, skip):
+        n = len(line) // block
+        if n < 12:                   # bord de moins de 120 pixels : une vignette, pas une page scannée
+            return 0.0
+        return sum(1 for b in range(n) if b not in skip and min(line[b * block:(b + 1) * block]) < thr) / n
+
+    touch = _touch_px(img)
     edge_dark = 0.10                                          # tout au bord, un trait en morceaux (feuille penchée) suffit
 
-    def depth(get, count, lo, hi):
+    def depth(name, get, count, lo, hi):
         last, gap = None, 0
+        skip = content_blocks(name, lo, hi)
         for i in range(count):
-            share = dark_share(get(i)[lo:hi])
+            share = dark_share(get(i)[lo:hi], skip)
             if max_share is not None and last is None and i <= touch and share >= max_share:
                 return 0                 # bord presque entièrement sombre : bandeau ou cadre, c'est du contenu
             if share >= min_dark or (last is None and i <= touch and share >= edge_dark):
@@ -294,10 +327,10 @@ def _fine_edge_streaks(img, paper, zone=0.025, min_dark=0.30, block=10, max_shar
     rows = int(height * zone)
     ylo, yhi = int(height * 0.10), int(height * 0.90)
     xlo, xhi = int(width * 0.10), int(width * 0.90)
-    out["left"] = depth(lambda i: data[i::bpl][:height], cols, ylo, yhi)
-    out["right"] = depth(lambda i: data[width - 1 - i::bpl][:height], cols, ylo, yhi)
-    out["top"] = depth(lambda i: data[i * bpl:i * bpl + width], rows, xlo, xhi)
-    out["bottom"] = depth(lambda i: data[(height - 1 - i) * bpl:(height - 1 - i) * bpl + width], rows, xlo, xhi)
+    out["left"] = depth("left", lambda i: data[i::bpl][:height], cols, ylo, yhi)
+    out["right"] = depth("right", lambda i: data[width - 1 - i::bpl][:height], cols, ylo, yhi)
+    out["top"] = depth("top", lambda i: data[i * bpl:i * bpl + width], rows, xlo, xhi)
+    out["bottom"] = depth("bottom", lambda i: data[(height - 1 - i) * bpl:(height - 1 - i) * bpl + width], rows, xlo, xhi)
     return out
 
 
@@ -537,37 +570,23 @@ def erase_scan_bands(img, rect):
     return out
 
 
-def erase_dark_corners(img, max_side=700):
-    """Repeint aux couleurs du papier les zones sombres COLLÉES aux bords (coins en triangle d'un scan de travers, bande
-    en biseau) que le cadre rectangulaire n'a pas retirées. Seules les zones reliées au bord de l'image sont touchées : le
-    texte, lui, n'est jamais relié au bord. Prudent : une page sombre ou une zone énorme (> 30 % de la page) = rien."""
-    width, height = img.width(), img.height()
-    if width < 50 or height < 50:
-        return img
-    k = min(1.0, max_side / max(width, height))
-    sw, sh = max(16, round(width * k)), max(16, round(height * k))
-    small = img.scaled(sw, sh, Qt.AspectRatioMode.IgnoreAspectRatio,
-                       Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_Grayscale8)
-    bpl = small.bytesPerLine()
-    ptr = small.constBits()
-    ptr.setsize(bpl * sh)
-    data = bytes(ptr)
-    centre = sorted(data[y * bpl + x] for y in range(int(sh * 0.3), int(sh * 0.7)) for x in range(int(sw * 0.3), int(sw * 0.7)))
-    if not centre:
-        return img
-    paper = centre[int(len(centre) * 0.85)]
-    if paper < 110:
-        return img
-    limit = paper * 0.78
-    seen = bytearray(sw * sh)          # 1 = zone sombre reliée au bord ET assez grande pour être une bande ou un coin
+def _touch_px(img):
+    """Écart, en pixels, sous lequel un élément est considéré « collé au bord » : 3 px, ou 0,3 % de la page (7 px sur A4 à 200 ppp)."""
+    return max(3, round(0.003 * max(img.width(), img.height())))
+
+
+def _edge_zones(data, bpl, sw, sh, limit, near=0):
+    """Zones sombres (listes d'indices de pixels) reliées au bord d'une image grise sw × sh, à `near` pixels près. Les plus petites (un caractère,
+    un trait de texte) ne sont pas renvoyées : jamais une bande de scanner."""
     done = bytearray(sw * sh)
-    mini = max(30, int(0.001 * sw * sh))   # plus petit : un caractère ou un trait de texte qui touche le bord, jamais une bande de scanner
+    mini = max(30, int(0.001 * sw * sh))
     seeds = []
-    for x in range(sw):
-        seeds += [x, (sh - 1) * sw + x]
-    for y in range(sh):
-        seeds += [y * sw, y * sw + sw - 1]
-    count = 0
+    for d in range(near + 1):
+        for x in range(sw):
+            seeds += [d * sw + x, (sh - 1 - d) * sw + x]
+        for y in range(sh):
+            seeds += [y * sw + d, y * sw + sw - 1 - d]
+    zones = []
     for seed in seeds:
         if done[seed]:
             continue
@@ -590,6 +609,66 @@ def erase_dark_corners(img, max_side=700):
             if y < sh - 1:
                 stack.append(i + sw)
         if len(zone) >= mini:
+            zones.append(zone)
+    return zones
+
+
+def _scanner_band(zone, sw, sh, near=0):
+    """Vrai si `zone` (indices de pixels reliés au bord d'une image sw × sh) a la forme d'une bande ou d'un coin laissé par
+    le scanner : pleine depuis le bord, et bien plus longue le long du bord que profonde. Un dessin, une photo ou une
+    lettre qui touche le bord s'élargit ou se creuse en s'en éloignant : il n'est pas reconnu, et reste sur la page."""
+    inside = set(zone)
+    depth = {}                       # pixel atteint tout droit depuis un bord, sans trou -> profondeur la plus courte
+    longest = 0                      # plus long contact d'un seul tenant avec un bord
+    for start, along, inward, count, reach in ((0, 1, sw, sw, sh), ((sh - 1) * sw, 1, -sw, sw, sh),
+                                               (0, sw, 1, sh, sw), (sw - 1, sw, -1, sh, sw)):
+        run = 0
+        for n in range(count):
+            i = start + n * along
+            i = next((i + g * inward for g in range(near + 1) if i + g * inward in inside), i)      # petit écart avec le bord
+            if i not in inside:
+                run = 0
+                continue
+            run += 1
+            longest = max(longest, run)
+            for d in range(1, reach + 1):
+                if i not in inside:
+                    break
+                if d < depth.get(i, reach + 1):
+                    depth[i] = d
+                i += inward
+    if len(depth) < 0.85 * len(zone):
+        return False
+    deep = sorted(depth.values())[int(len(depth) * 0.95)]
+    in_corner = any(c in inside for c in (0, sw - 1, (sh - 1) * sw, sh * sw - 1))
+    return longest >= (2 if in_corner else 3) * deep
+
+
+def erase_dark_corners(img, max_side=700):
+    """Repeint aux couleurs du papier les zones sombres COLLÉES aux bords (coins en triangle d'un scan de travers, bande
+    en biseau) que le cadre rectangulaire n'a pas retirées. Seules les zones reliées au bord ET en forme de bande ou de
+    coin sont touchées. Prudent : une page sombre ou une zone énorme (> 30 % de la page) = rien."""
+    width, height = img.width(), img.height()
+    if width < 50 or height < 50:
+        return img
+    k = min(1.0, max_side / max(width, height))
+    sw, sh = max(16, round(width * k)), max(16, round(height * k))
+    small = img.scaled(sw, sh, Qt.AspectRatioMode.IgnoreAspectRatio,
+                       Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_Grayscale8)
+    bpl = small.bytesPerLine()
+    ptr = small.constBits()
+    ptr.setsize(bpl * sh)
+    data = bytes(ptr)
+    centre = sorted(data[y * bpl + x] for y in range(int(sh * 0.3), int(sh * 0.7)) for x in range(int(sw * 0.3), int(sw * 0.7)))
+    if not centre:
+        return img
+    paper = centre[int(len(centre) * 0.85)]
+    if paper < 110:
+        return img
+    seen = bytearray(sw * sh)          # 1 = pixel d'une bande ou d'un coin laissé par le scanner
+    count = 0
+    for zone in _edge_zones(data, bpl, sw, sh, paper * 0.78):
+        if _scanner_band(zone, sw, sh):
             for i in zone:
                 seen[i] = 1
             count += len(zone)
@@ -785,6 +864,9 @@ def scan_edge_rect(img, dpi=200, bite_mm=2.0, max_side=700):
             depth = max(depth, last + 2)
         # distance jusqu'au premier trait d'encre, après la bande : le grignotage ne la dépasse jamais
         found = depth > 0 or last is not None             # une bande ou un trait du scanner a été trouvé sur ce bord
+        for _ in range(2 if found else 0):                # dernière ligne floue de la bande : ni du papier, ni du texte (sinon le grignotage
+            if depth < n and frac(get(depth), soft_t, lo, hi) >= 0.7:        # la prenait pour de l'encre et s'arrêtait là)
+                depth += 1
         ink_at = None
         for i in range(depth, min(n, depth + int(n * 0.25))):
             if frac(get(i), ink_t, lo, hi) >= 0.006 or frac(get(i), soft_t, lo, hi) >= 0.02:
@@ -800,7 +882,7 @@ def scan_edge_rect(img, dpi=200, bite_mm=2.0, max_side=700):
     x1, y1 = width - 1 - int(cut["right"] / k), height - 1 - int(cut["bottom"] / k)
     # Traits fins ou irréguliers (1 à 3 pixels, interrompus) : l'analyse réduite les efface, on les cherche donc sur
     # l'image entière, dans les 2,5 % extérieurs seulement.
-    fine = _fine_edge_streaks(img, paper)
+    fine = _fine_edge_streaks(img, paper, drawn=_drawn_spans(data, bpl, sw, sh, dark_t, max(1, round(_touch_px(img) * k))))
     x0, y0 = max(x0, fine["left"]), max(y0, fine["top"])
     x1, y1 = min(x1, width - 1 - fine["right"]), min(y1, height - 1 - fine["bottom"])
     if x1 - x0 < 20 or y1 - y0 < 20:

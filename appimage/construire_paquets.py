@@ -171,14 +171,22 @@ def configuration(version, racine, travail, paquet):
     f_index = os.path.join(travail, "index-logitheques.sh")
     with open(f_index, "w", encoding="utf-8") as fh:
         fh.write(SCRIPT_INDEX)
+    # Icône du menu donnée par son chemin complet : Cinnamon ne relit sa liste d'icônes qu'à l'ouverture de session et montrait un
+    # engrenage juste après l'installation.
+    icone = "/usr/share/icons/hicolor/scalable/apps/%s.svg" % NOM
+    f_menu = os.path.join(travail, NOM + ".desktop")
+    with open(os.path.join(racine, NOM + ".desktop"), encoding="utf-8") as fh:
+        menu = fh.read().replace("Icon=%s\n" % NOM, "Icon=%s\n" % icone)
+    with open(f_menu, "w", encoding="utf-8") as fh:
+        fh.write(menu)
     contenu = [
         ("src", racine, "dst", RACINE, "type", "tree"),
         ("src", f_fiche, "dst", "/usr/share/metainfo/%s.metainfo.xml" % IDENT),
         ("src", f_lanceur, "dst", "/usr/bin/" + NOM, "file_mode", "0755"),
-        ("src", os.path.join(racine, NOM + ".desktop"), "dst", "/usr/share/applications/%s.desktop" % NOM),
+        ("src", f_menu, "dst", "/usr/share/applications/%s.desktop" % NOM),
         ("src", os.path.join(racine, NOM + ".png"), "dst", "/usr/share/icons/hicolor/128x128/apps/%s.png" % NOM),
         ("src", os.path.join(racine, "usr/share/editeur-pdf-avance/pdf-editor-icon.svg"),
-         "dst", "/usr/share/icons/hicolor/scalable/apps/%s.svg" % NOM),
+         "dst", icone),
     ]
     lignes = [
         "name: %s" % NOM,

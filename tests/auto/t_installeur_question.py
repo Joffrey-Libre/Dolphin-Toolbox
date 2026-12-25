@@ -26,3 +26,7 @@ os.write(cmd, ("ASK\t%s\t%s\n" % (b("Assistant IA local"), b("Vous avez coché l
 win._poll()
 ok(vu.get("titre") == "Local AI assistant" and "\n\n" in vu.get("texte", "") and "ticked" in vu.get("texte", ""), "question affichée, traduite, sauts de ligne réels")
 ok(os.read(res, 100) == b"ANSWER\tno\n", "réponse renvoyée à install.sh")
+# page « Soutenir le projet » : le message affiché ici ne revient pas à l'ouverture de l'éditeur
+import dons
+ok(not os.path.exists(dons.FICHIER), "avant la page de don : rien de noté")
+win.show_page(6); ok(not dons.a_montrer(True) and not any(dons.a_montrer(False) for _ in range(15)), "vu dans l'installation : l'éditeur ne le remontre pas")

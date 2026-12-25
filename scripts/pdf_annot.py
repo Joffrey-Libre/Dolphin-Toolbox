@@ -46,7 +46,7 @@ except ImportError:
 try:
     from PyQt6.QtWidgets import QWidget
     from PyQt6.QtCore import Qt, QPointF, QRectF
-    from PyQt6.QtGui import QPixmap, QPainter, QColor, QImage, QPen
+    from PyQt6.QtGui import QPixmap, QPainter, QColor, QImage, QPen, QTransform
     from PyQt6.QtGui import QFont, QFontMetricsF, QPolygonF, QPainterPath, QPainterPathStroker
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
@@ -212,6 +212,14 @@ def ghost_args(width, height, strength, paper_sat=0.0):
             "-delete", "2-10", "-compose", "Over", "-composite"]
 
 
+def _paper_probe(width, height, floor):
+    """Taille de l'image minuscule où l'on cherche la couleur du papier : 1 % de la page, mais jamais moins de `floor` points
+    sur le grand côté. Sur une petite image, 1 % ne laissait qu'un ou deux points, où le dessin se mélangeait au
+    papier : toutes les couleurs étaient faussées."""
+    k = max(0.01, min(1.0, floor / max(width, height)))
+    return f"{max(1, round(width * k))}x{max(1, round(height * k))}!"
+
+
 def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
     """Arguments ImageMagick d'un filtre. Les tailles de fenêtre dépendent de
     la taille de l'image : l'aperçu réduit et le rendu final donnent ainsi le
@@ -270,7 +278,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         # Fermeture assez large pour effacer aussi les gros traits (cases à cocher, gras, signatures) : sinon leur ombre floue
         # restait dans la teinte des fonds et laissait un halo gris autour d'eux.
         tint = ["-resize", "25%", "-morphology", "Close", "Disk:6", "-statistic", "Median", "3x3", "-blur", "0x0.7",
-                "(", "+clone", "-filter", "Box", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", small, ")",
+                "(", "+clone", "-filter", "Box", "-resize", _paper_probe(width, height, 8), "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", small, ")",
                 "-compose", "Divide_Src", "-composite", "-level", "0%,97%", "-negate", "-evaluate", "Multiply", "1.5", "-negate", "-resize", f"{width}x{height}!"]
         # Masque = couleurs franches (logo, aplat : version à grand rayon, seuil élevé) OU traits colorés même
         # pâles (tampon : version à petit rayon, où un bandeau pâle, plus large qu'un trait, n'en fait pas partie).
@@ -292,7 +300,7 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         # Scan déjà propre (en couleur) : on ne fait que ramener le blanc du papier à 100 % (division canal par canal par la
         # couleur du papier de la page, estimée sur une image minuscule) et renforcer un peu le trait. Les titres grisés,
         # les logos, les filigranes et les demi-teintes restent tels que scannés.
-        return ["(", "+clone", "-filter", "Box", "-resize", "1%", "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", f"{width}x{height}!", ")",
+        return ["(", "+clone", "-filter", "Box", "-resize", _paper_probe(width, height, 24), "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", f"{width}x{height}!", ")",
                 "-compose", "Divide_Src", "-composite", "-level", "0%,97%", "-unsharp", "0x0.8+0.5+0.02"]   # (traits : cf. _line_boost_args)
     if name == "bw":
         lat = max(9, round(side / 50))
@@ -403,36 +411,47 @@ def paper_args(pix, target):
     return args
 
 
-def straighten_args(width, height, angle, coloured=False):
-    """Arguments ImageMagick d'un redressement de `angle` degrés. Sur papier blanc, comme avant (les coins ajoutés
-    sont blancs, donc invisibles). Sur papier coloré, la page est ensuite recadrée au plus grand rectangle droit
-    contenu dans la feuille tournée : plus de bandes blanches en biseau sur les côtés."""
-    args = ["-background", "white", "-rotate", f"{angle:.2f}", "+repage"]
-    if coloured:
+def redresser(img, angle):
+    """QImage tournée de `angle` degrés. Sur papier blanc, les coins ajoutés sont blancs, donc invisibles. Sur papier
+    coloré, la page est ensuite recadrée au plus grand rectangle droit contenu dans la feuille tournée : pas de bandes
+    blanches en biseau sur les côtés."""
+    tournee = img.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied).transformed(
+        QTransform().rotate(angle), Qt.TransformationMode.SmoothTransformation)
+    page = QImage(tournee.size(), QImage.Format.Format_RGB32)
+    page.fill(Qt.GlobalColor.white)
+    peintre = QPainter(page)
+    peintre.drawImage(0, 0, tournee)
+    peintre.end()
+    if coloured_paper(img):
         t = math.radians(abs(angle))
-        w2, h2 = width / 2.0, height / 2.0
+        w2, h2 = img.width() / 2.0, img.height() / 2.0
         den = math.cos(2 * t)
         if den > 0.5:
             a = (w2 * math.cos(t) - h2 * math.sin(t)) / den
             b = (h2 * math.cos(t) - w2 * math.sin(t)) / den
             cw, ch = int(2 * a) - 4, int(2 * b) - 4
             if cw > 50 and ch > 50:
-                args += ["-gravity", "center", "-crop", f"{cw}x{ch}+0+0", "+repage", "-gravity", "NorthWest"]
-    return args
+                page = page.copy((page.width() - cw) // 2, (page.height() - ch) // 2, cw, ch)
+    page.setDotsPerMeterX(img.dotsPerMeterX())
+    page.setDotsPerMeterY(img.dotsPerMeterY())
+    return page
 
 
 def render_pipeline(pix, params, work_dir, tag, ref=None, responsive=False):
     """Applique redressement, filtre, luminosité/contraste à une image (déjà
-    pivotée) en UNE seule commande ImageMagick. Renvoie le QPixmap résultat,
+    pivotée) : le redressement par Qt, le reste en UNE seule commande ImageMagick. Renvoie le QPixmap résultat,
     ou l'image d'origine si rien à faire ou en cas d'échec."""
     if pix is None or pix.isNull() or params_are_default(params):
         return pix
+    if abs(params["angle"]) >= 0.01:
+        pix = QPixmap.fromImage(redresser(pix.toImage(), params["angle"]))
+        params = {**params, "angle": 0.0}
+        if params_are_default(params):
+            return pix
     in_path = os.path.join(work_dir, f"vw-in-{tag}.ppm")
     out_path = os.path.join(work_dir, f"vw-out-{tag}.ppm")
     pix.save(in_path, "PPM")
     cmd = ["convert", in_path]
-    if abs(params["angle"]) >= 0.01:
-        cmd += straighten_args(pix.width(), pix.height(), params["angle"], coloured_paper(pix))
     if params.get("denoise", 0):
         cmd += denoise_args(pix.width(), pix.height(), params["denoise"])
     if params.get("ghost", 0):

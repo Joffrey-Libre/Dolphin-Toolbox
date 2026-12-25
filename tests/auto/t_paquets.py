@@ -12,7 +12,9 @@ sys.path.insert(0, os.path.dirname(cp))
 import construire_paquets as P
 ok("EDITEUR_PAQUET=rpm exec /opt/editeur-pdf-avance/AppRun" in P.lanceur("rpm"), "lanceur : signale le paquet et lance l'AppRun de /opt")
 r = tempfile.mkdtemp(); t = tempfile.mkdtemp()
+open(os.path.join(r, P.NOM + ".desktop"), "w", encoding="utf-8").write("[Desktop Entry]\nIcon=%s\nTerminal=false\n" % P.NOM)
 conf = open(P.configuration("0.1.25", r, t, "deb"), encoding="utf-8").read()
+ok("Icon=/usr/share/icons/hicolor/scalable/apps/%s.svg\n" % P.NOM in open(os.path.join(t, P.NOM + ".desktop"), encoding="utf-8").read(), "icône du menu : chemin complet")
 ok('version: "0.1.25"' in conf and "dst: /opt/editeur-pdf-avance" in conf and "dst: /usr/bin/editeur-pdf-avance" in conf
    and "/usr/share/applications/editeur-pdf-avance.desktop" in conf, "configuration : contenu dans /opt, lanceur, raccourci du menu")
 ok("  - sane-utils" in conf and "libreoffice" not in conf, ".deb : SANE et CUPS recommandés ; pas LibreOffice (déjà installé autrement chez beaucoup)")

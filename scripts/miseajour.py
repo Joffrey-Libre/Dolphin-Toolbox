@@ -34,6 +34,14 @@ MISE_A_JOUR_INTEGREE = not MISE_A_JOUR_APPIMAGE
 # système, la mise à jour se fait par un nouveau paquet (page de la version), jamais en remplaçant des fichiers.
 PAQUET = os.environ.get("EDITEUR_PAQUET", "") if MISE_A_JOUR_APPIMAGE and os.environ.get("EDITEUR_PAQUET") in ("deb", "rpm") else ""
 
+
+def format_installe():
+    """Éditeur seul : « paquet .deb », « paquet .rpm » ou « AppImage » (affiché dans « À propos » et dans les signalements)."""
+    if PAQUET:
+        return "paquet .%s" % PAQUET
+    return "AppImage" if MISE_A_JOUR_APPIMAGE and os.environ.get("APPIMAGE") else ""
+
+
 # Une vérification par jour au plus ; le bandeau fermé (« Plus tard ») revient après 7 jours.
 INTERVALLE_VERIF = 24 * 3600
 

@@ -994,8 +994,7 @@ def remove_watermarks(src_pdf, dst_pdf):
         head = data[:300].lstrip()
         if head.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", head[:150]):
             wm_forms.add(ref)
-    # formulaire déclaré comme filigrane par son logiciel (convention Adobe, utilisée par
-    # PDF Master Pro et d'autres) : /PieceInfo << /ADBE_CompoundType << /Private /Watermark… >> >>
+    # formulaire déclaré comme filigrane dans ses informations : /PieceInfo << /ADBE_CompoundType << /Private /Watermark… >> >>
     for ref in forms:
         dic = body(ref)
         piece = deref(dic.get("/PieceInfo")) if isinstance(dic, dict) else None

@@ -827,8 +827,8 @@ class FormDialog(QDialog):
         """signatures : accès aux signatures de l'éditeur (None = bouton absent) :
         {"list": noms, "path": nom → fichier PNG, "dialog": fenêtre de gestion}."""
         super().__init__(parent)
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.signatures = signatures
         self._restoring = False
         self._force_close = False

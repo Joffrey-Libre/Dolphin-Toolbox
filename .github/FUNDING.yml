@@ -1,3 +1,2 @@
-# Soutien facultatif au projet — à remplir quand les comptes existent (laisser vide = rien d'affiché sur GitHub).
-# Exemples : github: [nom-utilisateur]   ko_fi: nom   custom: ["https://paypal.me/nom"]
-custom: []
+# Bouton « Sponsor » de GitHub
+custom: ["https://www.paypal.com/donate/?hosted_button_id=C2PYDKXW2JBG6"]

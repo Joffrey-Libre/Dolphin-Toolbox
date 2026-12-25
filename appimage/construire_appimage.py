@@ -10,6 +10,7 @@ VERSION = sys.argv[1] if len(sys.argv) > 1 else "0.1.0"
 PY = "3.13"
 AVEC_LIBREOFFICE = False          # trop lourd : l'AppImage doit rester sous ~200 Mo
 LANGUES_OCR = ("fra", "eng", "osd")
+IMAGEMAGICK = os.path.join(RACINE, "outils", "imagemagick", "usr")          # résultat de construire_imagemagick.sh
 EXCLURE = re.compile(r"^(libc\.so|libm\.so|libdl\.so|librt\.so|libpthread\.so|libutil\.so|libresolv\.so|libnsl\.so|ld-linux|linux-vdso|"
                      r"libGL\.so|libGLX|libGLdispatch|libOpenGL|libEGL|libdrm|libgbm|libnvidia|libcuda|libasound|libpulse|libpam|libcrypt\.so)")
 
@@ -121,7 +122,7 @@ def main():
     sh([sys.executable, "-m", "pip", "install", "--quiet", "--no-compile", "--target", sp, "PyQt6", "PyMuPDF", "ocrmypdf"])
     for d in glob.glob(sp + "/*.dist-info"): pass
     # --- outils
-    outils = ["tesseract", "pdftoppm", "pdftotext", "pdfinfo", "pdftocairo", "pdfimages", "pdftohtml", "qpdf", "gs", "convert", "identify"]
+    outils = ["tesseract", "pdftoppm", "pdftotext", "pdfinfo", "pdftocairo", "pdfimages", "pdftohtml", "qpdf", "gs"]
     bins = []
     for o in outils:
         # Les VRAIS programmes (/usr/bin), jamais les petits lanceurs de /usr/local/bin qui renvoient vers le système.
@@ -147,11 +148,15 @@ def main():
     # ghostscript : ressources
     for src, dst in (("/usr/share/ghostscript", "share/ghostscript"), ("/usr/share/color/icc", "share/color/icc")):
         if os.path.isdir(src): shutil.copytree(src, os.path.join(u, dst), dirs_exist_ok=True)
-    # ImageMagick : modules et configuration
-    for src in glob.glob("/usr/lib/x86_64-linux-gnu/ImageMagick-6*"):
-        shutil.copytree(src, os.path.join(u, "lib", os.path.basename(src)), dirs_exist_ok=True)
-    for src in ("/etc/ImageMagick-6", "/usr/share/ImageMagick-6"):
-        if os.path.isdir(src): shutil.copytree(src, os.path.join(u, "share", os.path.basename(src)), dirs_exist_ok=True)
+    # ImageMagick 7, compilé à part : programme, noms habituels (convert, identify), bibliothèques, configuration et règles
+    shutil.copy2(os.path.join(IMAGEMAGICK, "bin", "magick"), os.path.join(u, "bin", "magick"))
+    for n in ("convert", "identify"): os.symlink("magick", os.path.join(u, "bin", n))
+    for f in glob.glob(os.path.join(IMAGEMAGICK, "lib", "libMagick*.so.*")):
+        if os.path.islink(f): shutil.copy2(os.path.realpath(f), os.path.join(u, "lib", os.path.basename(f)))
+    im = os.path.join(u, "share", "ImageMagick-7")
+    for src in ("etc", "share"):
+        shutil.copytree(os.path.join(IMAGEMAGICK, src, "ImageMagick-7"), im, dirs_exist_ok=True)
+    shutil.copy2(os.path.join(SRC, "imagemagick-policy.xml"), os.path.join(im, "policy.xml"))
     # LibreOffice (Writer + Draw)
     if AVEC_LIBREOFFICE and os.path.isdir("/usr/lib/libreoffice"):
         shutil.copytree("/usr/lib/libreoffice", os.path.join(u, "lib", "libreoffice"), symlinks=True)

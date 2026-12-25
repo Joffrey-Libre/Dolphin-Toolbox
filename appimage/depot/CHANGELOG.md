@@ -2,16 +2,35 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.1.49
+
+- Sécurité : ImageMagick mis à jour.
+- « Nettoyer et rogner » : les dessins et mots collés au bord ne sont plus effacés, aperçu plus clair.
+- Photos : la netteté des documents n'est plus cochée d'office.
+- « Ordre final » à gauche ou à droite, au choix.
+- Visionneuse : redressement plus rapide.
+- Fenêtres adaptées aux petits écrans, avec réduire et agrandir partout.
+- « À propos » indique le format utilisé (AppImage, .deb ou .rpm).
+- Bouton ♥ pour soutenir le projet.
+- Security: ImageMagick updated.
+- “Clean and trim”: drawings and words touching the edge are no longer erased, clearer preview.
+- Photos: document sharpness is no longer ticked by default.
+- “Final order” on the left or on the right, as you prefer.
+- Viewer: faster straightening.
+- Windows adapt to small screens, with minimise and maximise everywhere.
+- “About” shows the format in use (AppImage, .deb or .rpm).
+- ♥ button to support the project.
+
 ## 0.1.46
 
 - Enregistrement : les signets et les liens internes du PDF sont conservés.
 - Très longs documents : ouverture bien plus rapide (testée avec 10 000 pages).
-- Gomme rectangle : plus de voile gris, et filigranes de couleur mieux effacés.
+- Gomme rectangle : plus de voile gris, et couleurs mieux effacées.
 - Netteté : bandeaux gris des tableaux et petits logos en couleur conservés, plus de halo autour des titres.
 - Bandes du scan : les cadres à plus de 1 cm du bord sont conservés.
 - Saving: the PDF's bookmarks and internal links are kept.
 - Very long documents: much faster opening (tested with 10,000 pages).
-- Rectangle eraser: no more grey haze, and coloured watermarks erased more cleanly.
+- Rectangle eraser: no more grey haze, and colours erased more cleanly.
 - Sharpness: grey table header rows and small colour logos are kept, no more halo around titles.
 - Scan bands: frames more than 1 cm from the edge are kept.
 

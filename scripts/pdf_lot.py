@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressDialog,
     QPushButton, QRadioButton, QVBoxLayout
 )
-from pdf_annot import coloured_paper, params_are_default, render_pipeline, straighten_args
+from pdf_annot import params_are_default, redresser, render_pipeline
 from pdf_dialogs import CleanTrimDialog
 from pdf_fixtext import erase_blended, erase_cloned, pdf_scan_pages
 from pdf_render import pdf_page_dpi
@@ -882,30 +882,17 @@ class LotMixin:
                         straight_log(head + f" -> PAS DE REDRESSEMENT : angle {angle}° sous le seuil de 0,3°")
                         continue                # pas assez de texte, ou déjà droite : on n'y touche pas
                     straight_log(head + f" -> redressement de {angle}°")
-                    in_path = os.path.join(work_dir, f"sk-in-{seq}-{eid}.png")
                     out_path = os.path.join(work_dir, f"straight-{seq}-{eid}.png")
-                    img.save(in_path, "PNG")
-                    res = subprocess.run(["convert", in_path] + straighten_args(img.width(), img.height(), angle,
-                                                                                coloured_paper(img)) + [out_path],
-                                         capture_output=True, timeout=180)
-                    try:
-                        os.remove(in_path)
-                    except OSError:
-                        pass
-                    if res.returncode == 0 and os.path.isfile(out_path):
-                        chk = QImage(out_path)
-                        if not chk.isNull():
-                            trimmed, cut = trim_edge_dashes(chk)        # tirets sombres ramenés au bord par la rotation
-                            if any(cut.values()) and trimmed.save(out_path, "PNG"):
-                                straight_log(f"page {eid} : tirets sombres retirés au bord {cut}")
-                                chk = trimmed
-                        after = detect_skew(chk) if not chk.isNull() else None
+                    chk, cut = trim_edge_dashes(redresser(img, angle))      # tirets sombres ramenés au bord par la rotation
+                    if any(cut.values()):
+                        straight_log(f"page {eid} : tirets sombres retirés au bord {cut}")
+                    if chk.save(out_path, "PNG"):
+                        after = detect_skew(chk)
                         straight_log(f"page {eid} : redressée de {angle}° -> image {chk.width()}x{chk.height()}, "
                                      f"angle restant mesuré {after} ({time.time() - t0:.1f} s en tout)")
                         out_q.put((eid, src, rot, out_path, angle))
                     else:
-                        straight_log(f"page {eid} : ÉCHEC d'ImageMagick (code {res.returncode}) "
-                                     f"{(res.stderr or b'')[:200]!r}")
+                        straight_log(f"page {eid} : ÉCHEC, image redressée non enregistrée")
                 except Exception as exc:        # noqa: BLE001 - une page qui échoue ne gêne pas les autres
                     straight_log(f"page {eid} : ERREUR {type(exc).__name__} : {exc}")
             out_q.put(None)

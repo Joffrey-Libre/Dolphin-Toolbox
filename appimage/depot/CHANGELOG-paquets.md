@@ -3,6 +3,11 @@
 Changements propres aux paquets (installation, fiche des logithèques, raccourcis). Les changements de l'éditeur lui-même
 sont dans CHANGELOG.md. / Package-specific changes; editor changes are in CHANGELOG.md.
 
+## 0.1.49
+
+- Icône visible dans le menu dès l'installation (Cinnamon).
+- Icon visible in the menu right after installation (Cinnamon).
+
 ## 0.1.40
 
 - Au premier lancement, l'éditeur propose un raccourci sur le bureau (ou dans les favoris sous GNOME), sauf s'il existe déjà.

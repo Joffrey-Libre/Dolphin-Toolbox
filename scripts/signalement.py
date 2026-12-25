@@ -240,8 +240,9 @@ def _dernier_journal_installeur():
 
 def version_application():
     try:
+        import miseajour
         import pdf_ui
-        return pdf_ui.APP_VERSION
+        return " · ".join(filter(None, (pdf_ui.APP_VERSION, miseajour.format_installe())))
     except Exception:                                         # noqa: BLE001
         return "?"
 
@@ -693,10 +694,10 @@ def creer_fenetre(parent=None, contexte="", description_initiale=""):
             self.dernier_zip = ""
             lay = W.QVBoxLayout(self)
             lay.setSpacing(8)
-            intro = W.QLabel("Ce rapport contient les informations techniques nécessaires pour comprendre le problème : "
-                             "sans elles, il ne pourra pas être corrigé. Rien n'est envoyé automatiquement et jamais le contenu "
-                             "de vos documents : décrivez le problème, vérifiez ci-dessous ce qui sera joint, puis envoyez "
-                             "le message avec votre messagerie.")
+            intro = W.QLabel("Ce rapport contient les informations techniques nécessaires pour comprendre et corriger le problème. "
+                             "Rien n'est envoyé automatiquement, et le contenu de vos documents n'est jamais transmis. "
+                             "Décrivez le problème, vérifiez ci-dessous ce qui sera joint, puis envoyez le message avec votre "
+                             "messagerie.")
             intro.setWordWrap(True)
             lay.addWidget(intro)
             lay.addWidget(W.QLabel("<b>Décrivez le problème</b>"))
@@ -720,7 +721,7 @@ def creer_fenetre(parent=None, contexte="", description_initiale=""):
                 it = W.QListWidgetItem(_t(titre))
                 it.setData(Qt.ItemDataRole.UserRole, cle)
                 self.liste.addItem(it)
-            info_bulle(self.liste, "Tout ce qui sera joint au rapport. Les noms de vos dossiers et fichiers sont masqués. Rien d'autre n'est collecté : jamais le contenu de vos documents.")
+            info_bulle(self.liste, "Tout ce qui sera joint au rapport. Les noms de vos dossiers et fichiers sont masqués, et le contenu de vos documents n'est jamais transmis.")
             self.apercu = W.QPlainTextEdit()
             self.apercu.setReadOnly(True)
             self.apercu.setLineWrapMode(W.QPlainTextEdit.LineWrapMode.NoWrap)

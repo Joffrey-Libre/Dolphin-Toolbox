@@ -104,7 +104,7 @@
  "Appliquer à toutes les pages",
  "Page {} / {}",
  "Redresser la page",
- "<b>Redresser une page scannée de travers.</b><br>Règle l'angle jusqu'à ce que les lignes de texte suivent la grille, ou laissez la détection le faire. Un angle positif tourne la page dans le sens des aiguilles d'une montre.",
+ "<b>Redresser une page scannée de travers.</b><br>Réglez l'angle jusqu'à ce que les lignes de texte suivent la grille, ou laissez la détection le faire. Un angle positif tourne la page dans le sens des aiguilles d'une montre.",
  "Remettre à 0",
  "Détecter l'inclinaison",
  "Mesure de l'inclinaison...",

@@ -250,6 +250,9 @@ class Wizard(QDialog):
         dbg("page %d" % n)
         self.page = n
         self.stack.setCurrentIndex(n)
+        if n == 6:                                # « Soutenir le projet » : vu ici, l'éditeur ne le remontre pas à son ouverture
+            import dons
+            dons._noter("vu")
         t = self.t
         steps = STEPS_UNINSTALL if self.mode == "uninstall" else STEPS_INSTALL
         pos = (SIDE_UNINSTALL if self.mode == "uninstall" else SIDE_INSTALL)[n]
@@ -685,25 +688,13 @@ class Wizard(QDialog):
 
     def page_support(self):
         """Page facultative avant le résumé : présente la possibilité de soutenir le projet, sans insister."""
-        import projet
-        from PyQt6.QtGui import QDesktopServices
-        from PyQt6.QtCore import QUrl
+        import dons
         w = QWidget()
         l = QVBoxLayout(w)
         l.setContentsMargins(0, 0, 0, 0)
-        l.addWidget(self.hero("heart", "Soutenir le projet (facultatif)",
+        l.addWidget(self.hero("heart", "Soutenir le projet",
                               "Cette boîte à outils est libre et gratuite, et toutes ses fonctions le restent."))
-        txt = QLabel("Ce projet représente de nombreuses heures de travail, réalisées sur mon temps libre. Si la boîte à outils vous est utile et que vous le souhaitez, vous pouvez soutenir son auteur. "
-                     "C'est entièrement facultatif : un simple merci, un signalement de problème ou une suggestion aident tout autant.<br><br>"
-                     "Vous pouvez aussi le faire plus tard, depuis le bouton « À propos » de l'éditeur de PDF.")
-        txt.setWordWrap(True)
-        txt.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        l.addWidget(txt)
-        for nom, url in projet.liens_dons():
-            b = QPushButton(nom)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _c=False, u=url: QDesktopServices.openUrl(QUrl(u)))
-            l.addWidget(b)
+        l.addWidget(dons.contenu())
         l.addStretch()
         return w
 

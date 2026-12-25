@@ -119,8 +119,8 @@ class ReviewDialog(QDialog):
 
     def __init__(self, parent, pages, single=True):
         super().__init__(parent)
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.setWindowTitle("Relecture de l'OCR par l'IA")
         self.setMinimumSize(1000, 640)
         self.pages = pages
@@ -445,8 +445,8 @@ class TranslateDialog(QDialog):
 
     def __init__(self, parent, paragraphs, source, client, runner, default_target, base_name, folder):
         super().__init__(parent)
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.setWindowTitle("Traduction par l'IA")
         self.setMinimumSize(1000, 620)
         self.paragraphs = paragraphs
@@ -684,8 +684,8 @@ class SummaryDialog(QDialog):
     def __init__(self, parent, pages, doc_type, length, client, runner, base_name, folder, goto=None, total=None,
                  rubriques=None):
         super().__init__(parent)
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.setWindowTitle("Résumé du document")
         self.rubriques = list(rubriques or [])
         self.pages, self.doc_type, self.length = pages, doc_type, length

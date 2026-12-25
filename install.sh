@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.237
+# VERSION 0.13.241
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -120,13 +120,22 @@ find_qdbus() {
     done
 }
 
+# Options de curl pour la mise à jour : HTTPS seulement (redirections comprises), 300 Mo au plus.
+CURL_MAJ=(-fsSL --proto '=https' --max-filesize 314572800)
+
+# Vrai si l'adresse finale (après redirections) est un serveur de GitHub ; la liste est celle de miseajour.py.
+adresse_github() {
+    python3 -c "import sys; sys.path.insert(0, sys.argv[1]); import miseajour; sys.exit(not miseajour._adresse_permise(sys.argv[2]))" \
+        "$SCRIPT_DIR/scripts" "$1" 2>/dev/null
+}
+
 # Téléchargement de la mise à jour avec une barre de progression (kdialog, bouton Annuler). Pas de durée maximale fixe :
 # curl abandonne seulement si le débit reste sous 1 Ko/s pendant une minute (connexion coupée ou bloquée).
 # $1 = adresse, $2 = fichier de destination. Code de retour : 0 = fichier complet, 2 = annulé, autre = échec.
 telecharger_avec_progression() {
     local url="$1" dest="$2" total ref service chemin pid taille pct rc modele texte
-    total=$(curl -fsSIL --max-time 20 "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="content-length:"{n=$2} END{print n+0}')
-    curl -fsSL --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$url" -o "$dest" 2>/dev/null &
+    total=$(curl -I "${CURL_MAJ[@]}" --max-time 20 "$url" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="content-length:"{n=$2} END{print n+0}')
+    curl "${CURL_MAJ[@]}" --connect-timeout 20 --speed-limit 1024 --speed-time 60 -w '%{url_effective}' "$url" -o "$dest" >"$dest.adresse" 2>/dev/null &
     pid=$!
     find_qdbus
     ref=""
@@ -181,9 +190,10 @@ if [ "${1:-}" = "--mise-a-jour" ]; then
             rm -rf "$_tmp"
             exit 0
         fi
-        if [ "$_rc" = 0 ]; then
+        if [ "$_rc" = 0 ] && adresse_github "$(cat "$_tmp/maj.zip.adresse" 2>/dev/null)"; then
             _attendu=""
-            if curl -fsSL --max-time 30 "$_base/$_nomzip.sha256" -o "$_tmp/maj.sha256" 2>/dev/null; then
+            if _adr=$(curl "${CURL_MAJ[@]}" --max-time 30 -w '%{url_effective}' "$_base/$_nomzip.sha256" -o "$_tmp/maj.sha256" 2>/dev/null) \
+                && adresse_github "$_adr"; then
                 _attendu=$(awk 'NR==1{print $1}' "$_tmp/maj.sha256" | tr 'A-F' 'a-f')
             fi
             case "$_attendu" in
@@ -207,7 +217,7 @@ if [ "${1:-}" = "--mise-a-jour" ]; then
         fi
     fi
     if [ -s "$_tmp/maj.zip" ] \
-        && python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$_tmp/maj.zip" "$_tmp/x" 2>/dev/null \
+        && python3 "$SCRIPT_DIR/scripts/archive_sure.py" "$_tmp/maj.zip" "$_tmp/x" \
         && _nouveau=$(find "$_tmp/x" -maxdepth 2 -name install.sh | head -n1) && [ -n "$_nouveau" ]; then
         chmod +x "$_nouveau"
         DOLPHIN_MAJ_SIMPLE=1 bash "$_nouveau"; _rc=$?
@@ -925,6 +935,7 @@ install_dolphin_convert() {
     cp "$SCRIPT_DIR/scripts/pdf_render.py" "$INSTALL_HOME/scripts/dolphin/pdf_render.py"
     cp "$SCRIPT_DIR/scripts/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py"
     cp "$SCRIPT_DIR/scripts/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py"
+    cp "$SCRIPT_DIR/scripts/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py"
     cp "$SCRIPT_DIR/scripts/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py"
     cp "$SCRIPT_DIR/scripts/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py"
     cp "$SCRIPT_DIR/scripts/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py"
@@ -939,6 +950,7 @@ install_dolphin_convert() {
     cp "$SCRIPT_DIR/scripts/projet.py" "$INSTALL_HOME/scripts/dolphin/projet.py"
     cp "$SCRIPT_DIR/scripts/signalement.py" "$INSTALL_HOME/scripts/dolphin/signalement.py"
     cp "$SCRIPT_DIR/scripts/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.py"
+    cp "$SCRIPT_DIR/scripts/dons.py" "$INSTALL_HOME/scripts/dolphin/dons.py"
     cp "$SCRIPT_DIR/scripts/nouveautes.png" "$SCRIPT_DIR/scripts/nouveautes_en.png" "$INSTALL_HOME/scripts/dolphin/"
     cp "$SCRIPT_DIR/scripts/miseajour.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
     cp "$SCRIPT_DIR/scripts/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
@@ -1802,6 +1814,7 @@ install_pdf_page_picker() {
     cp "$SCRIPT_DIR/scripts/pdf_render.py" "$INSTALL_HOME/scripts/dolphin/pdf_render.py"
     cp "$SCRIPT_DIR/scripts/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py"
     cp "$SCRIPT_DIR/scripts/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py"
+    cp "$SCRIPT_DIR/scripts/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py"
     cp "$SCRIPT_DIR/scripts/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py"
     cp "$SCRIPT_DIR/scripts/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py"
     cp "$SCRIPT_DIR/scripts/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py"
@@ -1816,6 +1829,7 @@ install_pdf_page_picker() {
     cp "$SCRIPT_DIR/scripts/projet.py" "$INSTALL_HOME/scripts/dolphin/projet.py"
     cp "$SCRIPT_DIR/scripts/signalement.py" "$INSTALL_HOME/scripts/dolphin/signalement.py"
     cp "$SCRIPT_DIR/scripts/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.py"
+    cp "$SCRIPT_DIR/scripts/dons.py" "$INSTALL_HOME/scripts/dolphin/dons.py"
     cp "$SCRIPT_DIR/scripts/nouveautes.png" "$SCRIPT_DIR/scripts/nouveautes_en.png" "$INSTALL_HOME/scripts/dolphin/"
     cp "$SCRIPT_DIR/scripts/miseajour.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
     cp "$SCRIPT_DIR/scripts/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/ocr_langues.py"
@@ -1919,8 +1933,8 @@ install_cups_pdf() {
         slog "ancienne imprimante '$PRINTER_OLD_NAME' supprimée (remplacée par '$PRINTER_NAME')"
     fi
     # Sans modèle (PPD), CUPS crée une file « brute » : le document n'est pas
-    # préparé avant Ghostscript et certains programmes (Master PDF Editor,
-    # LibreOffice...) donnent une page blanche. On donne donc le modèle fourni
+    # préparé avant Ghostscript et certains programmes (dont LibreOffice)
+    # donnent une page blanche. On donne donc le modèle fourni
     # par le paquet cups-pdf ; on cherche son nom exact, qui varie selon la distribution.
     # lpinfo est rangé dans /usr/sbin, absent du PATH d'un utilisateur ordinaire sous Debian/Ubuntu
     # (constaté en test Debian 13) : sans ce détour, aucun modèle n'était trouvé.
@@ -2737,7 +2751,7 @@ uninstall_pdf_page_picker() {
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_finish.py"   # utilisé seulement par l'éditeur
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ai.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ai_review.py"
-    rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ui.py" "$INSTALL_HOME/scripts/dolphin/pdf_render.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_dialogs.py"
+    rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ui.py" "$INSTALL_HOME/scripts/dolphin/pdf_render.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_dialogs.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_viewer.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_scan_ui.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_calib_ui.py"
@@ -2746,7 +2760,7 @@ uninstall_pdf_page_picker() {
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_import.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_accounts.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/projet.py" "$INSTALL_HOME/scripts/dolphin/signalement.py" "$INSTALL_HOME/scripts/dolphin/miseajour.py"
-    rm -f "$INSTALL_HOME/scripts/dolphin/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.png" "$INSTALL_HOME/scripts/dolphin/nouveautes_en.png"
+    rm -f "$INSTALL_HOME/scripts/dolphin/dons.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.py" "$INSTALL_HOME/scripts/dolphin/nouveautes.png" "$INSTALL_HOME/scripts/dolphin/nouveautes_en.png"
     rm -f "$INSTALL_HOME/scripts/dolphin/ocr_langues.py" "$INSTALL_HOME/scripts/dolphin/office.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_viewer_ia.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_texte.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_gomme.py" "$INSTALL_HOME/scripts/dolphin/pdf_lot.py" "$INSTALL_HOME/scripts/dolphin/pdf_envoi.py" "$INSTALL_HOME/scripts/dolphin/pdf_ordre.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_print.py"

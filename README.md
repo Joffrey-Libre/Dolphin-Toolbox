@@ -304,6 +304,10 @@ killall dolphin
 
 Projet conçu, dirigé et testé en conditions réelles par **Joffrey** — l'idée, les fonctionnalités, les choix, et l'ensemble des tests (sur ses propres machines Fedora) sont son travail. Le code a été écrit avec l'assistance de **Claude** (Anthropic).
 
+## ✅ Versions officielles
+
+Les versions officielles de la Boîte à outils Dolphin sont publiées uniquement sur cette page. Le logiciel est libre : vous pouvez le modifier et le partager selon la licence GPL 3. Si vous diffusez une version modifiée, merci d'indiquer clairement qu'elle n'est pas officielle et de citer le projet d'origine.
+
 ## 📄 Licence
 
 Copyright © 2026 Joffrey Debail.

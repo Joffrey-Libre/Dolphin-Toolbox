@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Règles de sécurité de l'ImageMagick embarqué : tout est interdit, sauf les formats dont l'éditeur se sert.
+     ImageMagick reconnaît un fichier à son contenu, pas à son nom : sans cette liste, un fichier piégé d'un format rare
+     pourrait se faire passer pour une photo. -->
+<policymap>
+  <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="path" rights="none" pattern="@*"/>
+  <policy domain="coder" rights="none" pattern="*"/>
+  <policy domain="coder" rights="read | write" pattern="{PNG,PNG8,PNG24,PNG32,PNG48,PNG64,PNG00,JPEG,JPG,PJPEG,TIFF,TIFF64,TIF,BMP,BMP2,BMP3,GIF,GIF87,WEBP,PNM,PPM,PGM,PBM,PAM}"/>
+  <policy domain="coder" rights="write" pattern="{PDF,INFO,NULL}"/>
+  <policy domain="resource" name="memory" value="2GiB"/>
+  <policy domain="resource" name="map" value="4GiB"/>
+  <policy domain="resource" name="disk" value="8GiB"/>
+  <policy domain="resource" name="list-length" value="4096"/>
+</policymap>

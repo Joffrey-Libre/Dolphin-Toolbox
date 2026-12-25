@@ -304,6 +304,10 @@ killall dolphin
 
 Project designed, directed, and tested under real conditions by **Joffrey** — the idea, the features, the decisions, and all the testing (on his own Fedora machines) are his work. The code was written with the assistance of **Claude** (Anthropic).
 
+## ✅ Official versions
+
+The official versions of the Dolphin Toolbox are published only on this page. The software is free: you may modify and share it under the GPL 3 license. If you distribute a modified version, please state clearly that it is not official and credit the original project.
+
 ## 📄 License
 
 Copyright © 2026 Joffrey Debail.

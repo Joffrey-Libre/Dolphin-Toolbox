@@ -2,16 +2,33 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.13.241
+
+- Sécurité : mises à jour mieux contrôlées.
+- « Nettoyer et rogner » : les dessins et mots collés au bord ne sont plus effacés, aperçu plus clair.
+- Photos : la netteté des documents n'est plus cochée d'office.
+- « Ordre final » à gauche ou à droite, au choix.
+- Visionneuse : redressement plus rapide.
+- Fenêtres adaptées aux petits écrans, avec réduire et agrandir partout.
+- Bouton ♥ pour soutenir le projet.
+- Security: updates are checked more closely.
+- “Clean and trim”: drawings and words touching the edge are no longer erased, clearer preview.
+- Photos: document sharpness is no longer ticked by default.
+- “Final order” on the left or on the right, as you prefer.
+- Viewer: faster straightening.
+- Windows adapt to small screens, with minimise and maximise everywhere.
+- ♥ button to support the project.
+
 ## 0.13.237
 
 - Enregistrement : les signets et les liens internes du PDF sont conservés.
 - Très longs documents : ouverture bien plus rapide (testée avec 10 000 pages).
-- Gomme rectangle : plus de voile gris, et filigranes de couleur mieux effacés.
+- Gomme rectangle : plus de voile gris, et couleurs mieux effacées.
 - Netteté : bandeaux gris des tableaux et petits logos en couleur conservés, plus de halo autour des titres.
 - Bandes du scan : les cadres à plus de 1 cm du bord sont conservés.
 - Saving: the PDF's bookmarks and internal links are kept.
 - Very long documents: much faster opening (tested with 10,000 pages).
-- Rectangle eraser: no more grey haze, and coloured watermarks erased more cleanly.
+- Rectangle eraser: no more grey haze, and colours erased more cleanly.
 - Sharpness: grey table header rows and small colour logos are kept, no more halo around titles.
 - Scan bands: frames more than 1 cm from the edge are kept.
 
@@ -1610,7 +1627,7 @@ Première version de l'**assistant IA local** (tout reste sur l'ordinateur, rien
 
 ## 0.10.86
 
-- Retrait du filigrane : reconnaît aussi les filigranes posés par **PDF Master Pro** (et les logiciels qui suivent la même convention Adobe : un objet marqué « Watermark » dans les informations de la page). Testé sur un fichier réel : le filigrane en diagonale disparaît, le texte reste intact.
+- Retrait du filigrane : reconnaît aussi les objets déclarés « Watermark » dans les informations de la page (norme PDF).
 
 ## 0.10.85
 
@@ -1909,7 +1926,7 @@ Relecture complète du code, en vue d'une publication.
 - Éditeur PDF avancé : la fenêtre ne se fige plus (« ne répond pas », fond blanc) pendant « Créer le PDF » ou « Enregistrer ». Tout le travail (assemblage, nettoyage, normalisation A4, compression, vérification) se faisait dans le fil de l'interface, qui ne pouvait plus se repeindre ; il tourne maintenant en arrière-plan et une fenêtre « Merci de patienter » indique l'étape en cours.
 
 ## 0.10.24
-- Imprimante virtuelle : la file « Imprimer en PDF (Boîte à outils Dolphin) » était créée sans modèle (PPD). CUPS la traitait alors comme une imprimante « brute » et certains programmes (Master PDF Editor, LibreOffice) produisaient un PDF d'une page blanche, en pouvant écraser le fichier d'origine. L'installeur donne maintenant le modèle fourni par cups-pdf (`CUPS-PDF_noopt.ppd`) ; une réinstallation répare une file déjà créée sans modèle.
+- Imprimante virtuelle : la file « Imprimer en PDF (Boîte à outils Dolphin) » était créée sans modèle (PPD). CUPS la traitait alors comme une imprimante « brute » et certains programmes (dont LibreOffice) produisaient un PDF d'une page blanche, en pouvant écraser le fichier d'origine. L'installeur donne maintenant le modèle fourni par cups-pdf (`CUPS-PDF_noopt.ppd`) ; une réinstallation répare une file déjà créée sans modèle.
 
 ## 0.10.23
 - Convertir en PDF : la notification « Conversion en PDF terminée » s'affichait même quand LibreOffice (ou ImageMagick, WeasyPrint) avait échoué. Elle n'apparaît plus que si le PDF a bien été créé ; sinon un message d'erreur donne le nom du fichier concerné.

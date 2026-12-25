@@ -93,6 +93,28 @@ def save_order_width(value):
         pass
 
 
+ORDER_SIDE_FILE = os.path.expanduser("~/.config/dolphin-scripts/pdf_editor_order_side.txt")
+
+
+def load_order_side():
+    """Côté mémorisé du panneau « Ordre final » : « gauche » ou « droite » (par défaut)."""
+    try:
+        with open(ORDER_SIDE_FILE, encoding="utf-8") as fh:
+            return "gauche" if fh.read().strip() == "gauche" else "droite"
+    except OSError:
+        return "droite"
+
+
+def save_order_side(cote):
+    """Mémorise le côté du panneau « Ordre final »."""
+    try:
+        os.makedirs(os.path.dirname(ORDER_SIDE_FILE), exist_ok=True)
+        with open(ORDER_SIDE_FILE, "w", encoding="utf-8") as fh:
+            fh.write(cote + "\n")
+    except OSError:
+        pass
+
+
 def load_thumb_width():
     """Taille mémorisée des miniatures de la grille."""
     try:

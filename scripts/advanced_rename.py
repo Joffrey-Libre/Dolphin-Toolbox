@@ -494,8 +494,8 @@ class OperationConfigDialog(QDialog):
 class RenameWindow(QDialog):
     def __init__(self, filepaths):
         super().__init__()
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.original_paths = filepaths
         self.operations = []
         self.setWindowTitle("Renommage avancé")

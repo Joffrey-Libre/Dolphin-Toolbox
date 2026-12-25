@@ -105,8 +105,10 @@ def fenetre(parent=None):
 
 
 def au_demarrage(utilise_avant, parent=None):
-    """Montre l'annonce une seule fois (puis la note comme vue, quelle que soit la façon de fermer la fenêtre)."""
+    """Montre l'annonce une seule fois (puis la note comme vue, quelle que soit la façon de fermer la fenêtre). Renvoie
+    True si elle a été montrée."""
     if not a_montrer(utilise_avant):
-        return
+        return False
     noter_vue()
     fenetre(parent).exec()
+    return True

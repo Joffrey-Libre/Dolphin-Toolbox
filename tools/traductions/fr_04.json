@@ -36,7 +36,7 @@
  "« Annuler » de la visionneuse revient en arrière.",
  "<b>Aperçu de la page</b>",
  "<b>Aperçu de la première page</b>",
- "Taille de la page : {} × {} px  →  {} × {} px. Sur l'aperçu « Après », les bandes grises montrent ce qui est coupé.",
+ "Taille de la page : {} × {} px  →  {} × {} px. Sur l'aperçu « Avant », la partie coupée est en rouge.",
  "Transparence du papier :",
  "Couleur du fond :",
  "Page {}",
@@ -116,5 +116,6 @@
  "Rétablit l'action annulée (Ctrl+Maj+Z)",
  "Taille du texte et des croix que vous ajoutez, largeur d'une signature (change aussi l'élément sélectionné).",
  "Curseur de taille : agrandit ou réduit en direct l'élément sélectionné (la croix ou le texte que vous venez de poser), sans le déplacer.",
- "Qui remplit ce formulaire : ses informations servent au clic droit « Insérer depuis le profil » et à « Préremplir »."
+ "Qui remplit ce formulaire : ses informations servent au clic droit « Insérer depuis le profil » et à « Préremplir ».",
+ "Curseur grisé : cette page n'a pas de bande de scanner à rogner. Pour couper quand même les bords, cochez « Couper une marge fixe »."
 ]

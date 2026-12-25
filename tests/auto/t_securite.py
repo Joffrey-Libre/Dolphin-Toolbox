@@ -27,11 +27,12 @@ bin_ = d + "/bin"; os.makedirs(bin_)
 srv = d + "/srv"; os.makedirs(srv)
 open(bin_ + "/kdialog", "w").write('#!/bin/sh\necho "KDIALOG $*" >> "$TESTLOG"\nexit 0\n'); os.chmod(bin_ + "/kdialog", 0o755)
 open(bin_ + "/curl", "w").write('''#!/bin/bash
-out=""; url=""
-while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+out=""; url=""; fin=""
+while [ $# -gt 0 ]; do case "$1" in -w) fin=1; shift 2;; -o) out="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
 echo "CURL $url" >> "$TESTLOG"
 f="$SRV/$(echo "$url" | sed 's#^https://##; s#/#_#g')"
 [ -f "$f" ] || exit 22
+[ -n "$fin" ] && printf %s "$url"
 cp "$f" "$out"
 ''')
 os.chmod(bin_ + "/curl", 0o755)

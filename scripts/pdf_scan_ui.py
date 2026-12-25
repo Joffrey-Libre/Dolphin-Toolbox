@@ -60,7 +60,7 @@ import projet                # Boîte à outils ou éditeur seul (AppImage) : te
 # --- parties de l'éditeur déplacées dans des modules (code inchangé) ---
 from pdf_ui import set_tooltip, pump_events, ask_text, bg_call
 from pdf_scanclean import (
-    SCAN_CANCEL_GRACE_MS, quit_loop_if_start_fails, load_preferred_scan_device, save_preferred_scan_device,
+    SCANIMAGE, SCAN_CANCEL_GRACE_MS, quit_loop_if_start_fails, load_preferred_scan_device, save_preferred_scan_device,
     parse_scanner_devices, page_is_blank
 )
 from pdf_annot import params_are_default
@@ -101,8 +101,8 @@ class ScanMixin:
         progress.setWindowModality(Qt.WindowModality.NonModal)
         progress.setMinimumDuration(0)
         process = QProcess(self)
-        process.setProgram("scanimage")
-        process.setArguments(args_extra)
+        process.setProgram(SCANIMAGE[0])
+        process.setArguments(SCANIMAGE[1:] + args_extra)
         # Le signal 'canceled' de QProgressDialog n'est pas toujours fiable : on le branche directement
         # et on interroge wasCanceled() une fois la boucle terminée.
         # On demande d'abord poliment à scanimage de s'arrêter (SIGTERM) : il dit alors au scanner d'annuler le
@@ -113,6 +113,7 @@ class ScanMixin:
             for b in progress.findChildren(QPushButton):
                 b.setEnabled(False)          # (pas de setCancelButton(None) : on est dans le clic de ce bouton)
             progress.show()                  # cancel() l'a cachée : on la remontre le temps que le scanner s'arrête
+            process.write(b"stop\n")         # lu par le programme de Windows, où terminate() n'arrête rien sans fenêtre
             process.terminate()
             QTimer.singleShot(SCAN_CANCEL_GRACE_MS, lambda: process.kill()
                               if process.state() != QProcess.ProcessState.NotRunning else None)
@@ -598,8 +599,8 @@ class ScanMixin:
         progress.show()
         QApplication.processEvents()
         process = QProcess(self)
-        process.setProgram("scanimage")
-        process.setArguments(["-L"])
+        process.setProgram(SCANIMAGE[0])
+        process.setArguments(SCANIMAGE[1:] + ["-L"])
         loop = QEventLoop()
         process.finished.connect(loop.quit)
         quit_loop_if_start_fails(process, loop)

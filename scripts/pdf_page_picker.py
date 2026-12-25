@@ -33,6 +33,7 @@ Plan (le code est réparti en modules du même dossier ; ce fichier en réimport
   pdf_fixtext.py   « Corriger le texte » : mots, polices et couleurs lus dans le PDF ou par OCR, choix et
                    installation de polices, fenêtre de correction
   pdf_render.py    rendu des pages (pdftoppm, ghostscript, PyMuPDF, pdfimages), résolution
+  pdf_photo.py     reconnaître une photo (la netteté des documents n'y est pas cochée d'office)
   pdf_scanclean.py scanner, nettoyage des scans (plis, bords), détection du contenu, du sens et de l'inclinaison
   pdf_grid.py      cartes de la grille (PageCard) et liste « Ordre final » (OrderListWidget)
   pdf_annot.py     filtres d'image (ImageMagick), annotations (dessin), signatures enregistrées
@@ -103,6 +104,7 @@ except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
     print(__import__("projet").CONSEIL_PYQT, file=sys.stderr)
     sys.exit(2)
+import dons
 import nouveautes
 import projet                # Boîte à outils ou éditeur seul (AppImage) : textes propres à chacun
 
@@ -121,8 +123,8 @@ from pdf_scanclean import (
 )
 from pdf_grid import (
     LONG_DOCUMENT, GrilleCartes,
-    THUMB_W_MIN, THUMB_W_MAX, THUMB_W_DEFAULT, CARD_PAD, GRID_SPACING, ORDER_W_MIN, ORDER_W_MAX, load_order_width,
-    save_order_width, load_thumb_width, save_thumb_width, GridRubberBand, PageCard, OrderListWidget
+    THUMB_W_MIN, THUMB_W_MAX, THUMB_W_DEFAULT, CARD_PAD, GRID_SPACING, ORDER_W_MIN, ORDER_W_MAX, load_order_side, load_order_width,
+    save_order_side, save_order_width, load_thumb_width, save_thumb_width, GridRubberBand, PageCard, OrderListWidget
 )
 from pdf_canvas import _BlockInput, install_dialog_guard
 from pdf_viewer import PageViewer
@@ -131,7 +133,7 @@ from pdf_calib_ui import CalibrationMixin
 from pdf_print_ui import PrintMixin
 from pdf_create import CreateMixin
 from pdf_import import ImportMixin
-from pdf_dialogs import AboutDialog, soutenir_projet, proposer_mise_a_jour
+from pdf_dialogs import AboutDialog, proposer_mise_a_jour
 
 
 
@@ -209,8 +211,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
     def __init__(self, pdf_path, initial_files=None):
         """pdf_path : PDF à ouvrir (None = document vide) ; initial_files : fichiers à assembler."""
         super().__init__()
-        # Réduire / agrandir aussi hors de KDE (Cinnamon, GNOME… n'ajoutent ces boutons qu'aux fenêtres qui les demandent)
-        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)
+        # Vraie fenêtre et non « boîte de dialogue » : Cinnamon et GNOME n'y mettent sinon que la croix (ni réduire, ni agrandir)
+        self.setWindowFlags(Qt.WindowType.Window)
         self.setAcceptDrops(True)      # on peut déposer des fichiers (Dolphin…) dans la fenêtre : ils sont importés
         self.pdf_path = pdf_path
         self._relais = []              # fenêtres du démarrage gardées ouvertes (voir _relayer)
@@ -262,8 +264,11 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.repaired_cache = {}    # évite de réparer le même PDF source plusieurs fois
         self.repair_diagnostics = []  # pour pouvoir dire précisément ce qui s'est passé
         self.setWindowTitle(f"Éditeur de PDF avancé · version {APP_VERSION}")
-        self.setMinimumSize(1180, 760)
-        self.resize(1500, 880)
+        # jamais plus grande que la place libre à l'écran (petit écran, machine virtuelle, affichage agrandi)
+        zone = self.screen().availableGeometry()
+        libre = zone.size() - QSize(16, 48)              # bords et barre de titre
+        self.setMinimumSize(QSize(1180, 760).boundedTo(libre))
+        self.resize(QSize(1500, 880).boundedTo(libre))
         self.grid_scroll = None
         self._avance_grille = None   # très long document : fait avancer la barre pendant la pose des vignettes
         self.original_entries = {}   # état d'origine de chaque page retouchée (pour « Original »)
@@ -532,13 +537,12 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         area.setStyleSheet("QScrollArea#toolbarScroll { background: transparent; border: none; }"
                            "QScrollArea#toolbarScroll > QWidget { background: transparent; }")
-        base_h = toolbar.sizeHint().height()
-
         def adjust(*_):
             bar = area.horizontalScrollBar()
-            area.setFixedHeight(base_h + (bar.sizeHint().height() + 2 if bar.maximum() > 0 else 0))
+            area.setFixedHeight(toolbar.sizeHint().height() + (bar.sizeHint().height() + 2 if bar.maximum() > 0 else 0))
         area.horizontalScrollBar().rangeChanged.connect(adjust)
         adjust()
+        QTimer.singleShot(0, adjust)          # une fois le style appliqué : les cases et boutons sont alors un peu plus hauts
         return area
 
     def build_ui(self):
@@ -925,6 +929,10 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         grid_container.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         grid_container.customContextMenuRequested.connect(self.grid_menu)
         self.grid_hint = QLabel(
+            "Aucune page pour l'instant.\n\nGlissez des fichiers ici depuis votre gestionnaire de fichiers,\n"
+            "ou copiez-les (ou une capture d'écran) puis Ctrl + V,\n"
+            "ou utilisez « Ajouter des pages » / « Scanner » en haut.\n\n(Clic droit ici : ajouter ou coller des fichiers)"
+            if projet.APPIMAGE else
             "Aucune page pour l'instant.\n\nGlissez des fichiers ici depuis Dolphin,\n"
             "ou copiez-les dans Dolphin (ou une capture d'écran) puis Ctrl + V,\n"
             "ou utilisez « Ajouter des pages » / « Scanner » en haut.\n\n(Clic droit ici : ajouter ou coller des fichiers)", grid_container)
@@ -943,14 +951,21 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         self.main_split.addWidget(left_widget)
 
     def _construire_ordre_final(self, layout, main_row):
-        """Ordre final (colonne de droite) : vignettes ou liste."""
-        # ---- Ordre final (colonne droite) : vignettes ou liste ----
+        """Ordre final (à droite ou à gauche de la grille, au choix) : vignettes ou liste."""
         right_col = QVBoxLayout()
         right_col.setSpacing(6)
+        title_row = QHBoxLayout()
         order_label = QLabel("Ordre final")
-        set_tooltip(order_label, "Vous pouvez élargir ou réduire ce cadre en tirant sur sa bordure gauche.")
+        set_tooltip(order_label, "Vous pouvez élargir ou réduire ce cadre en tirant sur sa bordure.")
         order_label.setObjectName("panelTitle")
-        right_col.addWidget(order_label)
+        title_row.addWidget(order_label, 1)
+        self.order_side_btn = QPushButton()
+        self.order_side_btn.setObjectName("tab")
+        self.order_side_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        set_tooltip(self.order_side_btn, "Place ce cadre de l'autre côté de la grille, selon votre façon de travailler. Votre choix est mémorisé.")
+        self.order_side_btn.clicked.connect(self.switch_order_side)
+        title_row.addWidget(self.order_side_btn)
+        right_col.addLayout(title_row)
         self.order_count_label = QLabel("")
         self.order_count_label.setObjectName("subheader")
         right_col.addWidget(self.order_count_label)
@@ -1010,13 +1025,10 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         move_row.addWidget(remove_btn, stretch=1)
         right_col.addLayout(move_row)
 
-        right_widget = QWidget()
-        right_widget.setLayout(right_col)
-        right_widget.setMinimumWidth(ORDER_W_MIN)
-        self.main_split.addWidget(right_widget)
-        self.main_split.setStretchFactor(0, 1)
-        self.main_split.setStretchFactor(1, 0)
-        self.main_split.setSizes([1400, load_order_width()])
+        self.order_panel = QWidget()
+        self.order_panel.setLayout(right_col)
+        self.order_panel.setMinimumWidth(ORDER_W_MIN)
+        self.place_order_panel(load_order_side())
         self.main_split.splitterMoved.connect(self.on_split_moved)
         main_row.addWidget(self.main_split)
 
@@ -1077,8 +1089,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
                 heart.setObjectName("utilityButton")
                 heart.setFlat(True)
                 heart.setCursor(Qt.CursorShape.PointingHandCursor)
-                heart.setAccessibleName("Soutenir le projet (facultatif)")
-                set_tooltip(heart, "Soutenir le projet (facultatif). Le logiciel reste libre et complet : rien n'est réservé aux donateurs.")
+                heart.setAccessibleName("Soutenir le projet")
+                set_tooltip(heart, "Soutenir le projet. Le logiciel reste libre et complet : rien n'est réservé aux donateurs.")
                 heart.clicked.connect(self.show_support)
                 st.addWidget(heart)
         except ImportError:
@@ -1222,7 +1234,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         proposer_mise_a_jour(self, getattr(self, 'pending_version', ''))
 
     def show_support(self):
-        soutenir_projet(self)
+        dons.soutenir_projet(self)
 
     def show_about(self):
         """Fenêtre « À propos » (F1)."""
@@ -1975,11 +1987,28 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
             erreur_ignoree()
         os._exit(0)
 
+    def place_order_panel(self, cote):
+        """Pose « Ordre final » à gauche ou à droite de la grille, à sa largeur mémorisée."""
+        self.order_side = cote
+        a_gauche = cote == "gauche"
+        self.main_split.insertWidget(0 if a_gauche else self.main_split.count(), self.order_panel)
+        i = self.main_split.indexOf(self.order_panel)
+        self.main_split.setStretchFactor(i, 0)
+        self.main_split.setStretchFactor(1 - i, 1)
+        self.main_split.setSizes([load_order_width(), 1400] if a_gauche else [1400, load_order_width()])
+        self.order_side_btn.setText("À droite ▶" if a_gauche else "◀ À gauche")
+
+    def switch_order_side(self):
+        """Bouton du titre : « Ordre final » passe de l'autre côté de la grille."""
+        self.place_order_panel("droite" if self.order_side == "gauche" else "gauche")
+        save_order_side(self.order_side)
+        QTimer.singleShot(0, self.update_grid_columns)
+
     def on_split_moved(self, _pos, _index):
         """Bordure de « Ordre final » déplacée : largeur mémorisée."""
-        sizes = self.main_split.sizes()
-        if len(sizes) == 2 and sizes[1] > 0:
-            save_order_width(min(ORDER_W_MAX, max(ORDER_W_MIN, sizes[1])))
+        largeur = self.order_panel.width()
+        if largeur > 0:
+            save_order_width(min(ORDER_W_MAX, max(ORDER_W_MIN, largeur)))
         QTimer.singleShot(0, self.update_grid_columns)
 
     def update_subheader(self):
@@ -2224,7 +2253,8 @@ def main():
             log_error(*sys.exc_info())
 
     try:                    # après une mise à jour : « Ce qui change », une seule fois (rien pour une première utilisation)
-        nouveautes.au_demarrage(utilise_avant)
+        if not nouveautes.au_demarrage(utilise_avant):
+            dons.au_demarrage(utilise_avant)          # une seule fenêtre par ouverture
     except Exception:
         log_error(*sys.exc_info())
 
@@ -2250,6 +2280,8 @@ def main():
     # Python (regroupement sous « python3 », icône du premier ouvert).
     app.setDesktopFileName("editeur-pdf-avance")
     icon_path = os.path.expanduser("~/.local/share/icons/pdf-editor-icon.png")
+    if not os.path.isfile(icon_path):
+        icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf-editor-icon.png")
     if os.path.isfile(icon_path):
         app.setWindowIcon(QIcon(icon_path))
 

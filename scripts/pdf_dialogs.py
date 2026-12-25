@@ -47,8 +47,8 @@ try:
         QCheckBox, QListWidget, QListWidgetItem, QFrame, QMessageBox, QFileDialog, QRadioButton, QComboBox,
         QToolButton, QSlider, QColorDialog, QLineEdit, QGroupBox, QSpinBox, QDoubleSpinBox, QTextBrowser
     )
-    from PyQt6.QtCore import Qt, QTimer, QPointF, QRectF, QBuffer, QIODevice, pyqtSignal
-    from PyQt6.QtGui import QPixmap, QTransform, QPainter, QColor, QImage, QPen
+    from PyQt6.QtCore import Qt, QTimer, QPointF, QRect, QRectF, QBuffer, QIODevice, pyqtSignal
+    from PyQt6.QtGui import QPixmap, QTransform, QPainter, QColor, QImage, QPen, QRegion
     from PyQt6.QtGui import QFont, QFontDatabase, QPageSize, QTextDocument
     from PyQt6.QtPrintSupport import QPrinter, QPrintDialog
 except ImportError:
@@ -64,8 +64,9 @@ from pdf_ui import (
 from pdf_fixtext import (
     human_size,
 )
+from pdf_photo import est_photo
 from pdf_scanclean import (
-    clean_image, detect_skew,
+    clean_image, detect_skew, scan_edge_rect,
 )
 from pdf_annot import (
     DEFAULT_PARAMS, render_pipeline, params_are_default, paper_color,
@@ -478,7 +479,8 @@ class CleanTrimDialog(QDialog):
         lab.setWordWrap(True)
         left.addWidget(lab)
         self.cb_sharp = QCheckBox("Netteté : papier blanc, texte net")
-        self.cb_sharp.setChecked(True)
+        photo = est_photo(preview_image)
+        self.cb_sharp.setChecked(not photo)
         self.cmb_color = QCheckBox("Couleurs : choix automatique")
         self.cmb_color.setChecked(True)
         set_tooltip(self.cmb_color,
@@ -509,11 +511,22 @@ class CleanTrimDialog(QDialog):
         self.bite_lab = QLabel("2,0 mm")
         self.bite.valueChanged.connect(lambda v: (self.bite_lab.setText(f"{v / 2:.1f} mm".replace(".", ",")), self.refresh()))
         edges_box = QWidget()
-        el = QHBoxLayout(edges_box)
-        el.setContentsMargins(24, 0, 0, 0)
+        eb = QVBoxLayout(edges_box)
+        eb.setContentsMargins(24, 0, 0, 0)
+        eb.setSpacing(2)
+        el = QHBoxLayout()
         el.addWidget(QLabel("Rogner en plus :"))
         el.addWidget(self.bite, 1)
         el.addWidget(self.bite_lab)
+        eb.addLayout(el)
+        # Une seule page et pas de bande : le curseur est grisé, et la raison est écrite dessous. Avec plusieurs pages, il
+        # reste actif : les autres pages peuvent avoir une bande.
+        self.has_band = not single or scan_edge_rect(preview_image, dpi or 200, 0.0) is not None
+        if not self.has_band:
+            why = QLabel("Curseur grisé : cette page n'a pas de bande de scanner à rogner. Pour couper quand même les bords, "
+                         "cochez « Couper une marge fixe ».")
+            why.setWordWrap(True)
+            eb.addWidget(why)
 
         self.spins = {}
         fixed_box = QWidget()
@@ -531,15 +544,17 @@ class CleanTrimDialog(QDialog):
         fl.addStretch()
 
         for cb, desc, extra in (
-                (self.cb_sharp, "Blanchit le papier (les cases à fond coloré gardent leur teinte en mode couleur) et rend le texte net. La case « Couleurs : choix automatique » "
+                (self.cb_sharp, "Décochée d'office : la page de l'aperçu ressemble à une photo, et la netteté est faite pour les documents (papier blanchi, texte net)."
+                                if photo else
+                                "Blanchit le papier (les cases à fond coloré gardent leur teinte en mode couleur) et rend le texte net. La case « Couleurs : choix automatique » "
                                 "décide seule : une page à logo ou tampon en couleur garde ses couleurs, "
                                 "une lettre en noir et blanc passe en gris. Décochez-la pour tout passer en gris.", color_box),
                 (self.cb_erase, "Repeint en couleur du papier les bandes noires ou grises laissées par le scanner sur les bords. "
-                                "La page garde exactement la même taille. Ne touche jamais au texte. Page de travers : "
-                                "redressez-la d'abord.", None),
+                                "La page garde exactement la même taille. En principe, le texte n'est pas touché : vérifiez "
+                                "l'aperçu. Page de travers : redressez-la d'abord.", None),
                 (self.cb_edges, "Enlève les bandes noires ou grises laissées par le scanner sur les bords, puis "
-                                "rogne un peu plus à l'intérieur : la page devient plus petite. Ne coupe jamais dans le texte. "
-                                "Page de travers : redressez-la d'abord.", edges_box),
+                                "rogne un peu plus à l'intérieur : la page devient plus petite. En principe, le texte n'est pas "
+                                "coupé : vérifiez l'aperçu. Page de travers : redressez-la d'abord.", edges_box),
                 (self.cb_blank, "Supprime le blanc autour du contenu (marge de 6 mm gardée).", None),
                 (self.cb_fixed, "Retire le nombre de millimètres choisi sur chaque bord, quel que soit le contenu.",
                  fixed_box)):
@@ -589,8 +604,6 @@ class CleanTrimDialog(QDialog):
         pv.addLayout(both)
         pv.addStretch()
         root.addLayout(pv)
-        self.pre_before.setPixmap(QPixmap.fromImage(self.small).scaled(
-            220, 310, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         self.refresh()
 
     def options(self):
@@ -604,7 +617,7 @@ class CleanTrimDialog(QDialog):
         if not hasattr(self, "pre_after"):
             return
         o = self.options()
-        self.bite.setEnabled(o["edges"])
+        self.bite.setEnabled(o["edges"] and self.has_band)
         self.cb_erase.setEnabled(not self.cb_edges.isChecked())
         self.cmb_color.setEnabled(o["sharp"])
         self.cb_keep.setEnabled(o["sharp"])
@@ -621,29 +634,29 @@ class CleanTrimDialog(QDialog):
             finally:
                 QApplication.restoreOverrideCursor()
         out, (ox, oy), self._info_erased = self._after_cache[key]
-        # « Après » est dessiné à la MÊME échelle que « Avant » et à sa place exacte dans la page : ce qui est coupé apparaît
-        # comme une bande grise sur les bords (avant, la page réduite était simplement réagrandie pour remplir le cadre,
-        # et on ne voyait pas combien était rogné ni de quel côté).
+        # « Après » montre la page telle qu'elle sera, à la MÊME échelle que « Avant » ; ce qui est coupé est voilé de rouge
+        # sur « Avant ».
         f = min(220 / self.small.width(), 310 / self.small.height())
-        cw, ch = max(1, round(self.small.width() * f)), max(1, round(self.small.height() * f))
-        canvas = QPixmap(cw, ch)
-        canvas.fill(QColor(190, 190, 190))
-        pt = QPainter(canvas)
-        pt.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        pt.drawPixmap(round(ox * f), round(oy * f), QPixmap.fromImage(out).scaled(
-            max(1, round(out.width() * f)), max(1, round(out.height() * f)),
-            Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        fit = lambda im: QPixmap.fromImage(im).scaled(max(1, round(im.width() * f)), max(1, round(im.height() * f)),
+                                                      Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        self.pre_after.setPixmap(fit(out))
+        before = fit(self.small)
+        kept = QRect(round(ox * f), round(oy * f), round(out.width() * f), round(out.height() * f))
+        cut = QRegion(before.rect()).subtracted(QRegion(kept))
+        pt = QPainter(before)
+        pt.setClipRegion(cut)
+        pt.fillRect(before.rect(), QColor(211, 47, 47, 130))
         pt.end()
-        self.pre_after.setPixmap(canvas)
+        self.pre_before.setPixmap(before)
         w0, h0 = round(self.small.width() / self.k), round(self.small.height() / self.k)
         w1, h1 = round(out.width() / self.k), round(out.height() / self.k)
         if (w1, h1) != (w0, h0):
-            self.info.setText(f"Taille de la page : {w0} × {h0} px  →  {w1} × {h1} px. Sur l'aperçu « Après », "
-                              "les bandes grises montrent ce qui est coupé.")
+            self.info.setText(f"Taille de la page : {w0} × {h0} px  →  {w1} × {h1} px. Sur l'aperçu « Avant », "
+                              "la partie coupée est en rouge.")
         elif o["erase"] and not (o["edges"] or o["blank"] or o["fixed"] is not None):
             self.info.setText("Taille de la page inchangée : les bandes du bord ont été repeintes en couleur du papier." if self._info_erased
                               else "Aucune bande détectée sur cette page : rien à effacer.")
-        elif o["edges"] or o["blank"] or o["fixed"] is not None:
+        elif (o["edges"] and self.has_band) or o["blank"] or o["fixed"] is not None:
             self.info.setText("Rien à rogner avec ces choix sur cette page (aucune bande détectée, pas de blanc à "
                               "retirer, ou page sombre).")
         else:
@@ -848,7 +861,7 @@ class StraightenDialog(QDialog):
         root.addWidget(self.preview)
         col = QVBoxLayout()
         col.setSpacing(8)
-        intro = QLabel("<b>Redresser une page scannée de travers.</b><br>Règle l'angle jusqu'à ce que les lignes de "
+        intro = QLabel("<b>Redresser une page scannée de travers.</b><br>Réglez l'angle jusqu'à ce que les lignes de "
                        "texte suivent la grille, ou laissez la détection le faire. Un angle positif tourne la page "
                        "dans le sens des aiguilles d'une montre.")
         intro.setWordWrap(True)
@@ -1095,7 +1108,7 @@ SHORTCUT_SECTIONS = [
     ("Fenêtre principale (grille des pages)", [
         ("Ctrl + A", "Tout sélectionner (cocher toutes les pages)", ["Ctrl+A"]),
         ("Ctrl + Maj + A", "Tout désélectionner", ["Ctrl+Shift+A"]),
-        ("Ctrl + V", "Coller des fichiers copiés dans Dolphin, ou une image copiée (capture d'écran)", ["Ctrl+V"]),
+        ("Ctrl + V", "Coller des fichiers copiés, ou une image copiée (capture d'écran)", ["Ctrl+V"]),
         ("Suppr", "Supprimer les pages cochées", ["Delete"]),
         ("Ctrl + S", "Enregistrer", ["Ctrl+S"]),
         ("Ctrl + P", "Imprimer", ["Ctrl+P"]),
@@ -1135,7 +1148,7 @@ def shortcuts_html(for_print=False):
     out = []
     if for_print:
         out.append("<h2>%s</h2><p><i>%s</i></p>" % (_tr("Raccourcis de l'éditeur de PDF"),
-                   _tr("Boîte à outils Dolphin, version %s") % APP_VERSION))
+                   "%s, version %s" % (_tr(projet.NOM_PROJET), APP_VERSION)))
     for title, rows in SHORTCUT_SECTIONS:
         out.append(f"<h3>{_h.escape(_tr(title))}</h3>")
         out.append('<table border="0" cellspacing="0" cellpadding="4" width="100%">')
@@ -1214,28 +1227,6 @@ class ShortcutsDialog(QDialog):
             return
         self.document().print(printer)
 
-
-
-def soutenir_projet(parent):
-    """Fenêtre sobre : liens de soutien (facultatif). Aucune fonction n'en dépend."""
-    from PyQt6.QtGui import QDesktopServices
-    from PyQt6.QtCore import QUrl
-    dlg = QDialog(parent)
-    dlg.setWindowTitle("Soutenir le projet")
-    lay = QVBoxLayout(dlg)
-    t = QLabel("La Boîte à outils Dolphin est libre et gratuite, et le restera. Toutes les fonctions sont disponibles pour tout le monde. Ce projet représente de nombreuses heures de travail, réalisées sur mon temps libre.<br><br>"
-               "Si elle vous est utile et que vous le souhaitez, vous pouvez soutenir son auteur. C'est entièrement facultatif : "
-               "un simple merci, un signalement de problème ou une suggestion aident tout autant.")
-    t.setWordWrap(True)
-    lay.addWidget(t)
-    for nom, url in projet.liens_dons():
-        b = QPushButton(nom)
-        b.clicked.connect(lambda _c=False, u=url: QDesktopServices.openUrl(QUrl(u)))
-        lay.addWidget(b)
-    fermer = QPushButton("Fermer")
-    fermer.clicked.connect(dlg.accept)
-    lay.addWidget(fermer)
-    dlg.exec()
 
 
 def telecharger_mise_a_jour(parent, version):
@@ -1399,7 +1390,9 @@ class AboutDialog(QDialog):
         title.setFont(f)
         titles.addWidget(title)
         if projet.APPIMAGE:
-            titles.addWidget(QLabel(f"Version {APP_VERSION}"))
+            import miseajour
+            from i18n import tr as _tr
+            titles.addWidget(QLabel(" · ".join(filter(None, (f"Version {APP_VERSION}", _tr(miseajour.format_installe()))))))
             sub = QLabel("Éditeur de PDF complet, pour toutes les distributions Linux.")
         else:
             titles.addWidget(QLabel(f"Boîte à outils Dolphin - version {APP_VERSION}"))
@@ -1456,6 +1449,12 @@ class AboutDialog(QDialog):
                               "visionneuse, formulaires). Vous pouvez l'imprimer ou l'enregistrer en PDF.")
         keys_btn.clicked.connect(lambda: ShortcutsDialog(self).exec())
         bottom.addWidget(keys_btn)
+        if projet is not None and projet.dons_actifs():
+            don_btn = QPushButton("♥ Soutenir le projet")
+            set_tooltip(don_btn, "Le logiciel est libre et gratuit, toutes les fonctions restent disponibles. "
+                                 "Si vous le souhaitez, vous pouvez soutenir son auteur.")
+            don_btn.clicked.connect(lambda: __import__("dons").soutenir_projet(self))
+            bottom.addWidget(don_btn)
         bottom.addStretch()
         close = QPushButton("Fermer")
         close.setObjectName("primary")
@@ -1493,12 +1492,6 @@ class AboutDialog(QDialog):
                                    "de Dolphin, avec d'autres outils (images, vidéo, audio, assistant IA…).")
             boite_btn.clicked.connect(lambda: proposition_boite.proposer(self))
             second.addWidget(boite_btn)
-        if projet is not None and projet.dons_actifs():
-            don_btn = QPushButton("♥ Soutenir le projet (facultatif)")
-            set_tooltip(don_btn, "Le logiciel est libre et gratuit, toutes les fonctions restent disponibles. "
-                                 "Si vous le souhaitez, vous pouvez soutenir son auteur : c'est entièrement facultatif.")
-            don_btn.clicked.connect(lambda: soutenir_projet(self))
-            second.addWidget(don_btn)
         second.addStretch()
         lay.addLayout(second)
 
