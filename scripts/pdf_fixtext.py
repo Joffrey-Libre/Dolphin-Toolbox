@@ -193,6 +193,8 @@ def _latin_families():
     """Toutes les polices installées capables d'écrire du français (hors symboles, emoji, chasse fixe)."""
     out = []
     for fam in QFontDatabase.families():
+        if fam.lower() in ("sans", "sans serif", "sans-serif", "serif"):
+            continue            # nom générique qui renvoie à une autre police de la liste
         low = fam.lower()
         if not fam or fam.startswith(".") or any(k in low for k in _GUESS_SKIP) or _GUESS_WEIGHT_RE.search(fam):
             continue
@@ -206,7 +208,7 @@ def _latin_families():
     return out
 
 
-def guess_font_family(img, items, bg):
+def guess_font_family(img, items, bg, a_corriger=None):
     """Police installée qui ressemble le plus au texte de l'image (scan, ou police du PDF absente de l'ordinateur).
 
     items : [(rectangle du mot, texte du mot, ligne de base)], de préférence les mots les plus larges.
@@ -214,6 +216,8 @@ def guess_font_family(img, items, bg):
     de base ; on compare la « carte d'encre » obtenue à celle de l'image (corrélation), en tolérant un petit
     décalage. Deux passes : un tri rapide (premier mot) de toutes les polices, puis une comparaison fine
     des meilleures sur tous les mots, avec leurs variantes grasse / italique.
+    a_corriger : le mot à corriger (même forme), quand items sont ses voisins de ligne. La famille vient des voisins,
+    mais le gras et l'italique se lisent sur le mot lui-même.
     Renvoie (famille, gras, italique, [autres polices proches]) ou None si rien ne ressemble assez."""
     cands = _latin_families()
     items = [(r, t.strip(), b) for r, t, b in items if len(t.strip()) >= 3 and r.width() >= 12 and r.height() >= 6]
@@ -231,6 +235,14 @@ def guess_font_family(img, items, bg):
             self.h = int(math.ceil(rect.height())) + 2 * pad
             self.crop = img.copy(x0, y0, self.w, self.h)
             self.base_y = baseline - y0
+            self.gauche, self.largeur = self._encre()
+
+        def _encre(self):
+            """Début et largeur du tracé du mot dans le cadre : le rectangle lu peut compter les blancs du bord des lettres."""
+            fond = bg.lightness()
+            col = [max(abs(QColor(self.crop.pixel(x, y)).lightness() - fond) for y in range(self.h)) for x in range(self.w)]
+            noires = [x for x, v in enumerate(col) if v > 0.4 * max(col)] or [pad, self.w - pad - 1]
+            return noires[0], max(1, noires[-1] - noires[0] + 1)
 
     targets = [Target(*it) for it in items[:3]]
 
@@ -270,10 +282,11 @@ def guess_font_family(img, items, bg):
         font.setPixelSize(100)
         font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias | QFont.StyleStrategy.NoSubpixelAntialias)
         font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-        adv = QFontMetricsF(font).horizontalAdvance(t.word)
-        if adv <= 0:
+        trace = QFontMetricsF(font).tightBoundingRect(t.word)
+        if trace.width() <= 0:
             return None
-        font.setPixelSize(max(4, round(100.0 * t.rect.width() / adv)))
+        taille = max(4, round(100.0 * t.largeur / trace.width()))
+        font.setPixelSize(taille)
         im = QImage(t.w, t.h, QImage.Format.Format_RGB32)
         im.fill(bg)
         p = QPainter(im)
@@ -281,7 +294,7 @@ def guess_font_family(img, items, bg):
         p.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
         p.setFont(font)
         p.setPen(ink_pen)
-        p.drawText(QPointF(pad, t.base_y), t.word)
+        p.drawText(QPointF(t.gauche - trace.left() * taille / 100.0, t.base_y), t.word)
         p.end()
         return im
 
@@ -308,14 +321,20 @@ def guess_font_family(img, items, bg):
     coarse = run(cands, targets[:1], 40, (0,))                    # tri rapide de toutes les polices
     short = [fam for _sc, fam in coarse[:24]]
     fine = [(sc, fam, False, False) for sc, fam in run(short, targets, 90, (-1, 0, 1))]
-    for bold, italic, handicap in ((True, False, 0.03), (False, True, 0.03), (True, True, 0.05)):
-        fine += [(sc - handicap, fam, bold, italic) for sc, fam in run(short[:8], targets, 90, (-1, 0, 1), bold, italic)]
+    # Le tri rapide se fait en maigre : pour un texte gras, la bonne police peut y être mal classée. Le gras les essaie toutes.
+    for bold, italic, handicap, combien in ((True, False, 0.03, 24), (False, True, 0.03, 8), (True, True, 0.05, 8)):
+        fine += [(sc - handicap, fam, bold, italic) for sc, fam in run(short[:combien], targets, 90, (-1, 0, 1), bold, italic)]
     if not fine:
         return None
     fine.sort(reverse=True)
     best_sc, best_fam, is_bold, is_italic = fine[0]
     if best_sc < 0.3:
         return None
+    if a_corriger is not None:
+        cible = [Target(*a_corriger)]
+        styles = ((False, False, 0.0), (True, False, 0.03), (False, True, 0.03), (True, True, 0.05))
+        _sc, is_bold, is_italic = max((sc - handicap, b, i) for b, i, handicap in styles
+                                      for sc, _f in run([best_fam], cible, 90, (-1, 0, 1), b, i))
     others = []
     for _sc, fam, _b, _i in fine[1:]:
         if fam != best_fam and fam not in others:
@@ -1583,9 +1602,10 @@ def ask_fix_text(parent, modes, preview=None, detected=None, initial=False, init
 
     def set_mode(*_):
         _l, rect, old = modes[mode()]
-        title.setText(f"Remplacer « {old} » par :" if old else "Texte à écrire dans cette zone :")
+        shown = prefill if (prefill and mode() == 0) else old
+        title.setText(f"Remplacer « {shown} » par :" if shown else "Texte à écrire dans cette zone :")
         edit.blockSignals(True)
-        edit.setText(prefill if (prefill and mode() == 0) else old)
+        edit.setText(shown)
         edit.blockSignals(False)
         edit.selectAll()
         edit.setFocus()

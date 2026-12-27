@@ -271,14 +271,14 @@ les options (<i>Normaliser en A4, Compresser</i>, orientation automatique des sc
 <h2 id="grille">Composer le document</h2>
 <table class="liste">
 <tr><th>Pour…</th><th>Faites…</th></tr>
-<tr><td>Garder ou écarter une page</td><td>Cochez ou décochez sa case. Seules les pages cochées figureront dans le PDF final.</td></tr>
+<tr><td>Garder ou écarter une page</td><td>Cochez ou décochez sa case, ou faites <b>Ctrl + clic</b> n'importe où sur la page (un simple clic la choisit, sans changer la case). Seules les pages cochées figureront dans le PDF final.</td></tr>
 <tr><td>Cocher une série</td><td>Cliquez une page, puis <b>Maj + clic</b> sur une autre : tout ce qui est entre les deux est coché. Vous pouvez aussi tracer un cadre à la souris sur le fond de la grille.</td></tr>
 <tr><td>Changer l'ordre</td><td>Glissez-déposez une page à sa nouvelle place ; ou clic droit sur une page : « début », « fin » ou « position… ». Le même menu propose « Ouvrir dans la visionneuse » et « Dupliquer la page ».</td></tr>
 <tr><td>Garder une page avant ET après retouche</td><td>Clic droit sur la page, puis <b>« Dupliquer la page »</b> : une copie (avec ses retouches du moment) se place juste après elle, cochée comme elle. Retouchez ensuite l'une des deux : le PDF final contiendra les deux versions.</td></tr>
 <tr><td>Supprimer des pages</td><td>Touche <b>Suppr</b> (pages cochées).</td></tr>
 <tr><td>Ajouter des pages</td><td>« Ajouter des pages » : un autre PDF, des images, ou un document (docx, odt, txt, convertis automatiquement par LibreOffice). On peut aussi <b>glisser des fichiers depuis Dolphin</b> et les déposer sur la fenêtre, ou les <b>copier</b> dans Dolphin (clic droit, « Copier ») puis faire <b>Ctrl + V</b> dans l'éditeur (un clic droit sur le fond de la grille propose aussi « Ajouter des fichiers… » et « Coller les fichiers copiés ») ; une <b>image copiée</b> (une capture d'écran faite avec Spectacle, par exemple) se colle de la même façon et devient une page. Pendant l'import d'un gros document, une fenêtre indique la page en cours et l'éditeur reste utilisable. Les pages sont ajoutées comme avec « Ajouter des pages » (un dossier ou un type de fichier non pris en charge est ignoré, avec un message).</td></tr>
 <tr><td>Numériser</td><td>« Scanner » : numérisation directe avec un scanner SANE ; l'éditeur mémorise le scanner choisi.</td></tr>
-<tr><td>Fusionner un recto/verso</td><td>Cochez deux pages puis « Recto/verso » : elles sont placées sur <b>une seule feuille</b>. Une case permet de rogner le blanc autour des documents pour les agrandir.</td></tr>
+<tr><td>Fusionner un recto/verso</td><td>Cochez deux pages puis « Recto/verso » : elles sont placées sur <b>une seule feuille</b>. Une case rogne le blanc autour des documents ; une autre les centre sur une feuille A4 à leur taille réelle, sans les agrandir.</td></tr>
 <tr><td>Revenir en arrière sur une page</td><td>« Restaurer » ou, dans la visionneuse, « Original » : la page retrouve son état de départ.</td></tr>
 </table>
 <p>Les pages <b>déplacées</b> et les pages <b>modifiées</b> portent des repères visuels distincts, pour retrouver d'un coup d'œil ce que vous avez touché.</p>
@@ -373,6 +373,8 @@ les options (<i>Normaliser en A4, Compresser</i>, orientation automatique des sc
 la redresser, l'annoter, y écrire, signer, masquer des informations…</p>
 {fig("02-visionneuse.png", "La visionneuse : page au centre, barre d'actions en haut, deux onglets d'outils à droite.")}
 
+<p>Sous la barre du haut, une <b>rangée</b> montre toutes les pages du document, cochées ou non. Cliquez sur un numéro pour ouvrir cette page ; cliquez sur sa case pour la mettre dans le PDF ou l'en retirer. Un point orange signale une page retouchée.</p>
+
 <h2 id="barre">La barre du haut : modifier la page</h2>
 <table class="liste">
 <tr><th>Bouton</th><th>Rôle</th></tr>
@@ -414,7 +416,7 @@ une croix pour les autres outils. Posez-en autant que vous voulez à la suite. �
 <h2 id="texte">L'onglet Texte</h2>
 {fig("04-texte.png", "L'onglet Texte : texte libre, coche, tampon REÇU et signature posés sur la page.")}
 <ul>
-<li><b>Texte</b> : cliquez à l'endroit voulu (le milieu de la première ligne du texte se pose sur le curseur), puis tapez (par exemple pour remplir un formulaire scanné). Pour le déplacer, glissez-le (un clic sur un texte déjà posé le sélectionne, sans en poser un autre) ; un double-clic le modifie. Cela vaut aussi pour les tampons, signatures et coches, tant que leur outil est actif.</li>
+<li><b>Texte</b> : cliquez à l'endroit voulu (le milieu de la première ligne du texte se pose sur le curseur), puis tapez (par exemple pour remplir un formulaire scanné). Pour le déplacer, glissez-le (un clic sur un texte déjà posé le sélectionne, sans en poser un autre) ; un double-clic le modifie. Le curseur « Taille » agit sur l'élément que vous venez de poser ou de cliquer. Cela vaut aussi pour les tampons, signatures et coches, tant que leur outil est actif. Dans la fenêtre de saisie, Entrée va à la ligne et Ctrl + Entrée valide.</li>
 <li><b>Taille après la pose</b> : pour tous ces outils, posez d'abord l'élément, puis réglez le curseur « Taille » : il agit sur le dernier élément posé, jusqu'au clic suivant.</li>
 <li><b>Coche</b> : pose une croix, une coche ✓ ou un rond plein, centré sur le point cliqué. Idéal pour cocher une case d'un formulaire scanné ; l'outil reste actif pour cocher plusieurs cases.</li>
 <li><b>Tampon</b> : « REÇU », « PAYÉ », « PAYÉ le… » (la date se saisit, préremplie avec aujourd'hui), « NUMÉRISÉ », « NUMÉRISÉ le » et « NUMÉRISÉ ET ENVOYÉ le » (date du jour automatique), « COPIE CONFORME », date du jour, ou texte au choix.</li>
@@ -512,7 +514,7 @@ Les pages traitées <b>deviennent des images</b> : leur texte n'est plus sélect
 {fig("08-nettoyer-rogner.png", "« Nettoyer et rogner » : cinq réglages combinables (dont la case « Couleurs : choix automatique »), avec aperçu avant / après.", 90)}
 <p>Une fenêtre à cinq cases combinables, avec un aperçu <b>avant / après</b> :</p>
 <ul>
-<li><b>Netteté</b> : papier blanc, texte noir plus net ; en mode couleur, les cases ou bandeaux à fond coloré d'une facture gardent leur teinte, nettoyée. La case <b>« Couleurs : choix automatique »</b>, juste dessous, est cochée par défaut et décide <b>toute seule</b> : une page qui contient un logo, un tampon ou un texte en couleur <b>garde ses couleurs</b> ; une lettre en noir et blanc passe en niveaux de gris (fichier plus léger). Décochez-la pour passer toutes les pages en niveaux de gris. La case <b>« Garder la couleur du papier »</b> (décochée par défaut) rend au papier sa teinte d'origine, par exemple une feuille verte, au lieu de le blanchir : le texte reste net. Sur une photo, « Netteté » est décochée d'office : elle est faite pour les documents.</li>
+<li><b>Netteté</b> : papier blanc, texte noir plus net ; en mode couleur, les cases ou bandeaux à fond coloré d'une facture gardent leur teinte, nettoyée. La case <b>« Couleurs : choix automatique »</b>, juste dessous, est cochée par défaut et décide <b>toute seule</b> : une page qui contient un logo, un tampon ou un texte en couleur <b>garde ses couleurs</b> ; une lettre en noir et blanc passe en niveaux de gris (fichier plus léger). Décochez-la pour passer toutes les pages en niveaux de gris. La case <b>« Garder la couleur du papier »</b> (décochée par défaut) rend au papier sa teinte d'origine, par exemple une feuille verte, au lieu de le blanchir : le texte reste net. Sur une photo, « Netteté » est décochée d'office : elle est faite pour les documents. Si une carte (pièce d'identité, permis…) ou une photo est posée sur la page, elle garde ses couleurs pendant que le papier autour devient blanc. Un papier jauni ou plus sombre d'un côté est rendu uniforme, et un texte pâle est foncé.</li>
 <li><b>Effacer les bandes du scan</b> (cochée par défaut) : repeint en couleur du papier les bandes noires ou grises laissées par le scanner. <b>La page garde exactement la même taille.</b> En principe, le texte n'est pas touché ; vérifiez l'aperçu. Un cadre imprimé à moins de 1 cm du bord peut être pris pour une bande et effacé : l'aperçu le montre, décochez alors cette case.</li>
 <li><b>Rogner les bords du scan</b> (fait aussi <b>automatiquement</b> à chaque page numérisée, case « Nettoyage automatique des bords des scans » dans les options ; « Restaurer » annule) : enlève les mêmes bandes (y compris un trait fin un peu en retrait du bord, et les petites marques noires isolées à moins de 5 mm du bord), puis rogne un peu plus à l'intérieur (réglable en millimètres) : la page devient plus petite. Quand cette case est cochée, « Effacer les bandes » est inutile et se grise. Si la page affichée n'a pas de bande, c'est le curseur « Rogner en plus » qui se grise ; pour couper quand même, cochez « Couper une marge fixe ». Sur l'aperçu « Avant », la partie coupée est en rouge.</li>
 <li><b>Rogner le blanc autour du contenu</b> : supprime les marges vides (une marge de 6 mm est conservée).</li>
@@ -524,7 +526,7 @@ Les pages traitées <b>deviennent des images</b> : leur texte n'est plus sélect
 {fig("09-corriger-le-texte.png", "L'outil « Corriger le texte » sur un scan : clic sur un mot, saisie du texte correct.")}
 <p>Cet outil corrige un mot, un nombre, une date ou une ligne entière <b>directement dans la page</b>, avec la police, la taille et la couleur d'origine, y compris sur un scan.</p>
 <ol>
-<li>Choisissez « Corriger le texte » dans l'onglet Texte.</li>
+<li>Choisissez « Corriger le texte » dans l'onglet Texte. Un bandeau jaune au-dessus de la page rappelle que l'outil est actif ; « Arrêter » l'éteint. Il s'éteint aussi quand vous changez de page ou de fonction.</li>
 <li>Cliquez sur un mot (les mots reconnus sont entourés), ou entourez-en plusieurs en glissant.</li>
 <li>Tapez le texte correct. L'<b>aperçu est en direct</b>. Cochez « Corriger toute la ligne » pour modifier la phrase entière.</li>
 <li>Validez : l'ancien texte est <b>effacé pour de bon</b> et remplacé.</li>
@@ -556,7 +558,7 @@ Sur un scan, la détection dépend de la lecture du texte par l'OCR : un mot mal
 <ol>
 <li>Dans l'onglet Texte, cliquez sur <b>Signature</b>, puis sur <b>Gérer…</b> : « Dessiner… » (à la souris ou au stylet) ou « Importer une image… » (photo ou scan de votre signature).</li>
 <li>Vous pouvez en enregistrer <b>plusieurs</b>, les nommer (« Renommer… ») ou les supprimer. Elles sont conservées pour les prochaines fois, dans <code>~/.config/dolphin-scripts/signatures/</code>.</li>
-<li><b>Trait trop léger ?</b> Une signature numérisée a souvent un trait pâle. Dans « Mes signatures », le curseur <b>Épaisseur du trait</b> (de fin à épais) épaissit et fonce le tracé, avec l'aperçu en direct ; le fond reste transparent. Le réglage est gardé avec la signature, et « 0 » redonne le tracé d'origine, qui n'est jamais perdu. Trop haut, les boucles se remplissent : restez sur un niveau modéré.</li>
+<li><b>Trait trop léger ou trop gros ?</b> Dans « Mes signatures », le curseur <b>Épaisseur du trait</b> affine le tracé vers la gauche, l'épaissit et le fonce vers la droite, avec l'aperçu en direct ; le fond reste transparent. Le réglage est gardé avec la signature, et la position « trait d'origine » redonne le tracé de départ, qui n'est jamais perdu. Trop haut, les boucles se remplissent : restez sur un niveau modéré.</li>
 <li>Choisissez votre signature dans la liste du panneau, puis cliquez à l'endroit voulu sur la page.</li>
 <li>Déplacez-la en la glissant ; le curseur « Taille » règle sa largeur.</li>
 <li><b>Pour la faire pivoter</b>, sélectionnez-la puis tirez la <b>poignée ronde</b> située au-dessus : l'angle est libre, et la signature se cale d'elle-même sur les quarts de tour (0°, 90°, 180°, 270°) ; avec Maj, elle se cale toujours. Cela vaut aussi pour une image collée.</li>
@@ -569,7 +571,8 @@ Sur un scan, la détection dépend de la lecture du texte par l'OCR : un mot mal
 {fig("14-finitions.png", "La fenêtre « Finitions », avec l'aperçu en direct à droite.", 75)}
 <ul>
 <li><b>Numéroter les pages</b> : position (en bas ou en haut, à gauche, au centre ou à droite), aspect (« 3 », « 3 / 12 »…), police, taille, distance du bord de la page (en millimètres : l'aperçu montre aussitôt le numéro monter ou descendre, et une loupe « Zoom sur le numéro » le montre en gros), première page numérotée.
-La case « Compter depuis la première page du document » décide si la page de garde compte dans la numérotation.</li>
+La case « Compter depuis la première page du document » décide si la page de garde compte dans la numérotation. Les numéros se voient aussi dans la visionneuse, sur les pages cochées.
+Si le document a déjà été numéroté avec l'éditeur, la case « Retirer les numéros déjà posés sur ce document » évite d'avoir deux numéros l'un sur l'autre.</li>
 <li><b>Filigrane</b> : un texte (« CONFIDENTIEL », « COPIE »…) avec couleur, visibilité, sens et taille ; sur toutes les pages ou seulement certaines (« 2-4, 7 »).</li>
 <li><b>Retirer le filigrane déjà présent</b> : fonctionne quand le filigrane est un élément séparé du PDF (cas fréquent d'un « BROUILLON » ajouté par un logiciel).
 S'il est incrusté dans l'image d'un scan, il ne peut pas être retiré proprement ; l'éditeur vous le dit, sans rien modifier.
@@ -615,7 +618,7 @@ Un clic droit dans un champ propose « Insérer depuis le profil » (et la date 
 </ul>
 <h2>Signer et enregistrer</h2>
 <p>Le bouton <b>Signature</b> pose l'une de vos signatures enregistrées (les mêmes que dans la visionneuse). La taille d'une croix, d'un texte ou d'une signature se règle avec la case « Taille » ou le curseur à côté : l'élément que vous venez de poser grandit ou rétrécit sur place, sans bouger de sa case. Pour finir, « Enregistrer sous… » écrit un <b>nouveau fichier</b>, figé ou, si vous cochez
-« Garder le formulaire modifiable », encore modifiable. « <b>Enregistrer et ajouter à la grille</b> » enregistre puis ajoute le formulaire rempli en fin de grille : vous continuez à composer votre document.</p>
+« Garder le formulaire modifiable », encore modifiable. « <b>Mettre dans la grille</b> » referme la fenêtre : chaque page remplie prend la place de la page vide dans la grille, les autres ne changent pas, et vous continuez à composer votre document. Si le formulaire fait partie d'un document plus long, la case « Seulement les pages du formulaire » n'affiche et n'enregistre que ces pages-là.</p>
 <p class="retour"><a href="#sommaire">↑ Sommaire</a></p></section>''')
 
     # ───────────────────────── 10. IA

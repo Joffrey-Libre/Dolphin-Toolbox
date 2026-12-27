@@ -33,7 +33,7 @@ ok("if miseajour.PAQUET:" in src and "QDesktopServices.openUrl(QUrl(miseajour.pa
 compo = os.path.join(RAC, "appimage", "scripts", "composants.py")
 if not os.path.exists(compo):
     compo = os.path.join(RAC, "scripts", "composants.py")
-ok("sudo dnf remove editeur-pdf-avance" in open(compo, encoding="utf-8").read(), "désinstallation : laissée au gestionnaire de paquets")
+ok("sudo dnf remove editeur-pdf-avance" in open(os.path.join(os.path.dirname(compo), "desinstallation.py"), encoding="utf-8").read(), "désinstallation : laissée au gestionnaire de paquets")
 d = tempfile.mkdtemp(); os.makedirs(d + "/a/b"); open(d + "/a/b/f", "w").write("x"); open(d + "/a/x", "w").write("x")
 os.chmod(d + "/a/x", 0o700); os.chmod(d + "/a/b/f", 0o600); os.chmod(d + "/a/b", 0o700); os.chmod(d + "/a", 0o700)
 P.droits_lecture(d + "/a")

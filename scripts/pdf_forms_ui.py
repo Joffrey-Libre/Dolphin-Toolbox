@@ -12,6 +12,7 @@ import datetime
 import os
 import re
 import subprocess
+import time
 
 try:
     import pymupdf
@@ -34,6 +35,7 @@ from PyQt6.QtWidgets import (
 )
 
 import pdf_forms_engine as E
+from pdf_finish import run_qpdf
 
 
 def erreur_ignoree():
@@ -838,7 +840,9 @@ class FormDialog(QDialog):
         self.display_name = display_name
         self.origin_path = origin_path or pdf_path
         self.saved_path = None
-        self.add_to_grid = False          # « Enregistrer et ajouter à la grille » : la fenêtre principale importe le résultat
+        self.grid_path = ""               # « Mettre dans la grille » : document rempli, que la fenêtre principale reprend
+        self.filled_pages = set()         # numéros des pages où quelque chose a été rempli ou ajouté
+        self.form_pages = set()           # numéros des pages du formulaire (vide : tout le document)
         self.mode = "fill"
         self.selected = None
         self.by_key = {}            # clé du champ → widgets (un champ répété sur plusieurs pages)
@@ -892,7 +896,10 @@ class FormDialog(QDialog):
         """Fait défiler la fenêtre jusqu'à la page n (1 = première), une fois la fenêtre affichée."""
         def go():
             if 1 <= n <= len(self.pages):
-                self.scroll.verticalScrollBar().setValue(max(0, self.pages[n - 1].y() - 6))
+                page = self.pages[n - 1]
+                if page.isHidden():                # page sans champ, masquée : la première du formulaire
+                    page = next(p for p in self.pages if not p.isHidden())
+                self.scroll.verticalScrollBar().setValue(max(0, page.y() - 6))
         QTimer.singleShot(300, go)
 
     def _render(self, pdf_path):
@@ -1076,6 +1083,15 @@ class FormDialog(QDialog):
                                  "figé, il s'affiche et s'imprime pareil partout.")
         self.keep_box.setEnabled(bool(n_fields))
         bottom.addWidget(self.keep_box)
+        self.only_box = QCheckBox("Seulement les pages du formulaire")
+        self.only_box.setChecked(True)
+        self.only_box.setToolTip("Coché : seules les pages qui ont des champs, ou que vous avez remplies, sont affichées et enregistrées.\n"
+                                 "Décoché : le document entier est affiché et enregistré.")
+        champs = {f["page"] for f in self.info["fields"]}
+        self.only_box.setVisible(bool(champs) and len(champs) < len(self.info["pages"]))      # sans objet si tout est formulaire
+        self.only_box.toggled.connect(self._afficher_pages)
+        self._afficher_pages()
+        bottom.addWidget(self.only_box)
         bottom.addSpacing(16)
         self.progress_label = QLabel()
         self.progress_label.setToolTip("Champs de texte et listes déjà remplis (les cases à cocher ne comptent pas).")
@@ -1088,15 +1104,17 @@ class FormDialog(QDialog):
         cancel = QPushButton("Annuler")
         cancel.clicked.connect(self.reject)
         save = QPushButton("Enregistrer sous…")
-        save.setDefault(True)
         save.clicked.connect(lambda: self.save())
-        self.save_grid_btn = QPushButton("Enregistrer et ajouter à la grille")
-        self.save_grid_btn.setToolTip("Enregistre le formulaire rempli, puis l'ajoute en fin de grille de vignettes :\n"
-                                      "vous pouvez continuer à composer votre document (autres formulaires, pages, scans…).")
-        self.save_grid_btn.clicked.connect(lambda: self.save(add_to_grid=True))
+        save.setToolTip("Enregistre le formulaire rempli dans un nouveau fichier PDF. La grille de vignettes ne change pas.")
+        self.grid_btn = QPushButton("Mettre dans la grille")
+        self.grid_btn.setObjectName("primary")
+        self.grid_btn.setDefault(True)
+        self.grid_btn.setToolTip("Referme cette fenêtre et montre les pages remplies dans la grille de vignettes, à la place des pages vides.\n"
+                                 "Les autres pages ne changent pas. Vous enregistrerez le PDF à la fin, avec tout le reste.")
+        self.grid_btn.clicked.connect(self.to_grid)
         bottom.addWidget(cancel)
-        bottom.addWidget(self.save_grid_btn)
         bottom.addWidget(save)
+        bottom.addWidget(self.grid_btn)
         layout.addLayout(bottom)
         self._update_progress()
 
@@ -1698,6 +1716,7 @@ class FormDialog(QDialog):
                                            d.get("path", "")))
         finally:
             self._restoring = False
+        self._afficher_pages()
         self._refresh_undo_buttons()
 
     # ---- fermeture ----
@@ -1708,13 +1727,13 @@ class FormDialog(QDialog):
         box.setWindowTitle("Fermer le formulaire ?")
         box.setText("Le formulaire rempli n'a pas été enregistré : ce que vous avez saisi sera perdu.")
         save = box.addButton("Enregistrer sous…", QMessageBox.ButtonRole.AcceptRole)
-        save_grid = box.addButton("Enregistrer et ajouter à la grille", QMessageBox.ButtonRole.AcceptRole)
+        grid = box.addButton("Mettre dans la grille", QMessageBox.ButtonRole.AcceptRole)
         close = box.addButton("Fermer sans enregistrer", QMessageBox.ButtonRole.DestructiveRole)
         stay = box.addButton("Continuer", QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(stay)
         box.setEscapeButton(stay)
         box.exec()
-        return {save: "save", save_grid: "save_grid", close: "close"}.get(box.clickedButton(), "stay")
+        return {save: "save", grid: "grid", close: "close"}.get(box.clickedButton(), "stay")
 
     def reject(self):
         """Annuler, Échap, croix ou fermeture depuis la barre des tâches : propose d'enregistrer
@@ -1723,8 +1742,8 @@ class FormDialog(QDialog):
             choice = self._ask_close()
             if choice == "stay":
                 return
-            if choice in ("save", "save_grid"):
-                self.save(add_to_grid=(choice == "save_grid"))
+            if choice in ("save", "grid"):
+                (self.save if choice == "save" else self.to_grid)()
                 return
         super().reject()
 
@@ -1756,8 +1775,64 @@ class FormDialog(QDialog):
                               "size": item.size, "text": item.text(), "path": item.image_path})
         return values, items
 
-    def save(self, add_to_grid=False):
+    def _pages_remplies(self, values, items):
+        """Numéros (à partir de 1) des pages dont un champ a changé ou qui ont reçu un élément."""
+        avant = self.history[0]["values"]
+        changes = {key for key, value in values.items() if value != avant.get(key)}
+        pages = {f["page"] for key in changes for f, _w in self.by_key[key]}
+        return pages | {it["page"] for it in items if it["kind"] != "text" or it["text"].strip()}
+
+    def _pages_du_formulaire(self):
+        """Pages à garder si « Seulement les pages du formulaire » est coché ; ensemble vide : le document entier."""
+        if self.only_box.isHidden() or not self.only_box.isChecked():
+            return set()
+        return {f["page"] for f in self.info["fields"]} | self._pages_remplies(*self.collect())
+
+    def _afficher_pages(self):
+        """Montre à l'écran les pages qui seront enregistrées : celles du formulaire, ou le document entier."""
+        seulement = self._pages_du_formulaire()
+        for n, page in enumerate(self.pages, start=1):
+            page.setVisible(not seulement or n in seulement)
+
+    def _remplir(self, path, seulement=()):
+        """Écrit le document rempli dans path (seulement : numéros des pages à garder, toutes si vide). Faux, avec un message, si
+        c'est impossible."""
         values, items = self.collect()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        tmp_out = path + ".tmp-formulaire.pdf"
+        try:
+            E.fill(self.pdf_path, tmp_out, values, items, self.work_dir, self.keep_box.isChecked())
+            if seulement:                 # depuis un document vide : ni signets ni restes des autres pages dans le fichier
+                extrait = path + ".tmp-pages.pdf"
+                res = run_qpdf(["--empty", "--pages", tmp_out, ",".join(str(p) for p in sorted(seulement)), "--", extrait])
+                if res.returncode not in (0, 3) or not os.path.isfile(extrait):
+                    raise RuntimeError(res.stderr.strip()[-200:])
+                os.replace(extrait, tmp_out)
+            os.replace(tmp_out, path)
+        except (RuntimeError, OSError) as exc:
+            QApplication.restoreOverrideCursor()
+            for reste in (tmp_out, path + ".tmp-pages.pdf"):
+                try:
+                    os.remove(reste)
+                except OSError:
+                    pass
+            QMessageBox.warning(self, "Formulaire", f"Impossible d'enregistrer : {exc}")
+            return False
+        QApplication.restoreOverrideCursor()
+        return True
+
+    def to_grid(self):
+        """Bouton « Mettre dans la grille »."""
+        path = os.path.join(self.work_dir, f"formulaire-rempli-{time.time_ns()}.pdf")
+        if self._remplir(path):
+            self.grid_path = path
+            self.filled_pages = self._pages_remplies(*self.collect())
+            self.form_pages = self._pages_du_formulaire()
+            self._force_close = True
+            self.accept()
+
+    def save(self):
+        """Bouton « Enregistrer sous… »."""
         base = os.path.splitext(os.path.basename(self.origin_path))[0]
         folder = os.path.dirname(self.origin_path) or os.path.expanduser("~")
         path, _ = QFileDialog.getSaveFileName(self, "Enregistrer le formulaire rempli",
@@ -1766,28 +1841,16 @@ class FormDialog(QDialog):
             return
         if not path.lower().endswith(".pdf"):
             path += ".pdf"
-        if os.path.abspath(path) == os.path.abspath(self.origin_path):
+        ecrase = os.path.abspath(path) == os.path.abspath(self.origin_path)
+        if ecrase:
             answer = QMessageBox.question(
                 self, "Écraser le fichier d'origine ?",
                 "Le formulaire rempli va REMPLACER le fichier d'origine.\nContinuer ?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            tmp_out = path + ".tmp-formulaire.pdf"
-            E.fill(self.pdf_path, tmp_out, values, items, self.work_dir, self.keep_box.isChecked())
-            os.replace(tmp_out, path)
-        except (RuntimeError, OSError) as exc:
-            QApplication.restoreOverrideCursor()
-            try:
-                os.remove(path + ".tmp-formulaire.pdf")
-            except OSError:
-                pass
-            QMessageBox.warning(self, "Formulaire", f"Impossible d'enregistrer : {exc}")
+        if not self._remplir(path, set() if ecrase else self._pages_du_formulaire()):       # jamais de page retirée au fichier d'origine
             return
-        QApplication.restoreOverrideCursor()
         self.saved_path = path
-        self.add_to_grid = bool(add_to_grid)
         self._force_close = True
         self.accept()

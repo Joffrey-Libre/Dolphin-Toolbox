@@ -7,6 +7,7 @@ from PyQt6.QtGui import QImageReader
 from PyQt6.QtWidgets import QDialog, QMessageBox
 from pdf_dialogs import AutoMaskDialog
 from pdf_fixtext import fix_words_image, fix_words_pdf_many, merge_sparse_words
+from pdf_masque import couvrir_les_lettres
 from pdf_ui import Busy, bg_call, erreur_ignoree
 
 try:
@@ -62,8 +63,9 @@ class IaMixin:
             return [], None
         items, err = (busy.call if busy is not None else bg_call)(pdf_ai.detect_page, words, client)
         w, h = float(self.base_pix.width()), float(self.base_pix.height())
+        image = self.base_pix.toImage()
         for it in items:
-            it["boxes"] = [(x / w, y / h, bw / w, bh / h) for x, y, bw, bh in it["boxes"]]
+            it["boxes"] = [(x / w, y / h, bw / w, bh / h) for x, y, bw, bh in (couvrir_les_lettres(image, b) for b in it["boxes"])]
         return items, err
 
     def _automask_show(self, item):

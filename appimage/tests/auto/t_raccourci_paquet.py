@@ -36,7 +36,7 @@ ok(not C.favori_gnome_present() and C.retirer_favori_gnome() is None, "hors GNOM
 src = open(os.path.join(ICI, "..", "..", "scripts", "assistant.py"), encoding="utf-8").read()
 ok("self.case_raccourci.setChecked(False)" in src, "case décochée d'office : on propose, on n'impose pas")
 ok("C.favori_gnome_present()" in src and "os.path.isfile(C.raccourci_bureau_paquet())" in src, "assistant : rien proposé si le favori ou le raccourci existe déjà")
-csrc = open(os.path.join(ICI, "..", "..", "scripts", "composants.py"), encoding="utf-8").read()
-bloc = csrc.split("effacer_donnees(dossiers_donnees(), ")[1][:400]
+csrc = open(os.path.join(ICI, "..", "..", "scripts", "desinstallation.py"), encoding="utf-8").read()
+bloc = csrc.split("effacer_donnees(c.dossiers_donnees(), ")[1][:400]
 ok("retirer_favori_gnome()" in bloc and "os.remove(r)" in bloc, "tout effacer : favori et raccourci du Bureau retirés")
 os._exit(0)

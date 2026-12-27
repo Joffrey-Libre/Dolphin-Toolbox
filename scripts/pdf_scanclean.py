@@ -58,6 +58,8 @@ from pdf_fixtext import (
 from pdf_annot import (
     DEFAULT_PARAMS, render_pipeline, paper_color,
 )
+from pdf_papier import carte_du_papier
+from pdf_photo import zones_photo
 
 
 SCANIMAGE = ["scanimage"]          # programme de numérisation et ses premiers arguments (remplacé sous Windows)
@@ -1402,6 +1404,21 @@ def _combine_with_map(img, map_path, mode, work_dir, tag):
     return img
 
 
+def _remettre_photos(net, avant, zones, work_dir, tag, ref, responsive):
+    """Photos et cartes posées sur la page : le nettoyage du texte y creuserait les couleurs, elles reçoivent la netteté légère."""
+    doux = render_pipeline(QPixmap.fromImage(avant), dict(DEFAULT_PARAMS, filter="gentle"), work_dir, tag, ref=ref, responsive=responsive)
+    if doux is None or doux.isNull():
+        return net
+    res = net.convertToFormat(QImage.Format.Format_RGB32)
+    w, h, marge = res.width(), res.height(), 0.004 * max(res.width(), res.height())       # bord flou de la carte compris
+    p = QPainter(res)
+    for x, y, lz, hz in zones:
+        r = QRectF(x * w - marge, y * h - marge, lz * w + 2 * marge, hz * h + 2 * marge).toAlignedRect().intersected(res.rect())
+        p.drawPixmap(r, doux, r)
+    p.end()
+    return res
+
+
 def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=None):
     """Nettoyage d'une page (QImage) selon les options {sharp, color ("auto", True ou False), keep_paper (rend sa teinte au papier blanchi par la netteté), erase (bandes repeintes, taille gardée), edges (bandes retirées + rognage), blank, bite, fixed} : d'abord les
     bords (sinon les bandes faussent la netteté), puis la netteté, puis le blanc, puis la marge fixe
@@ -1436,9 +1453,20 @@ def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=
         if keep == "auto":
             keep = page_has_color(page)         # automatique : en couleur seulement si la page a des couleurs franches
         params["filter"] = "autocolor" if keep else "auto"      # « Garder les couleurs » : pas de passage en gris
-        if keep and page_is_clean(page):
+        propre = keep and page_is_clean(page)
+        if propre:
             params["filter"] = "gentle"                         # scan déjà propre : blanc du papier et netteté légère seulement
         before = out
+        photos = []
+        if not propre:
+            if opts.get("color"):                               # tout en gris demandé : rien à préserver
+                photos = zones_photo(out, work_dir, f"cl-{tag}")
+            papier, uniforme = carte_du_papier(out, os.path.join(work_dir, f"papier-{tag}.ppm"))
+            if papier:                                          # côté sombre ou papier jauni : papier uniforme avant le nettoyage
+                out = _combine_with_map(out, papier, "Divide_Src", work_dir, f"p-{tag}")
+                if uniforme and keep:
+                    params["filter"] = "uni"
+        eclaire = out
         tints = flat_tints_map(out, work_dir, f"cl-{tag}") if params["filter"] == "auto" else None
         entree = _combine_with_map(out, tints, "Divide_Src", work_dir, f"d-{tag}") if tints else out    # aplats gris traités comme du papier
         res = render_pipeline(QPixmap.fromImage(entree), params, work_dir, f"cl-{tag}", ref=ref, responsive=responsive)
@@ -1446,6 +1474,8 @@ def clean_image(img, opts, dpi, work_dir, tag, responsive=False, ref=None, info=
             out = res.toImage()
             if tints:
                 out = _combine_with_map(out, tints, "Multiply", work_dir, f"m-{tag}")                   # puis ils retrouvent leur teinte
+            if photos:
+                out = _remettre_photos(out, eclaire, photos, work_dir, f"ph-{tag}", ref, responsive)
             if opts.get("keep_paper"):
                 # « Garder la couleur du papier » : la netteté a blanchi le papier ; on lui rend sa teinte d'origine (le texte reste net).
                 pc = paper_color(before, 0.5)

@@ -10,6 +10,7 @@ L'AppImage « Éditeur de PDF avancé » est construite à partir de lui. Ce dos
 - `tests/auto/` : ses tests propres ;
 - `depot/` : les fichiers de son dépôt GitHub (README, CHANGELOG, SECURITY, licences des composants) ;
 - `construire_appimage.py`, `AppRun.modele` : la construction du fichier AppImage.
+- `verifier_systeme.sh` : contrôle au lancement (processeur, version du système), avec un message clair.
 
 Partout ailleurs, les différences entre les deux éditions passent par `projet.APPIMAGE` : un seul endroit à corriger.
 

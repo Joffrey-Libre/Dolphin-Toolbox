@@ -3,6 +3,11 @@
 Changements propres aux paquets (installation, fiche des logithèques, raccourcis). Les changements de l'éditeur lui-même
 sont dans CHANGELOG.md. / Package-specific changes; editor changes are in CHANGELOG.md.
 
+## 0.1.53
+
+- Distribution trop ancienne : l'installation est refusée, au lieu d'un éditeur qui ne démarre pas.
+- Distribution too old: installation is refused, instead of an editor that does not start.
+
 ## 0.1.49
 
 - Icône visible dans le menu dès l'installation (Cinnamon).

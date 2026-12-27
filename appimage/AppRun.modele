@@ -2,6 +2,7 @@
 # Lance l'Éditeur de PDF avancé depuis l'AppImage : Python, Qt et les outils (Tesseract, Poppler, qpdf, Ghostscript,
 # ImageMagick, LibreOffice) sont dans le fichier. Rien n'est installé ni modifié sur le système.
 ICI="$(dirname "$(readlink -f "$0")")"
+. "$ICI/verifier_systeme.sh"          # avant les variables ci-dessous, qui ne concernent que l'éditeur
 export APPDIR_EDITEUR="$ICI"
 export PATH="$ICI/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$ICI/usr/lib:$ICI/usr/lib/libreoffice/program:${LD_LIBRARY_PATH:-}"

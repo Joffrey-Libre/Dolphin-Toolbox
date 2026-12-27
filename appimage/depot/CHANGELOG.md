@@ -2,6 +2,23 @@
 
 Numérotation : MAJEUR.MINEUR.CORRECTIF (0.x = version de test avant la 1.0).
 
+## 0.1.53
+
+- Visionneuse : toutes les pages en une rangée, à ouvrir ou à cocher d'un clic.
+- Ouvrir une page ne la décoche plus (Ctrl + clic pour cocher).
+- « Corriger le texte » : police mieux reconnue, plusieurs corrections sur une ligne.
+- Pièces d'identité : couleurs gardées, recto/verso sur une feuille A4.
+- Formulaire : peut être enregistré seul.
+- Masquage plus sûr, tampons plus nets.
+- Désinstallation plus claire, et message si l'ordinateur est trop ancien.
+- Viewer: all the pages in one row, to open or tick with a click.
+- Opening a page no longer unticks it (Ctrl + click to tick).
+- “Fix the text”: better font matching, several corrections on one line.
+- Identity cards: colours kept, front/back on an A4 sheet.
+- Form: can be saved on its own.
+- Safer hiding, sharper stamps.
+- Clearer uninstallation, and a message if the computer is too old.
+
 ## 0.1.49
 
 - Sécurité : ImageMagick mis à jour.

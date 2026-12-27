@@ -167,6 +167,7 @@ try:                                                       # nom proposé pour u
 except ImportError:
     NOM_DEFAUT = "nouveau-document"
 
+from pdf_numeros import NumerosMixin           # Éditeur : numéros de page déjà posés, numéros montrés dans la visionneuse
 from pdf_lot import LotMixin                # Éditeur : traitements de plusieurs pages à la fois (nettoyer
 
 
@@ -196,7 +197,7 @@ class _QuestionRelais(QMessageBox):
             super().done(r)
 
 
-class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, ImportMixin, QDialog):
+class PdfPagePickerWindow(OrdreMixin, NumerosMixin, EnvoiMixin, LotMixin, ScanMixin, CalibrationMixin, PrintMixin, CreateMixin, ImportMixin, QDialog):
     """Fenêtre principale de l'éditeur.
 
     Données principales :
@@ -631,8 +632,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
 
         tb.addWidget(self._tool_button(
             "Visionneuse", "view", self.open_viewer_from_toolbar,
-            "Ouvre la visionneuse sur la page sélectionnée dans \"Ordre "
-            "final\" (ou, à défaut, sur la page cochée) : voir en grand, "
+            "Ouvre la visionneuse sur la page choisie d'un clic dans la grille "
+            "ou dans « Ordre final » (à défaut, la première page cochée) : voir en grand, "
             "pivoter, rogner à la main, luminosité/contraste, imprimer. "
             "On peut aussi double-cliquer directement sur une vignette.",
             width=92))
@@ -1106,7 +1107,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
             desinst_btn.setObjectName("utilityButton")
             desinst_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             set_tooltip(desinst_btn, "Retire les composants ajoutés par l'éditeur et/ou l'éditeur lui-même.")
-            desinst_btn.clicked.connect(lambda: __import__("composants").desinstaller(self))
+            desinst_btn.clicked.connect(lambda: __import__("desinstallation").desinstaller(self))
             st.addWidget(desinst_btn)
         about_btn = QPushButton("À propos")
         about_btn.setObjectName("utilityButton")
@@ -1241,24 +1242,16 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         AboutDialog(self).exec()
 
     def open_viewer_from_toolbar(self):
-        """Bouton « Visionneuse » : page sélectionnée dans Ordre final, sinon
-        la seule page cochée, sinon la première page cochée."""
-        target = None
-        item = self.order_list.currentItem()
-        if item is not None:
-            target = item.data(Qt.ItemDataRole.UserRole)
-        if target is None:
-            visible = self.get_visible_order()
-            if visible:
-                target = visible[0]
-        if target is None or target not in self.page_entries:
-            QMessageBox.information(
-                self, "Visionneuse",
-                "Cochez une page (ou sélectionnez-la dans « Ordre final ») "
-                "pour l'ouvrir dans la visionneuse."
-            )
+        """Bouton « Visionneuse » : page choisie (clic dans la grille ou dans « Ordre final »), sinon la première
+        page cochée, sinon la première page."""
+        if self.page_choisie in self.page_entries:
+            self.show_preview(self.page_choisie)
             return
-        self.show_preview(target)
+        pages = self.get_visible_order() or self.grid_order
+        if pages:
+            self.show_preview(pages[0])
+        else:
+            QMessageBox.information(self, "Visionneuse", "La grille est vide : ajoutez d'abord un document.")
 
     def on_theme_changed(self):
         """Thème choisi dans la barre d'état : appliqué et mémorisé."""
@@ -1396,6 +1389,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         QApplication.instance().installEventFilter(blocker)
         viewer.setWindowModality(Qt.WindowModality.NonModal)
         viewer.show()
+        viewer.raise_()                 # un formulaire long à lire s'ouvrait derrière la fenêtre principale
+        viewer.activateWindow()
         try:
             loop.exec()
         finally:
@@ -1447,7 +1442,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
         appelle relayout_grid() une seule fois à la fin (sinon toutes les cartes sont replacées à chaque ajout)."""
         self.prefetch_highres(entry_id)
         card = PageCard(entry_id, thumb_path, self.on_page_toggled, self.show_preview,
-                        thumb_w=self.thumb_w, on_drag=self.card_drag, on_menu=self.card_menu,
+                        thumb_w=self.thumb_w, on_drag=self.card_drag, on_menu=self.card_menu, on_click=self.on_page_clicked,
                         a_la_demande=len(self.page_entries) > LONG_DOCUMENT)
         self.cards[entry_id] = card
         if entry_id not in self.grid_order:
@@ -1877,7 +1872,8 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
             tuple(self.page_entries.keys()),
             tuple(self.grid_order),
             tuple(e for e in self.grid_order if e in self.cards and self.cards[e].checkbox.isChecked()),
-            tuple(sorted(self.modified_entries)),
+            tuple((e, self.page_entries[e].get("source_path"), self.page_entries[e].get("rotation", 0) or 0)
+                  for e in sorted(self.modified_entries) if e in self.page_entries),
         )
 
     def mark_saved(self):
@@ -2053,8 +2049,7 @@ class PdfPagePickerWindow(OrdreMixin, EnvoiMixin, LotMixin, ScanMixin, Calibrati
     def _vider_grille(self, name, dossier):
         """Grille vide pour un nouveau document nommé `name` (dans `dossier`), après « Fermer le document »."""
         self.page_entries = {}
-        self.cards = {}
-        self.grid_order = []
+        self.grid_order = []              # les vignettes (self.cards) sont retirées de l'écran par rebuild_grid
         self.modified_entries = set()
         self.explicitly_moved = set()
         # Les numéros de pages ne repartent PAS de 1 : les fichiers de travail (scan-1.png...) portent ce numéro, et

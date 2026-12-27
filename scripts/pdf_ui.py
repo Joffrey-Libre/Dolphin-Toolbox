@@ -231,6 +231,22 @@ def ajouter_antidote(ed):
     ed.customContextMenuRequested.connect(menu)
 
 
+class _ValiderAuClavier(QObject):
+    """Zone de saisie de plusieurs lignes : Ctrl + Entrée valide la fenêtre, Entrée seule va à la ligne."""
+
+    def __init__(self, zone, valider):
+        super().__init__(zone)
+        self._valider = valider
+        zone.installEventFilter(self)
+
+    def eventFilter(self, _zone, event):
+        if (event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+            self._valider()
+            return True
+        return False
+
+
 def ask_text(parent, title, label, text="", multiline=False, width=440):
     """Boîte de saisie toujours assez large pour afficher titre et texte en entier."""
     dlg = QInputDialog(parent)
@@ -247,6 +263,7 @@ def ask_text(parent, title, label, text="", multiline=False, width=440):
         # Retour à la ligne automatique : tout le texte reste visible sans défiler.
         for ed in dlg.findChildren(QPlainTextEdit):
             ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+            _ValiderAuClavier(ed, dlg.accept)
         dlg.resize(max(width, dlg.width()), max(260, dlg.height()))
     for ed in dlg.findChildren(QPlainTextEdit) + dlg.findChildren(QLineEdit):
         ajouter_antidote(ed)
@@ -262,8 +279,9 @@ def ask_edit_text(parent, a, on_change, on_size=None):
     dlg.setWindowTitle("Modifier le texte" if a["type"] == "text" else "Modifier le tampon")
     dlg.setMinimumWidth(640)
     lay = QVBoxLayout(dlg)
-    lay.addWidget(QLabel("Texte :"))
+    lay.addWidget(QLabel("Texte (Entrée : aller à la ligne, Ctrl + Entrée : valider) :"))
     edit = QPlainTextEdit()
+    _ValiderAuClavier(edit, dlg.accept)
     edit.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
     edit.setPlainText(a["text"])
     edit.setMinimumHeight(140)
@@ -822,5 +840,5 @@ def tool_icon(name, color_hex, size=28):
     return QIcon.fromTheme(ICON_THEME_NAMES.get(name, ""))
 
 
-APP_VERSION = "0.13.241"
+APP_VERSION = "0.13.244"
 APP_VERSION = projet.VERSION_EDITION or APP_VERSION     # AppImage : sa propre numérotation (0.1.x), donnée par son projet.py

@@ -9,18 +9,45 @@ import subprocess
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QPixmap
 from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox, QLabel, QMessageBox, QPlainTextEdit, QVBoxLayout
+    QApplication, QCheckBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+    QVBoxLayout
 )
 from pdf_annot import annot_baseline_offset, annot_bounds, annot_font, paint_annots
 from pdf_fixtext import (
     _same_text_line, ask_fix_text, fix_font_runs, fix_sample_colors, fix_words_and_fonts, fix_words_image,
     guess_font_family, join_words_in_lines, resolve_pdf_font
 )
-from pdf_ui import Busy, ask_edit_text, bg_call
+from pdf_ui import Busy, ask_edit_text, bg_call, set_tooltip
 
 
 class TexteMixin:
-    """Méthodes de PageViewer déplacées ici (code inchangé)."""
+    """Mélangé à PageViewer : textes posés et « Corriger le texte »."""
+
+    def _bandeau_correction(self):
+        """Bandeau affiché au-dessus de la page tant que « Corriger le texte » est actif, avec un bouton pour l'arrêter."""
+        self.bandeau_fix = QFrame()
+        self.bandeau_fix.setObjectName("bandeauCorrection")
+        self.bandeau_fix.setStyleSheet("QFrame#bandeauCorrection { background: #fff9c4; border: 1px solid #d4c430; border-radius: 6px; } "
+                                       "QFrame#bandeauCorrection QLabel { color: #333333; }")
+        ligne = QHBoxLayout(self.bandeau_fix)
+        ligne.setContentsMargins(12, 4, 6, 4)
+        ligne.addWidget(QLabel("Correction du texte active : cliquez sur un mot encadré en bleu."))
+        ligne.addStretch()
+        arreter = QPushButton("Arrêter")
+        set_tooltip(arreter, "Arrête la correction du texte et retire les cadres bleus. Vos corrections sont gardées.")
+        arreter.clicked.connect(self.arreter_correction)
+        ligne.addWidget(arreter)
+        self.bandeau_fix.setVisible(False)
+        return self.bandeau_fix
+
+    def arreter_correction(self):
+        """« Corriger le texte » s'éteint : bouton du bandeau, autre page ou autre fonction."""
+        if self.annot_tool == "fix":
+            self.set_annot_tool("select")
+
+    def _fix_a_jour(self):
+        """Les mots repérés sont-ils bien ceux de l'image affichée ?"""
+        return self.base_pix is not None and not self.rotation % 360 and self._fix_key == (self.entry_id, self.base_pix.cacheKey())
 
     def _ensure_fix_boxes(self, quiet=False):
         """Repère les mots de la page (texte du PDF, sinon OCR) pour l'outil « Corriger ».
@@ -72,20 +99,6 @@ class TexteMixin:
                 "En attendant, glissez un rectangle sur la zone pour écrire par-dessus.")
 
     def _fix_finish(self):
-        """« Corriger le texte » : fin du clic ou du glissé (voir _fix_finish_inner). Si on corrige une ligne
-        déjà corrigée, l'ancienne correction est retirée le temps de la fenêtre ; elle revient si on annule."""
-        self._fix_removed = []
-        try:
-            self._fix_finish_inner()
-        finally:
-            rem = getattr(self, "_fix_removed", [])
-            if rem:
-                for i, b in rem:
-                    self.annots.insert(min(i, len(self.annots)), b)
-                self._fix_removed = []
-                self.canvas.update()
-
-    def _fix_finish_inner(self):
         """« Corriger le texte » : fin du clic ou du glissé. Trouve le ou les mots visés,
         la police d'origine, ouvre la fenêtre de correction et applique le résultat."""
         r = self._fix_rect if self._fix_rect is not None else QRectF()
@@ -113,18 +126,18 @@ class TexteMixin:
                 old = " ".join(t for _r, t in sel)
             else:
                 box, old = r, ""
-        # Un texte déjà corrigé est visé : on repart de la page d'origine (l'ancienne correction est retirée
-        # le temps de la fenêtre) avec le texte déjà écrit pré-rempli, au lieu de lire du texte qui n'existe plus.
-        prev, prev_text = None, None
+        # Un texte déjà corrigé est visé : on repart de la page d'origine (image de travail sans l'ancienne correction)
+        # avec le texte déjà écrit pré-rempli, au lieu de lire du texte qui n'existe plus.
+        prev, prev_text, replaced = None, None, []
         c0 = r.center()
         for a0 in reversed(self.annots):
             if a0.get("fix") and a0.get("type") == "text" and a0.get("grp") and annot_bounds(a0).adjusted(-3, -3, 3, 3).contains(c0):
                 prev = a0
                 break
         if prev is not None:
-            group = [(i, b) for i, b in enumerate(self.annots) if b.get("grp") == prev["grp"]]
+            group = [b for b in self.annots if b.get("grp") == prev["grp"]]
             zone = annot_bounds(prev)
-            for _i, b in group:
+            for b in group:
                 zone = zone.united(annot_bounds(b))
             ws = self._fix_words_in(zone)
             if ws:
@@ -134,9 +147,7 @@ class TexteMixin:
                     box = box.united(rr)
                 old = " ".join(t for _r, t in ws)
                 prev_text = prev["text"]
-                self._fix_removed = group
-                ids = {id(b) for _i, b in group}
-                self.annots[:] = [b for b in self.annots if id(b) not in ids]
+                replaced = group
             else:
                 prev = None
         modes = [("Ce texte", box, old)]
@@ -145,8 +156,10 @@ class TexteMixin:
             modes.append(("Toute la ligne", line[0], line[1]))
         if self.base_pix is not None:
             # Image de travail = la page telle qu'elle apparaît (avec les corrections déjà faites) :
-            # les couleurs, l'aperçu « Avant » et l'encre des lignes voisines en tiennent compte.
-            self._fix_img = self._fix_work_image()
+            # les couleurs et l'encre des lignes voisines en tiennent compte. La correction visée n'y est pas ;
+            # l'aperçu « Avant », lui, montre ce que l'on voit sur la page.
+            self._fix_img = self._fix_work_image(replaced)
+            self._fix_before = self._fix_work_image() if replaced else self._fix_img
         det = self._fix_font_at(box)
         default_font, init_bold, det_name = False, False, None
         self._fix_italic = False
@@ -207,7 +220,7 @@ class TexteMixin:
                                   font_note, font_raw, estimated, self._fix_guess_font if self._fix_img is not None else None,
                                   g_others if estimated else None, prev_text)
         finally:
-            self._fix_img = None
+            work, self._fix_img, self._fix_before = self._fix_img, None, None
             self._fix_cc = None
             self._fix_ink = None
         if answer is None:
@@ -215,13 +228,13 @@ class TexteMixin:
             return
         new, bold, serif, mode = answer
         _label, box, old = modes[mode]
-        if new == old and bold == init_bold and serif == default_font and not self._fix_weight:
+        if new == (old if prev is None else prev_text) and bold == init_bold and serif == default_font and not self._fix_weight:
             self._fix_italic = False
             self._fix_weight = 0
             return
         if not old and not new.strip():
             return
-        self._fix_apply(box, new, bold, serif, old)
+        self._fix_apply(box, new, bold, serif, old, work, replaced)
         self._fix_italic = False
         self._fix_weight = 0
 
@@ -406,13 +419,22 @@ class TexteMixin:
 
     def _fix_guess_font(self, box, old):
         """Police installée la plus ressemblante au texte de la zone (voir guess_font_family), d'après ses mots
-        les plus larges. Sert pour un scan (police inconnue) comme pour un PDF dont la police n'est pas installée."""
+        les plus larges. Sert pour un scan (police inconnue) comme pour un PDF dont la police n'est pas installée.
+        Un montant ou une date ne suffit pas : les chiffres se ressemblent trop d'une police à l'autre. On regarde alors
+        les mots de la même ligne."""
         img = self._fix_img
         words = self._fix_words_in(box)
-        cand = [(rr, t) for rr, t in words if len(t) >= 4 and t.isalpha()]
-        cand.sort(key=lambda w: -w[0].width())
+
+        def lettres(mots):
+            return sorted(((rr, t) for rr, t in mots if len(t) >= 3 and t.isalpha()), key=lambda w: -w[0].width())
+        cand, chiffres = lettres(words), None
         if not cand and len(words) == 1 and len(old.strip()) >= 3:
-            cand = words
+            chiffres = words[0]
+            cand = lettres((rr, t) for rr, t in self._fix_ref_words(box) if 0.6 < rr.height() / box.height() < 1.7)
+            if len(cand) < 3:
+                cand.append(chiffres)            # peu de mots sur la ligne : les chiffres comptent aussi
+            if len(cand) == 1:
+                chiffres = None
         if not cand:
             return None
         try:
@@ -422,16 +444,18 @@ class TexteMixin:
                 base = self._fix_baseline_of(rr, bg, img)
                 if base is not None:
                     items.append((rr, t, base))
-            return guess_font_family(img, items, bg) if items else None
+            base = self._fix_baseline_of(chiffres[0], bg, img) if chiffres else None
+            return guess_font_family(img, items, bg, (*chiffres, base) if base is not None else None) if items else None
         except Exception:
             return None
 
-    def _fix_work_image(self):
-        """Page telle qu'elle apparaît (corrections déjà faites comprises), en RGB32."""
+    def _fix_work_image(self, without=()):
+        """Page telle qu'elle apparaît (corrections déjà faites comprises, sauf celles de « without »), en RGB32."""
         img = self.base_pix.toImage().convertToFormat(QImage.Format.Format_RGB32)
-        if self.annots:
+        annots = [a for a in self.annots if not any(a is b for b in without)]
+        if annots:
             pt = QPainter(img)
-            paint_annots(pt, self.annots, 1.0)
+            paint_annots(pt, annots, 1.0)
             pt.end()
         return img
 
@@ -734,33 +758,24 @@ class TexteMixin:
         crop = QRectF(box.left() - pad, tb.top() - pad, right - box.left() + 2 * pad,
                       tb.height() + pad + extra).intersected(QRectF(self.base_pix.rect()))
         cr = crop.toAlignedRect()
-        cur = getattr(self, "_fix_img", None)
-        before = QPixmap.fromImage(cur.copy(cr)) if cur is not None else self.base_pix.copy(cr)
-        after = QPixmap(before)
+        before, after = QPixmap.fromImage(self._fix_before.copy(cr)), QPixmap.fromImage(self._fix_img.copy(cr))
         painter = QPainter(after)
         painter.translate(-cr.x(), -cr.y())
         paint_annots(painter, made, 1.0)
         painter.end()
         return before, after
 
-    def _fix_apply(self, box, new, bold=False, serif=False, old=""):
-        """Efface la zone (couleur du fond) et écrit le nouveau texte par-dessus, à la
-        même taille et à la même couleur. Deux annotations liées : une seule annulation."""
+    def _fix_apply(self, box, new, bold, serif, old, img, replaced):
+        """Efface la zone (couleur du fond) et écrit le nouveau texte par-dessus, à la même taille et à la même
+        couleur. Deux annotations liées : une seule annulation. replaced : l'ancienne correction, s'il y en a une."""
         self._grp += 1
-        made = self._fix_build(box, new, bold, serif, old, self._grp)
-        rem = getattr(self, "_fix_removed", [])
-        if rem:                                  # correction d'un texte déjà corrigé : l'ancienne remplace-t-elle la nouvelle
-            for i, b in rem:
-                self.annots.insert(min(i, len(self.annots)), b)
-            self._fix_removed = []
+        made = self._fix_build(box, new, bold, serif, old, self._grp, img)
         self.push_history()
-        if rem:
-            ids = {id(b) for _i, b in rem}
-            self.annots[:] = [b for b in self.annots if id(b) not in ids]
-        self.annots += made
+        self.annots[:] = [a for a in self.annots if not any(a is b for b in replaced)] + made
         self.sel = made[-1]
         self.sync_annot_panel()             # l'outil reste actif : c'est l'utilisateur qui en change
         self.update_buttons()
+        self.canvas.update()
 
     def copy_text_in(self, rect):
         """« Copier le texte » : lit le texte (PDF, sinon OCR) sous le rectangle tracé, le montre pour vérification,

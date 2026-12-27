@@ -27,6 +27,8 @@ RACINE = "/opt/" + NOM
 # en proposerait un second. L'éditeur le cherche lui-même, quelle que soit son origine, et le propose s'il manque.
 RECOMMANDES = {"deb": ["sane-utils", "cups-client", "pkexec | policykit-1"],
                "rpm": ["sane-backends", "cups-client"]}
+# Bibliothèque de base du système : trop ancienne, l'éditeur ne démarrerait pas. Le système refuse alors l'installation et le dit.
+DEPENDANCES = {"deb": "libc6 (>= 2.38)", "rpm": "glibc >= 2.38"}
 
 
 def version_de(appimage):
@@ -205,6 +207,8 @@ def configuration(version, racine, travail, paquet):
         "scripts:",
         "  postinstall: %s" % f_index,
         "  postremove: %s" % f_index,
+        "depends:",
+        '  - "%s"' % DEPENDANCES[paquet],
         "recommends:",
     ] + ["  - %s" % r for r in RECOMMANDES[paquet]] + ["contents:"]
     for c in contenu:

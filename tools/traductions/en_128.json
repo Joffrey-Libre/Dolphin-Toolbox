@@ -1,0 +1,15 @@
+[
+ "The editor itself was installed from a package. To remove it, use your software centre, or copy this command into a terminal:",
+ "Remove what is ticked",
+ "Removing the components… Please wait.",
+ "Removal finished",
+ "The components have been removed. The log below can be read and copied.",
+ "The editor has been uninstalled.",
+ "Settings, signatures and logs erased.",
+ "No component was removed: other software uses them.",
+ "The editor itself is still installed. To remove it too, use your software centre or copy this command into a terminal, then close this window:",
+ "Close the editor",
+ "Closes this window and the editor",
+ "Back to the editor",
+ "Closes this window and keeps the editor open"
+]

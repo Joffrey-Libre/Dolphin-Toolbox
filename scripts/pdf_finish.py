@@ -864,8 +864,8 @@ def _pdf_tokens(data):
         yield start, i, "op"
 
 
-def _strip_watermark_blocks(data, wm_props, wm_xobjects):
-    """Retire d'un flux de contenu les blocs de filigrane. wm_props / wm_xobjects : noms
+def _strip_watermark_blocks(data, wm_props, wm_xobjects, blocs=True):
+    """Retire d'un flux de contenu les blocs de filigrane (blocs=False : seulement les objets nommés). wm_props / wm_xobjects : noms
     (avec « / ») de propriétés de calque et d'objets image/formulaire appartenant à un
     calque de filigrane. Renvoie (nouveau flux, nombre de blocs retirés)."""
     ranges, stack, operand_start = [], [], None
@@ -880,7 +880,7 @@ def _strip_watermark_blocks(data, wm_props, wm_xobjects):
             statement = data[first:end]
             is_wm = False
             if word == b"BDC":
-                if statement.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", statement):
+                if blocs and statement.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", statement):
                     is_wm = True
                 m = re.match(rb"/OC\s*(/[^\s/<>\[\]()]+)\s*BDC", statement)
                 if m and m.group(1).decode("latin-1") in wm_props:
@@ -906,8 +906,17 @@ def _strip_watermark_blocks(data, wm_props, wm_xobjects):
     return bytes(out), len(ranges)
 
 
-def remove_watermarks(src_pdf, dst_pdf):
-    """Retire les filigranes « propres » (voir plus haut) de src_pdf, écrit dst_pdf.
+# Début exact du calque des numéros posé par apply_marks : les en-têtes et pieds de page des autres logiciels s'écrivent autrement.
+_NOS_NUMEROS = re.compile(rb"/Artifact <</Type /Pagination /Subtype /(Header|Footer)>> BDC\s")
+
+
+def remove_page_numbers(src_pdf, dst_pdf):
+    """Retire les numéros de page posés par l'éditeur. Même fonctionnement que remove_watermarks."""
+    return remove_watermarks(src_pdf, dst_pdf, numeros=True)
+
+
+def remove_watermarks(src_pdf, dst_pdf, numeros=False):
+    """Retire les filigranes « propres » (voir plus haut) de src_pdf (numeros=True : les numéros de l'éditeur), écrit dst_pdf.
     Renvoie le nombre d'éléments retirés ; si c'est 0, dst_pdf n'est PAS créé.
     Lève RuntimeError (message en français) si le PDF ne peut pas être lu."""
     res = run_qpdf(["--json=2", "--json-stream-data=none", src_pdf])
@@ -946,7 +955,7 @@ def remove_watermarks(src_pdf, dst_pdf):
 
     # calques « filigrane »
     wm_layers = set()
-    for key, obj in objs.items():
+    for key, obj in ({} if numeros else objs).items():
         val = obj.get("value") if isinstance(obj, dict) else None
         if isinstance(val, dict) and val.get("/Type") == "/OCG" and WM_NAME_RE.search(text(val.get("/Name"))):
             wm_layers.add(key[4:])
@@ -992,10 +1001,13 @@ def remove_watermarks(src_pdf, dst_pdf):
     wm_forms = set()
     for ref, (_dic, data) in form_data.items():
         head = data[:300].lstrip()
-        if head.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", head[:150]):
+        if numeros:
+            if _NOS_NUMEROS.match(head):
+                wm_forms.add(ref)
+        elif head.startswith(b"/Artifact") and re.search(rb"/Subtype\s*/Watermark", head[:150]):
             wm_forms.add(ref)
     # formulaire déclaré comme filigrane dans ses informations : /PieceInfo << /ADBE_CompoundType << /Private /Watermark… >> >>
-    for ref in forms:
+    for ref in ([] if numeros else forms):
         dic = body(ref)
         piece = deref(dic.get("/PieceInfo")) if isinstance(dic, dict) else None
         compound = deref(piece.get("/ADBE_CompoundType")) if isinstance(piece, dict) else None
@@ -1026,7 +1038,7 @@ def remove_watermarks(src_pdf, dst_pdf):
         # annotations « Watermark »
         annots_ref = page.get("/Annots")
         annots = deref(annots_ref)
-        if isinstance(annots, list):
+        if isinstance(annots, list) and not numeros:
             kept = []
             for ref in annots:
                 annot = body(ref) if isinstance(ref, str) else None
@@ -1055,7 +1067,7 @@ def remove_watermarks(src_pdf, dst_pdf):
         dic, data = loaded[ref]
         if b"BDC" not in data and b"Do" not in data:
             continue
-        new_data, removed = _strip_watermark_blocks(data, wm_props, wm_xobjects)
+        new_data, removed = _strip_watermark_blocks(data, wm_props, wm_xobjects, blocs=not numeros)
         if removed:
             count += removed
             updates[ref] = {"stream": {"dict": dic, "data": base64.b64encode(new_data).decode("ascii")}}

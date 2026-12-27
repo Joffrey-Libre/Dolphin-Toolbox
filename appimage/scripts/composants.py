@@ -393,8 +393,9 @@ def installer(manquants, gestionnaire, parent=None, mode="pkexec", mot_de_passe=
                     _t("Installation des composants… Merci de patienter ; si le système demande votre mot de passe, saisissez-le dans sa fenêtre."))
 
 
-def executer(cmd, mode, mot_de_passe, parent, titre, intro, garder_ouvert=False):
-    """Exécute une commande d'administration avec une fenêtre de suivi (journal en direct). Renvoie (réussi, journal)."""
+def executer(cmd, mode, mot_de_passe, parent, titre, intro, fin=None):
+    """Exécute une commande d'administration avec une fenêtre de suivi (journal en direct). Renvoie (réussi, journal).
+    fin = (titre, texte) affichés à la réussite : la fenêtre reste alors ouverte, pour lire et copier le journal."""
     from PyQt6.QtCore import QProcess, QProcessEnvironment
     from PyQt6.QtWidgets import QDialog, QVBoxLayout, QProgressBar, QPlainTextEdit, QLabel, QDialogButtonBox
     if cmd is None:
@@ -439,7 +440,11 @@ def executer(cmd, mode, mot_de_passe, parent, titre, intro, garder_ouvert=False)
         barre.setRange(0, 1)
         barre.setValue(1 if code == 0 else 0)
         bb.button(QDialogButtonBox.StandardButton.Close).setEnabled(True)
-        if code == 0 and not garder_ouvert:
+        if code == 0 and fin:
+            d.setWindowTitle(fin[0])
+            lab.setText(fin[1])
+            bb.button(QDialogButtonBox.StandardButton.Close).setText(_t("Continuer"))
+        elif code == 0:
             d.accept()
 
     p.readyReadStandardOutput.connect(lire)
@@ -468,9 +473,27 @@ def conseil_pkexec(famille):
         return "sudo apt install pkexec"
 
 
+def ligne_commande(commande):
+    """Commande à taper dans un terminal : champ sélectionnable et bouton « Copier la commande »."""
+    from PyQt6.QtWidgets import QWidget, QHBoxLayout, QLineEdit, QPushButton, QApplication
+    w = QWidget()
+    h = QHBoxLayout(w)
+    h.setContentsMargins(0, 0, 0, 0)
+    code = QLineEdit(commande)
+    code.setReadOnly(True)
+    code.setStyleSheet("QLineEdit{background:#ffffff;color:#000000;border:1px solid #888;border-radius:6px;padding:6px;font-family:monospace}")
+    code.setMinimumWidth(code.fontMetrics().horizontalAdvance(commande) + 60)
+    h.addWidget(code, 1)
+    b = QPushButton(_t("Copier la commande"))
+    b.setToolTip(_t("Copie la commande dans le presse-papiers"))
+    b.clicked.connect(lambda: (QApplication.clipboard().setText(commande), b.setText(_t("Copié ✓"))))
+    h.addWidget(b)
+    return w
+
+
 def _cadre_pkexec(commande):
     """Cadre jaune : pkexec est absent, voici la commande pour l'installer (ou continuer avec le mot de passe ci-dessous)."""
-    from PyQt6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QApplication
+    from PyQt6.QtWidgets import QFrame, QVBoxLayout, QLabel
     cadre = QFrame()
     cadre.setObjectName("cadrepk")
     cadre.setStyleSheet("QFrame#cadrepk{background:#fff4b8;border:2px solid #d9a400;border-radius:10px}"
@@ -483,16 +506,7 @@ def _cadre_pkexec(commande):
     l = QLabel(_t("Sur ce système, le composant « pkexec » n'est pas installé. C'est lui qui permet d'ouvrir la fenêtre d'autorisation du système, sans que l'éditeur ne voie votre mot de passe. Sous Debian, il s'installe en ligne de commande : ouvrez un terminal, tapez la commande ci-dessous, puis relancez l'éditeur.")
                )
     l.setWordWrap(True); v.addWidget(l)
-    h = QHBoxLayout()
-    code = QLineEdit(commande)
-    code.setReadOnly(True)
-    code.setStyleSheet("QLineEdit{background:#ffffff;color:#000000;border:1px solid #888;border-radius:6px;padding:6px;font-family:monospace}")
-    h.addWidget(code, 1)
-    b = QPushButton(_t("Copier"))
-    b.setToolTip(_t("Copie la commande dans le presse-papiers"))
-    b.clicked.connect(lambda: (QApplication.clipboard().setText(commande), b.setText(_t("Copié ✓"))))
-    h.addWidget(b)
-    v.addLayout(h)
+    v.addWidget(ligne_commande(commande))
     g = QLabel("<b>" + _t("Vous pouvez aussi continuer sans l'installer : saisissez le mot de passe ci-dessous.") + "</b>")
     g.setWordWrap(True)
     v.addWidget(g)
@@ -686,113 +700,6 @@ def effacer_donnees(dossiers, garder=()):
             else:
                 try: os.remove(c)
                 except OSError: pass
-
-
-def desinstaller(parent=None):
-    """Fenêtre « Désinstaller » : composants ajoutés et/ou éditeur lui-même."""
-    from PyQt6.QtWidgets import QCheckBox, QDialogButtonBox, QMessageBox, QDialog
-    famille, gestionnaire, nom = detecter_distribution()
-    ajoutes = paquets_ajoutes() if gestionnaire in INSTALLATION_AUTO else []
-    _raccourcis, appimage = elements_editeur()
-    html = (f"<p><b>{_t('Désinstaller')}</b></p>"
-            f"<p>{_t('Choisissez ce que vous voulez retirer. Vos documents ne sont jamais touchés.')}</p>")
-    d, bb, haut = _fenetre(_t("Éditeur de PDF avancé"), html, None, parent)
-    case_c = QCheckBox(_t("Retirer les composants ajoutés par l’éditeur"))
-    if ajoutes:
-        case_c.setChecked(True)
-        case_c.setToolTip(", ".join(ajoutes))
-        info_c = ", ".join(ajoutes)
-    else:
-        case_c.setEnabled(False)
-        griser(case_c)
-        info_c = _t("aucun composant n’a été ajouté par l’éditeur")
-    from PyQt6.QtWidgets import QLabel
-    lc = QLabel("<i>" + info_c + "</i>")
-    lc.setWordWrap(True)
-    if not ajoutes:
-        griser(lc, 0.7)
-    case_e = QCheckBox(_t("Supprimer l’éditeur lui-même (fichier AppImage et raccourcis)"))
-    case_e.setChecked(False)          # par prudence : l'éditeur ne se supprime jamais sans que l'utilisateur l'ait coché
-    case_e.setToolTip(appimage or _t("Le fichier AppImage n’a pas été retrouvé : seuls les raccourcis seront retirés."))
-    paquet = os.environ.get("EDITEUR_PAQUET", "")
-    if paquet in ("deb", "rpm"):
-        # Installé par un paquet : c'est le gestionnaire de paquets qui le retire (les fichiers appartiennent au système).
-        case_e.setText(_t("Supprimer l’éditeur lui-même"))
-        case_e.setEnabled(False)
-        griser(case_e)
-        commande = {"deb": "sudo apt remove editeur-pdf-avance"}.get(paquet) or {
-            "urpmi": 'su -c "urpme editeur-pdf-avance"', "zypper": "sudo zypper remove editeur-pdf-avance"}.get(
-            gestionnaire, "sudo dnf remove editeur-pdf-avance")
-        le = QLabel("<i>" + _t("L’éditeur a été installé par un paquet : désinstallez-le avec votre logithèque, ou avec la commande :")
-                    + " <nobr><code>" + commande + "</code></nobr></i>")      # la commande ne se coupe jamais
-    else:
-        le = QLabel("<i>" + _t("Vos réglages sont conservés, pour une réinstallation plus tard.") + "</i>")
-    le.setWordWrap(True)
-    case_r = QCheckBox(_t("Effacer aussi mes réglages, signatures et journaux"))
-    case_r.setChecked(False)
-    case_r.setToolTip(_t("Pour repartir de zéro : l’éditeur oubliera vos réglages, vos signatures enregistrées et ses journaux. "
-                         "C’est définitif. L’éditeur se fermera ensuite."))
-    lr = QLabel("<i>" + (_t("La Boîte à outils Dolphin est installée : les réglages qu’elle partage avec l’éditeur sont conservés.")
-                         if toolbox_presente() else _t("Définitif : vos documents ne sont pas concernés.")) + "</i>")
-    lr.setWordWrap(True)
-    if not dossiers_donnees():
-        case_r.setEnabled(False)
-        griser(case_r)
-    for w in (case_c, lc, case_e, le, case_r, lr):
-        haut.insertWidget(haut.count() - 1, w)
-    B = QDialogButtonBox.StandardButton
-    bb.addButton(B.Ok).setText(_t("Désinstaller"))
-    bb.addButton(B.Cancel).setText(_t("Annuler"))
-    bb.button(B.Ok).setToolTip(_t("Retire ce qui est coché, après une dernière confirmation"))
-    bb.button(B.Cancel).setToolTip(_t("Ne rien retirer"))
-    bb.button(B.Ok).clicked.connect(d.accept)
-    bb.button(B.Cancel).clicked.connect(d.reject)
-    if _exec(d) != QDialog.DialogCode.Accepted or not (case_c.isChecked() or case_e.isChecked() or case_r.isChecked()):
-        return
-    retirables, conserves = ([], [])
-    if case_c.isChecked() and ajoutes:
-        retirables, conserves = plan_retrait(gestionnaire, ajoutes)
-    lignes = []
-    if retirables: lignes.append(_t("Paquets retirés :") + " " + ", ".join(retirables))
-    for p, raison in conserves: lignes.append(_t("Conservé :") + f" {p} ({_t(raison)})")
-    if retirables: lignes.append(_t("Les paquets arrivés en même temps par dépendance restent en place : d’autres logiciels peuvent s’en servir."))
-    if case_e.isChecked(): lignes.append(_t("L’éditeur sera supprimé ; il se fermera ensuite."))
-    if case_r.isChecked(): lignes.append(_t("Vos réglages, signatures et journaux seront effacés ; l’éditeur se fermera ensuite."))
-    if QMessageBox.question(parent, _t("Éditeur de PDF avancé"), _t("Confirmer ?") + "\n\n" + "\n".join(lignes)) != QMessageBox.StandardButton.Yes:
-        return
-    if retirables:
-        droits = obtenir_droits(famille, parent)
-        if droits is None:
-            return
-        mode, mdp = droits
-        ok, _journal = executer(commande_retrait(gestionnaire, retirables, mode), mode, mdp, parent,
-                                _t("Retrait en cours"), _t("Retrait des composants… Merci de patienter. Cette fenêtre reste ouverte à la fin : vous pourrez lire et copier le journal, puis la fermer."),
-                                garder_ouvert=True)
-        mdp = None
-        if ok:
-            reste = [p for p in paquets_ajoutes() if p not in retirables]
-            os.makedirs(dossier_donnees(), exist_ok=True)
-            with open(fichier_registre(), "w", encoding="utf-8") as f:
-                f.write("\n".join(reste) + ("\n" if reste else ""))
-        else:
-            QMessageBox.warning(parent, _t("Éditeur de PDF avancé"), _t("Le retrait des composants n’a pas abouti. Rien d’autre n’a été retiré."))
-            return
-    if case_r.isChecked():
-        effacer_donnees(dossiers_donnees(), garder=[fichier_registre()] if paquets_ajoutes() else [])
-        retirer_favori_gnome()
-        if mode_paquet():                                # raccourci du Bureau posé par l'assistant (l'AppImage a sa case)
-            r = raccourci_bureau_paquet()
-            if r and os.path.isfile(r) and not os.path.islink(r):
-                os.remove(r)
-    if case_e.isChecked():
-        retirer_editeur(*elements_editeur())
-        QMessageBox.information(parent, _t("Éditeur de PDF avancé"), _t("L’éditeur a été désinstallé. Il va se fermer."))
-        os._exit(0)
-    if case_r.isChecked():
-        QMessageBox.information(parent, _t("Éditeur de PDF avancé"),
-                                _t("Vos réglages ont été effacés. L’éditeur va se fermer : au prochain lancement, il repartira de zéro."))
-        os._exit(0)
-    QMessageBox.information(parent, _t("Éditeur de PDF avancé"), _t("Composants retirés."))
 
 
 # ── Menu des applications et raccourci sur le Bureau ──────────────────────────

@@ -41,7 +41,7 @@ except ImportError:
 
 
 try:
-    from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QWidget, QMessageBox, QFileDialog, QInputDialog, QColorDialog, QLineEdit
+    from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QWidget, QMessageBox, QFileDialog, QInputDialog, QColorDialog, QLineEdit, QProgressDialog
     from PyQt6.QtCore import Qt, QObject, QEvent, QEventLoop, QTimer, QRect, QSize, QPointF, QRectF
     from PyQt6.QtGui import QPixmap, QPainter, QColor, QPen
     from PyQt6.QtGui import QPainterPath, QCursor
@@ -406,6 +406,12 @@ def install_dialog_guard(main):
             if self is main:
                 return _ORIG_EXEC(self)
             self.setWindowModality(Qt.WindowModality.NonModal)
+            # Une fenêtre d'attente modale (import en cours…) bloquerait celle-ci : la question du mot de passe s'affichait, mais on
+            # ne pouvait rien y écrire. Elle se cache le temps de la réponse.
+            attentes = []
+            while isinstance(QApplication.activeModalWidget(), QProgressDialog):
+                attentes.append(QApplication.activeModalWidget())
+                attentes[-1].hide()
             loop = QEventLoop()
             self.finished.connect(loop.quit)
             self.show()
@@ -416,6 +422,8 @@ def install_dialog_guard(main):
                 self.finished.disconnect(loop.quit)
             except (TypeError, RuntimeError):
                 pass
+            for attente in attentes:
+                attente.show()
             return QDialog.result(self)          # pas self.result : certaines fenêtres ont un attribut « result »
         return exec_
 

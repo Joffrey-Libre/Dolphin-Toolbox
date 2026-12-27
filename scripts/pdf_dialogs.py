@@ -70,7 +70,7 @@ from pdf_scanclean import (
 )
 from pdf_annot import (
     DEFAULT_PARAMS, render_pipeline, params_are_default, paper_color,
-    SIG_THICK_MAX, SignatureDrawCanvas, _clean_sig_name, _save_signature_from_file, _sig_path,
+    SIG_THICK_MAX, SIG_THICK_MIN, SignatureDrawCanvas, _clean_sig_name, _save_signature_from_file, _sig_path,
     delete_signature, list_signatures, load_signature, rename_signature, set_signature_thickness,
     signature_thickness,
 )
@@ -194,6 +194,7 @@ class SignatureDialog(QDialog):
         body.addWidget(self.list)
         self.preview = QLabel()
         self.preview.setMinimumSize(340, 150)
+        self.preview.setWordWrap(True)
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setFrameShape(QFrame.Shape.StyledPanel)
         body.addWidget(self.preview, 1)
@@ -203,13 +204,17 @@ class SignatureDialog(QDialog):
         self.thick_label_min = QLabel("fin")
         thick.addWidget(self.thick_label_min)
         self.thick = QSlider(Qt.Orientation.Horizontal)
-        self.thick.setRange(0, SIG_THICK_MAX)
+        self.thick.setRange(SIG_THICK_MIN, SIG_THICK_MAX)
         self.thick.setPageStep(1)
-        set_tooltip(self.thick, "Pour une signature numérisée dont le trait est léger : épaissit et fonce le tracé "
-                                "(fond transparent conservé). Le réglage est gardé avec la signature ; « 0 » "
-                                "redonne le tracé d'origine. Au-delà d'un certain niveau, les boucles se remplissent.")
+        set_tooltip(self.thick, "Vers la gauche : affine le trait. Vers la droite : épaissit et fonce un trait trop léger "
+                                "(fond transparent conservé). Le réglage est gardé avec la signature. Au-delà d'un certain "
+                                "niveau, les boucles se remplissent.")
         thick.addWidget(self.thick, 1)
         thick.addWidget(QLabel("épais"))
+        self.thick_value = QLabel()
+        self.thick_value.setMinimumWidth(self.thick_value.fontMetrics().horizontalAdvance("trait d'origine") + 8)
+        self.thick.valueChanged.connect(self._montrer_niveau)
+        thick.addWidget(self.thick_value)
         self.thick_timer = QTimer(self)
         self.thick_timer.setSingleShot(True)
         self.thick_timer.setInterval(250)
@@ -254,6 +259,10 @@ class SignatureDialog(QDialog):
             self.list.setCurrentRow(names.index(want))
         self._show(self.list.currentItem().text() if self.list.currentItem() else "")
 
+    def _montrer_niveau(self, niveau):
+        """Niveau du curseur, écrit à côté : « trait d'origine » au milieu, sinon -5 à +10."""
+        self.thick_value.setText("trait d'origine" if niveau == 0 else f"{niveau:+d}")
+
     def _apply_thickness(self):
         """Applique le niveau du curseur à la signature choisie, puis rafraîchit l'aperçu."""
         item = self.list.currentItem()
@@ -268,6 +277,7 @@ class SignatureDialog(QDialog):
             self.thick.blockSignals(True)
             self.thick.setValue(signature_thickness(name) if name else 0)
             self.thick.blockSignals(False)
+            self._montrer_niveau(self.thick.value())
         img = load_signature(name) if name else None
         if img is None:
             self.preview.setPixmap(QPixmap())
@@ -306,7 +316,7 @@ class SignatureDialog(QDialog):
         dlg = QDialog(self)
         dlg.setWindowTitle("Dessiner ma signature")
         lay = QVBoxLayout(dlg)
-        lay.addWidget(QLabel("Signe dans le cadre avec la souris (ou un stylet) :"))
+        lay.addWidget(QLabel("Signez dans le cadre avec la souris (ou un stylet) :"))
         canvas = SignatureDrawCanvas()
         lay.addWidget(canvas)
         row = QHBoxLayout()
@@ -1115,6 +1125,7 @@ SHORTCUT_SECTIONS = [
         ("Ctrl + W", "Fermer le document sans quitter l'éditeur", ["Ctrl+W"]),
         ("F1", "Fenêtre « À propos » (version, fonctions, raccourcis, Mode d'emploi)", ["F1"]),
         ("Ctrl + molette", "Taille des pages dans la grille", []),
+        ("Ctrl + clic", "Cocher ou décocher une page", []),
         ("Maj + clic", "Cocher une série de pages", []),
         ("Glisser une page", "La déplacer", []),
         ("Clic droit sur une page", "La mettre au début, à la fin ou à une position", []),
@@ -1548,8 +1559,9 @@ class FinishDialog(QDialog):
 
     PREVIEW_W = 420
 
-    def __init__(self, parent, numbering, watermark, pages, remove=False):
+    def __init__(self, parent, numbering, watermark, pages, remove=False, anciens_numeros=False):
         """remove : retirer le filigrane déjà présent dans le document.
+        anciens_numeros : le document a déjà des numéros posés par l'éditeur (une case propose de les retirer).
         pages : liste de (miniature, rotation, largeur en pt, hauteur en pt), une par
         page du PDF final, dans l'ordre (sert à l'aperçu ; image chargée à la demande)."""
         super().__init__(parent)
@@ -1617,6 +1629,14 @@ class FinishDialog(QDialog):
             grid.addWidget(widget, row, 1)
         grid.addWidget(self.num_count, 6, 0, 1, 2)
         form.addWidget(self.num_group)
+        self.rm_numeros = QCheckBox("Retirer les numéros déjà posés sur ce document")
+        self.rm_numeros.setChecked(anciens_numeros)
+        self.rm_numeros.setVisible(anciens_numeros)
+        set_tooltip(self.rm_numeros,
+            "Ce document a déjà été numéroté avec l'éditeur. Coché : ces anciens numéros disparaissent, avec ou sans nouvelle "
+            "numérotation. Décoché : les nouveaux numéros se posent par-dessus.<br>"
+            "Une page retouchée après avoir été numérotée est devenue une image : son ancien numéro reste.")
+        form.addWidget(self.rm_numeros)
 
         # ---- filigrane ----
         self.wm_group = QGroupBox("Filigrane")
@@ -1841,6 +1861,7 @@ class FinishDialog(QDialog):
                 return
         self.numbering, self.watermark = numbering, watermark
         self.remove = self.rm_group.isChecked()
+        self.retirer_numeros = self.rm_numeros.isChecked()
         self.accept()
 
 

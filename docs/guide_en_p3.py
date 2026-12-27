@@ -8,6 +8,8 @@ def partie(a, fig, astuce, attention, version):
 straighten it, annotate it, write on it, sign it, hide information…</p>
 {fig("02-visionneuse.png", "The viewer: page in the middle, action bar at the top, two tool tabs on the right.")}
 
+<p>Under the top bar, a <b>row</b> shows all the pages of the document, ticked or not. Click a number to open that page; click its box to put it in the PDF or take it out. An orange dot marks a page you have touched up.</p>
+
 <h2 id="en-barre">The top bar: modifying the page</h2>
 <table class="liste">
 <tr><th>Button</th><th>Role</th></tr>
@@ -49,7 +51,7 @@ a cross for the other tools. Place as many as you like in a row. “Select” is
 <h2 id="en-texte">The Text tab</h2>
 {fig("04-texte.png", "The Text tab: free text, tick, RECEIVED stamp and signature placed on the page.")}
 <ul>
-<li><b>Text</b>: click where you want it (the middle of the first line of the text lands on the cursor), then type (for example to fill in a scanned form). To move it, drag it (a click on an already placed text selects it, without placing another one); a double-click edits it. This also applies to stamps, signatures and ticks, as long as their tool is active.</li>
+<li><b>Text</b>: click where you want it (the middle of the first line of the text lands on the cursor), then type (for example to fill in a scanned form). To move it, drag it (a click on an already placed text selects it, without placing another one); a double-click edits it. The “Size” slider acts on the item you have just placed or clicked. This also applies to stamps, signatures and ticks, as long as their tool is active. In the input window, Enter starts a new line and Ctrl + Enter confirms.</li>
 <li><b>Size after placing</b>: for all these tools, place the item first, then set the “Size” slider: it acts on the last item placed, until the next click.</li>
 <li><b>Tick</b>: places a cross, a tick ✓ or a solid dot, centred on the clicked point. Ideal for ticking a box on a scanned form; the tool stays active to tick several boxes.</li>
 <li><b>Stamp</b>: “RECEIVED”, “PAID”, “PAID on…” (the date is typed, pre-filled with today), “SCANNED”, “SCANNED on” and “SCANNED AND SENT on” (today’s date automatically), “CERTIFIED COPY”, today’s date, or text of your choice.</li>
@@ -147,7 +149,7 @@ Processed pages <b>become images</b>: their text can no longer be selected (use 
 {fig("08-nettoyer-rogner.png", "“Clean and trim”: five combinable settings (including the “Colours: automatic choice” box), with before / after preview.", 90)}
 <p>A window with five combinable boxes, with a <b>before / after</b> preview:</p>
 <ul>
-<li><b>Sharpness</b>: white paper, sharper black text; in colour mode, coloured boxes or banners on an invoice keep their tint, cleaned. The <b>“Colours: automatic choice”</b> box, just below, is ticked by default and decides <b>by itself</b>: a page containing a logo, a stamp or coloured text <b>keeps its colours</b>; a black-and-white letter goes to greyscale (lighter file). Untick it to turn all pages to greyscale. The <b>“Keep the paper colour”</b> box (unticked by default) gives the paper back its original tint, for example a green sheet, instead of whitening it: the text stays sharp. For a photo, “Sharpness” is unticked automatically: it is meant for documents.</li>
+<li><b>Sharpness</b>: white paper, sharper black text; in colour mode, coloured boxes or banners on an invoice keep their tint, cleaned. The <b>“Colours: automatic choice”</b> box, just below, is ticked by default and decides <b>by itself</b>: a page containing a logo, a stamp or coloured text <b>keeps its colours</b>; a black-and-white letter goes to greyscale (lighter file). Untick it to turn all pages to greyscale. The <b>“Keep the paper colour”</b> box (unticked by default) gives the paper back its original tint, for example a green sheet, instead of whitening it: the text stays sharp. For a photo, “Sharpness” is unticked automatically: it is meant for documents. If a card (identity card, driving licence…) or a photo is placed on the page, it keeps its colours while the paper around it turns white. Paper that is yellowed or darker on one side is made uniform, and pale text is darkened.</li>
 <li><b>Erase the scan bands</b> (ticked by default): repaints in the paper colour the black or grey bands left by the scanner. <b>The page keeps exactly the same size.</b> As a rule the text is not touched; check the preview. A printed frame less than 1 cm from the edge may be taken for a band and erased: the preview shows it, so untick this box in that case.</li>
 <li><b>Crop the scan edges</b> (also done <b>automatically</b> on every scanned page, “Automatic cleaning of scan edges” box in the options; “Restore” undoes it): removes the same bands (including a thin line a little set back from the edge, and the small isolated black marks within 5 mm of the edge), then crops a bit further inside (adjustable in millimetres): the page becomes smaller. When this box is ticked, “Erase bands” is pointless and greys out. If the page shown has no band, the “Trim further” slider is the one greyed out; to cut anyway, tick “Cut a fixed margin”. In the “Before” preview, the part cut off is shown in red.</li>
 <li><b>Trim the white around the content</b>: removes empty margins (a 6 mm margin is kept).</li>
@@ -159,7 +161,7 @@ Processed pages <b>become images</b>: their text can no longer be selected (use 
 {fig("09-corriger-le-texte.png", "The “Fix the text” tool on a scan: click a word, type the correct text.")}
 <p>This tool corrects a word, a number, a date or a whole line <b>directly in the page</b>, with the original font, size and colour, including on a scan.</p>
 <ol>
-<li>Choose “Fix the text” in the Text tab.</li>
+<li>Choose “Fix the text” in the Text tab. A yellow banner above the page reminds you that the tool is active; “Stop” turns it off. It also turns off when you change page or function.</li>
 <li>Click a word (recognised words are outlined), or outline several by dragging.</li>
 <li>Type the correct text. The <b>preview is live</b>. Tick “Fix the whole line” to edit the entire sentence.</li>
 <li>Confirm: the old text is <b>erased for good</b> and replaced.</li>

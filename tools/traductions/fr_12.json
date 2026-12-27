@@ -8,7 +8,6 @@
  "Déplacer la page",
  "Nouvelle position (1 à {}) :",
  "Nom du document :",
- "Supprime le blanc autour du document avant de les assembler (par exemple un chèque ou une carte posés sur la vitre du scanner). La page combinée est alors bien plus compacte et s'imprime beaucoup plus grande, au lieu de deux feuilles presque vides empilées. Une petite marge blanche (6 mm) est conservée. Décochez pour garder les pages entières.",
  "Si coché, le recto et le verso restent disponibles dans la grille à côté de la page combinée - utile pour vérifier le résultat avant de les supprimer vous-même (bouton \"Supprimer les pages cochées\"), plutôt que de devoir tout rescanner si la fusion n'est pas satisfaisante.",
  "Remplace le fichier d'origine par votre travail (pages choisies, ordre, retouches). L'ancienne version n'est pas conservée. L'écriture est sûre : le nouveau fichier est vérifié avant de remplacer l'ancien.",
  "Ouvre la fenêtre pour choisir le nom et le dossier (proposition : « …-personnalise.pdf »). Le fichier d'origine reste intact.",

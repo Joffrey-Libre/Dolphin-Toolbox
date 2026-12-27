@@ -26,7 +26,7 @@ except ImportError:
 
 try:
     from PyQt6.QtWidgets import QApplication, QCheckBox, QDialog, QFileDialog, QInputDialog, QLineEdit, QMessageBox, QProgressDialog
-    from PyQt6.QtCore import Qt, QProcess
+    from PyQt6.QtCore import QProcess, QTimer, Qt
     from PyQt6.QtGui import QImageReader, QPainter, QPixmap
 except ImportError:
     print("ERREUR: python3-pyqt6 n'est pas installé.", file=sys.stderr)
@@ -275,8 +275,11 @@ class CreateMixin:
         pages = self._finish_preview_pages()
         if not pages:
             return
-        dlg = FinishDialog(self, self.finish_numbering, self.finish_watermark, pages, self.finish_remove_wm)
+        dlg = FinishDialog(self, self.finish_numbering, self.finish_watermark, pages, self.finish_remove_wm,
+                           anciens_numeros=bool(self._sources_numerotees()))
         if dlg.exec() == QDialog.DialogCode.Accepted:
+            if dlg.retirer_numeros:
+                self._retirer_anciens_numeros()
             self.finish_numbering, self.finish_watermark = dlg.numbering, dlg.watermark
             self.finish_remove_wm = dlg.remove
             self._refresh_finish_buttons()
@@ -393,13 +396,49 @@ class CreateMixin:
         if isinstance(page, int) and page > 1 and hasattr(dlg, "goto_page"):
             dlg.goto_page(page)         # s'ouvre sur la page d'où l'on vient
         self.run_viewer(dlg)        # comme la visionneuse : la fenêtre principale reste fermable (barre des tâches)
-        if dlg.saved_path and getattr(dlg, "add_to_grid", False):
-            self.import_paths([dlg.saved_path])          # le formulaire rempli rejoint la grille, la composition continue
+        if dlg.grid_path:
+            self._formulaire_dans_la_grille(dlg.grid_path, dlg.filled_pages, path, dlg.form_pages)
         elif dlg.saved_path:
             QMessageBox.information(
                 self, "Formulaire",
                 f"Formulaire enregistré :\n{dlg.saved_path}\n\n"
-                "Pour l'ajouter aux pages de la grille, utilisez « Ajouter ».")
+                "La grille de vignettes n'a pas changé.")
+
+    def _formulaire_dans_la_grille(self, rempli, pages, origine, du_formulaire=()):
+        """Met les pages remplies dans la grille : chacune prend la place de la page vide dont elle vient. Une page qui n'y est
+        pas (supprimée, retouchée, ou formulaire venu d'un autre fichier) s'ajoute à la fin."""
+        vignettes = render_pages(rempli, self.work_dir_obj.name, name_prefix=f"formulaire{self.next_entry_id}")
+        venues_d_ici = {eid for eid in self.page_entries if self.form_source_for(eid) == origine}
+        if not venues_d_ici:                                  # formulaire ouvert depuis un autre fichier : il arrive avec toutes ses pages
+            pages = set(du_formulaire) or set(range(1, len(vignettes) + 1))
+        if not pages or len(vignettes) < max(pages):
+            self.status_saved.setText("Formulaire : rien n'a été rempli, la grille ne change pas")
+            return
+        avant, nouvelles = {}, []
+        for page in sorted(pages):
+            nouveau = {"source_path": rempli, "source_page": page, "thumb_path": vignettes[page - 1]}
+            place = next((e for e in self.grid_order if e in venues_d_ici and self.page_entries[e].get("source_page") == page), None)
+            if place is not None:
+                entry = self.page_entries[place]
+                avant[place] = dict(entry)
+                self.original_entries.setdefault(place, dict(entry))        # « Restaurer » : la page vide
+                entry.pop("thumb_wm", None)
+                entry.update(nouveau)
+                self._reload_card_thumb(place, entry)
+                self.modified_entries.add(place)
+                self.cards[place].set_modified_marker(True)
+            else:
+                eid = self.next_entry_id
+                self.next_entry_id += 1
+                self.page_entries[eid] = {**nouveau, "is_image": False, "rotation": 0}
+                self.add_card_to_grid(eid, nouveau["thumb_path"])
+                nouvelles.append(eid)
+        self._card_sizes.clear()
+        self.update_subheader()
+        self.refresh_order_list()
+        self.offer_bulk_undo("Annuler le formulaire", avant)
+        self.status_saved.setText(f"✓ Formulaire : {len(pages)} page(s) remplie(s) dans la grille")
+        QTimer.singleShot(0, lambda c=self.cards[(list(avant) + nouvelles)[0]]: self.grid_scroll.ensureWidgetVisible(c, 20, 40))
 
     def _finish_notes(self):
         """Phrases décrivant ce qui a été ajouté au PDF (message de fin, barre d'état)."""

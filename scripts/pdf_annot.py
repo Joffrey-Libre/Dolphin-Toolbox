@@ -54,6 +54,7 @@ except ImportError:
     sys.exit(2)
 
 
+from pdf_papier import filtre_papier_uni
 from pdf_ui import (
     ICON_SVGS, ICON_THEME_NAMES, THEME_FILE, bg_call,
 )
@@ -302,6 +303,8 @@ def _filter_args(name, width, height, noise=1.0, ref_side=None, crisp=False):
         # les logos, les filigranes et les demi-teintes restent tels que scannés.
         return ["(", "+clone", "-filter", "Box", "-resize", _paper_probe(width, height, 24), "-morphology", "Dilate", "Disk:40", "-filter", "Triangle", "-resize", f"{width}x{height}!", ")",
                 "-compose", "Divide_Src", "-composite", "-level", "0%,97%", "-unsharp", "0x0.8+0.5+0.02"]   # (traits : cf. _line_boost_args)
+    if name == "uni":                                # netteté en couleur, papier déjà rendu uniforme (voir pdf_papier.py)
+        return filtre_papier_uni(width, height)
     if name == "bw":
         lat = max(9, round(side / 50))
         return ["-colorspace", "Gray", "-lat", f"{lat}x{lat}-4%"]
@@ -623,6 +626,15 @@ def _text_rect(a):
     return QRectF(a["pos"].x(), a["pos"].y(), max(r.width(), 4), max(r.height(), 4))
 
 
+def _text_path(r, font, text):
+    """Contour du texte (une ou plusieurs lignes) écrit dans la police font, à partir du coin haut-gauche de r."""
+    fm, path = QFontMetricsF(font), QPainterPath()
+    path.setFillRule(Qt.FillRule.WindingFill)           # lettres qui se touchent : pas de trou à leur croisement
+    for n, line in enumerate(text.split("\n")):
+        path.addText(r.x(), r.y() + fm.ascent() + n * fm.lineSpacing(), font, line)
+    return path
+
+
 def annot_bounds(a):
     """Rectangle (coordonnées de l'image) occupé par une annotation."""
     t = a["type"]
@@ -903,17 +915,17 @@ def paint_annots(p, annots, scale=1.0, selected=None):
             p.setPen(QPen(col, w * 0.25))
             r = _text_rect(a)
             flags = int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-            if a.get("embolden"):
-                fnt = annot_font(a)
-                path = QPainterPath()
-                path.addText(r.x(), r.y() + QFontMetricsF(fnt).ascent(), fnt, a["text"])
-                stroker = QPainterPathStroker()
-                stroker.setWidth(a["embolden"])
-                stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
-                stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(col)
-                p.drawPath(stroker.createStroke(path).united(path))     # une seule passe : l'opacité reste uniforme
+            if p.font().bold() or a.get("embolden"):
+                # Gras dessiné d'après le contour des lettres : avec une police « variable » (Ubuntu, Noto…), le gras de
+                # drawText garde la même épaisseur à l'écran quel que soit le zoom, et les lettres se bouchent en petit.
+                path = _text_path(r, p.font(), a["text"])
+                if a.get("embolden"):
+                    stroker = QPainterPathStroker()
+                    stroker.setWidth(a["embolden"])
+                    stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
+                    stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                    path = stroker.createStroke(path).united(path)     # une seule passe : l'opacité reste uniforme
+                p.fillPath(path, col)
             else:
                 p.drawText(QRectF(r.x(), r.y(), r.width() + 4, r.height() + 4), flags, a["text"])
             if t == "stamp":
@@ -986,13 +998,14 @@ def _level_path(name):
 
 
 SIG_THICK_MAX = 10
+SIG_THICK_MIN = -5         # en dessous de 0 : trait affiné
 
 
 def signature_thickness(name):
-    """Niveau d'épaisseur enregistré pour une signature (0 = tracé d'origine)."""
+    """Niveau d'épaisseur enregistré pour une signature (0 = tracé d'origine, négatif = affiné)."""
     try:
         with open(_level_path(name), encoding="utf-8") as f:
-            return max(0, min(SIG_THICK_MAX, int(f.read().strip())))
+            return max(SIG_THICK_MIN, min(SIG_THICK_MAX, int(f.read().strip())))
     except (OSError, ValueError):
         return 0
 
@@ -1009,9 +1022,9 @@ def _remember_original(name, src_png):
 
 
 def set_signature_thickness(name, level):
-    """Épaissit et fonce le tracé de la signature « name » (niveau 0 à 10), toujours à partir de l'original.
+    """Affine (niveau -5 à -1) ou épaissit et fonce (1 à 10) le tracé de la signature « name », toujours à partir de l'original.
     Le fond reste transparent. Renvoie True si la signature a été mise à jour."""
-    level = max(0, min(SIG_THICK_MAX, int(level)))
+    level = max(SIG_THICK_MIN, min(SIG_THICK_MAX, int(level)))
     dest = _sig_path(name)
     if not os.path.isfile(dest):
         return False
@@ -1019,25 +1032,28 @@ def set_signature_thickness(name, level):
         _remember_original(name, dest)
     orig = _orig_path(name)
     tmp = dest + ".tmp.png"
+    img = QImage(orig)
+    if img.isNull():
+        return False
+    scale = max(1.0, img.height() / 120.0)
     if level == 0:
-        try:
-            shutil.copyfile(orig, tmp)
-        except OSError:
-            return False
+        cmd = ["convert", orig, tmp]
+    elif level < 0:
+        # Agrandi le temps du calcul : un trait de 3 points s'affine alors par petits pas, sans se couper.
+        cmd = ["convert", orig, "-resize", "400%", "-channel", "A", "-morphology", "Erode", f"Disk:{(0.3 - level * 0.7) * scale:.2f}",
+               "+channel", "-resize", f"{img.width()}x{img.height()}!", tmp]
     else:
-        img = QImage(orig)
-        scale = max(1.0, img.height() / 120.0) if not img.isNull() else 1.0
         r = f"{level * 0.3 * scale:.2f}"
         mult = f"{1.0 - level * 0.03:.2f}"
         top = f"{100 - level * 3}%"
         cmd = ["convert", orig, "-channel", "RGB", "-morphology", "Erode", f"Disk:{r}", "-evaluate", "Multiply", mult,
                "+channel", "-channel", "A", "-morphology", "Dilate", f"Disk:{r}", "-level", f"0%,{top}", "+channel", tmp]
-        try:
-            res = subprocess.run(cmd, capture_output=True, timeout=60)
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-        if res.returncode != 0 or not os.path.isfile(tmp):
-            return False
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if res.returncode != 0 or not os.path.isfile(tmp):
+        return False
     os.replace(tmp, dest)
     try:
         with open(_level_path(name), "w", encoding="utf-8") as f:
@@ -1195,7 +1211,7 @@ class SignatureDrawCanvas(QWidget):
         """Trace un segment de la signature."""
         p = QPainter(self.image)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.setPen(QPen(QColor("#14213d"), 3.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.setPen(QPen(QColor("#14213d"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.drawLine(a, b)
         p.end()
         self.has_ink = True

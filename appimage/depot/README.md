@@ -60,11 +60,13 @@ Ces paquets reprennent tel quel le contenu de l'AppImage testée : l'éditeur et
 
 Un assistant détecte ce que votre ordinateur possède déjà (LibreOffice, scanner SANE, impression CUPS, langues de reconnaissance de texte) et ne propose d'ajouter que ce qui manque, depuis les dépôts officiels de votre distribution. C'est **facultatif** et cela demande **votre mot de passe administrateur**, demandé par le système lui-même (polkit). Le bouton **Désinstaller…** retire ensuite les composants ajoutés et/ou l'éditeur, avec un journal lisible. Vos documents ne sont jamais touchés.
 
-## Distributions
+## Configuration minimale et distributions
 
-L'AppImage demande une distribution récente (bibliothèque système glibc 2.38 ou plus) : Ubuntu 24.04 et dérivées (Linux Mint 22, Zorin OS, Kubuntu…), Debian 13, Fedora 39 ou plus, openSUSE Leap 16, Mageia 10, Arch Linux et Manjaro. Elle ne démarre pas sur les systèmes plus anciens (Debian 12, Ubuntu 22.04, Linux Mint 21…).
+Il faut un ordinateur de 2011 environ ou plus récent : processeur 64 bits (Intel ou AMD) avec les instructions SSE4.2. Certains processeurs AMD de 2011 et 2012 ne les ont pas. Si l'ordinateur ou la distribution est trop ancien, un message l'explique au lancement.
 
-Testée par l'auteur sur Fedora 44, Debian 13, Kubuntu 26.04, Mageia 10, Manjaro, openSUSE Leap 16.1, Linux Mint 22.3 et Zorin OS 18 ; par des utilisateurs sur Linux Mint 23, LMDE 7 et openSUSE Tumbleweed. L'installation automatique des composants fonctionne sur les familles Fedora, Debian/Ubuntu, Mageia, openSUSE et Arch, avec un bouton pour copier la commande si vous préférez l'installer vous-même. Sur les systèmes en lecture seule (Fedora Silverblue ou Kinoite, openSUSE MicroOS), l'assistant affiche la commande adaptée à copier ; ailleurs, la liste à installer vous-même.
+L'éditeur (AppImage, .deb et .rpm) demande une distribution récente (bibliothèque système glibc 2.38 ou plus) : Ubuntu 24.04 et dérivées (Linux Mint 22, Zorin OS, Kubuntu…), Debian 13, Fedora 39 ou plus, openSUSE Leap 16, Mageia 10, Arch Linux et Manjaro. Il ne démarre pas sur les systèmes plus anciens (Debian 12, Ubuntu 22.04, Linux Mint 21…).
+
+AppImage testée par l'auteur sur Fedora 44, Debian 13, Kubuntu 26.04, Mageia 10, Manjaro, openSUSE Leap 16.1, Linux Mint 22.3 et Zorin OS 18 ; par des utilisateurs sur Linux Mint 23, LMDE 7 et openSUSE Tumbleweed. L'installation automatique des composants fonctionne sur les familles Fedora, Debian/Ubuntu, Mageia, openSUSE et Arch, avec un bouton pour copier la commande si vous préférez l'installer vous-même. Sur les systèmes en lecture seule (Fedora Silverblue ou Kinoite, openSUSE MicroOS), l'assistant affiche la commande adaptée à copier ; ailleurs, la liste à installer vous-même.
 
 ## Et Windows ?
 

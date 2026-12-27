@@ -23,7 +23,7 @@ On a scan, detection depends on how the text is read by OCR: a badly read word m
 <ol>
 <li>In the Text tab, click <b>Signature</b>, then <b>Manage…</b>: “Draw…” (with the mouse or a stylus) or “Import an image…” (photo or scan of your signature).</li>
 <li>You can save <b>several</b>, name them (“Rename…”) or delete them. They are kept for next time, in <code>~/.config/dolphin-scripts/signatures/</code>.</li>
-<li><b>Line too light?</b> A scanned signature often has a pale stroke. In “My signatures”, the <b>Stroke thickness</b> slider (from thin to thick) thickens and darkens the stroke, with a live preview; the background stays transparent. The setting is kept with the signature, and “0” gives back the original stroke, which is never lost. Too high, the loops fill in: stay at a moderate level.</li>
+<li><b>Stroke too light or too thick?</b> In “My signatures”, the <b>Stroke thickness</b> slider thins the stroke to the left, thickens and darkens it to the right, with a live preview; the background stays transparent. The setting is kept with the signature, and the “original stroke” position gives back the starting stroke, which is never lost. Too high, the loops fill in: stay at a moderate level.</li>
 <li>Choose your signature in the panel’s list, then click where you want it on the page.</li>
 <li>Move it by dragging; the “Size” slider sets its width.</li>
 <li><b>To rotate it</b>, select it then drag the <b>round handle</b> above it: the angle is free, and the signature snaps by itself to quarter turns (0°, 90°, 180°, 270°); with Shift it always snaps. This also works for a pasted image.</li>
@@ -35,7 +35,8 @@ On a scan, detection depends on how the text is read by OCR: a badly read word m
 {fig("14-finitions.png", "The “Finishing” window, with a live preview on the right.", 75)}
 <ul>
 <li><b>Number the pages</b>: position (bottom or top, left, centre or right), look (“3”, “3 / 12”…), font, size, distance from the edge of the page (in millimetres: the preview shows the number moving up or down right away, and a “Zoom on the number” magnifier shows it large), first numbered page.
-The “Count from the first page of the document” box decides whether the cover page counts in the numbering.</li>
+The “Count from the first page of the document” box decides whether the cover page counts in the numbering. The numbers also show in the viewer, on the ticked pages.
+If the document has already been numbered with the editor, the “Remove the numbers already placed on this document” box avoids two numbers on top of each other.</li>
 <li><b>Watermark</b>: a text (“CONFIDENTIAL”, “COPY”…) with colour, visibility, direction and size; on all pages or only some (“2-4, 7”).</li>
 <li><b>Remove an existing watermark</b>: works when the watermark is a separate element of the PDF (frequent case of a “DRAFT” added by a program).
 If it is embedded in the image of a scan, it cannot be removed cleanly; the editor tells you so, without changing anything.
@@ -80,7 +81,7 @@ A right-click in a field offers “Insert from the profile” (and today’s dat
 </ul>
 <h2>Signing and saving</h2>
 <p>The <b>Signature</b> button places one of your saved signatures (the same as in the viewer). The size of a cross, a text or a signature is set with the “Size” box or the slider next to it: the item you have just placed grows or shrinks in place, without leaving its box. Finally, “Save as…” writes a <b>new file</b>, frozen or, if you tick
-“Keep the form editable”, still editable. “<b>Save and add to the grid</b>” saves then adds the filled-in form at the end of the grid: you carry on composing your document.</p>
+“Keep the form editable”, still editable. “<b>Put in the grid</b>” closes the window: each filled page takes the place of the empty page in the grid, the others do not change, and you carry on composing your document. If the form is part of a longer document, the “Only the form pages” box shows and saves only those pages.</p>
 <p class="retour"><a href="#sommaire-en">↑ Contents</a></p></section>''')
 
     a(f'''<section class="chap" id="en-ia"><h1>The AI assistant</h1>

@@ -1,0 +1,15 @@
+[
+ "L’éditeur lui-même a été installé par un paquet. Pour le retirer, passez par votre logithèque, ou copiez cette commande dans un terminal :",
+ "Retirer ce qui est coché",
+ "Retrait des composants… Merci de patienter.",
+ "Retrait terminé",
+ "Les composants ont été retirés. Le journal ci-dessous peut être lu et copié.",
+ "L’éditeur a été désinstallé.",
+ "Réglages, signatures et journaux effacés.",
+ "Aucun composant n’a été retiré : ils servent à d’autres logiciels.",
+ "L’éditeur lui-même est encore installé. Pour le retirer aussi, passez par votre logithèque ou copiez cette commande dans un terminal, puis fermez cette fenêtre :",
+ "Fermer l’éditeur",
+ "Ferme cette fenêtre et l’éditeur",
+ "Revenir à l’éditeur",
+ "Ferme cette fenêtre et garde l’éditeur ouvert"
+]

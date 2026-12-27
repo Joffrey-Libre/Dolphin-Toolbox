@@ -95,14 +95,14 @@ the options (<i>Normalise to A4, Compress</i>, automatic scan orientation), <i>F
 <h2 id="en-grille">Composing the document</h2>
 <table class="liste">
 <tr><th>To…</th><th>Do…</th></tr>
-<tr><td>Keep or leave out a page</td><td>Tick or untick its box. Only the ticked pages will appear in the final PDF.</td></tr>
+<tr><td>Keep or leave out a page</td><td>Tick or untick its box, or <b>Ctrl + click</b> anywhere on the page (a plain click selects it, without changing the box). Only the ticked pages will appear in the final PDF.</td></tr>
 <tr><td>Tick a series</td><td>Click a page, then <b>Shift + click</b> another: everything in between is ticked. You can also draw a frame with the mouse on the grid background.</td></tr>
 <tr><td>Change the order</td><td>Drag and drop a page to its new place; or right-click a page: “start”, “end” or “position…”. The same menu offers “Open in the viewer” and “Duplicate the page”.</td></tr>
 <tr><td>Keep a page both before AND after touching it up</td><td>Right-click the page, then <b>“Duplicate the page”</b>: a copy (with its current changes) is placed right after it, ticked like it. Then touch up one of the two: the final PDF will contain both versions.</td></tr>
 <tr><td>Delete pages</td><td><b>Delete</b> key (ticked pages).</td></tr>
 <tr><td>Add pages</td><td>“Add pages”: another PDF, images, or a document (docx, odt, txt, converted automatically by LibreOffice). You can also <b>drag files from Dolphin</b> and drop them on the window, or <b>copy</b> them in Dolphin (right-click, “Copy”) then press <b>Ctrl + V</b> in the editor (a right-click on the grid background also offers “Add files…” and “Paste the copied files”); a <b>copied image</b> (a screenshot made with Spectacle, for example) is pasted the same way and becomes a page. While a large document is being imported, a window shows the current page and the editor remains usable. Pages are added as with “Add pages” (a folder or an unsupported file type is ignored, with a message).</td></tr>
 <tr><td>Scan</td><td>“Scan”: direct scanning with a SANE scanner; the editor remembers the chosen scanner.</td></tr>
-<tr><td>Merge a front/back</td><td>Tick two pages then “Front/back”: they are placed on <b>a single sheet</b>. A box lets you trim the white around the documents to enlarge them.</td></tr>
+<tr><td>Merge a front/back</td><td>Tick two pages then “Front/back”: they are placed on <b>a single sheet</b>. One box trims the white around the documents; another centres them on an A4 sheet at their real size, without enlarging them.</td></tr>
 <tr><td>Go back on a page</td><td>“Restore” or, in the viewer, “Original”: the page goes back to its starting state.</td></tr>
 </table>
 <p><b>Moved</b> pages and <b>modified</b> pages carry distinct visual marks, so you can see at a glance what you have touched.</p>

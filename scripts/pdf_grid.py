@@ -318,7 +318,7 @@ class PageCard(QFrame):
     visionneuse (double-clic), pas directement sur la carte."""
 
     def __init__(self, page_num, image_path, on_toggle, on_preview=None,
-                 thumb_w=THUMB_W_DEFAULT, on_drag=None, on_menu=None, a_la_demande=False):
+                 thumb_w=THUMB_W_DEFAULT, on_drag=None, on_menu=None, a_la_demande=False, on_click=None):
         """a_la_demande : l'image n'est lue que lorsque la carte apparaît à l'écran (très long document)."""
         super().__init__()
         self.page_num = page_num
@@ -326,6 +326,7 @@ class PageCard(QFrame):
         self.on_preview = on_preview
         self.on_drag = on_drag      # callback(phase, carte, position écran)
         self.on_menu = on_menu      # callback(carte, position écran)
+        self.on_click = on_click    # callback(page_num, touches enfoncées)
         self.image_path = image_path
         self.thumb_w = thumb_w
         self.thumb_h = round(thumb_w * 4 / 3)
@@ -384,6 +385,7 @@ class PageCard(QFrame):
     def _poser_infobulles(self):
         """Info-bulles de la carte (en même temps que l'image : leur style coûte cher sur des milliers de cartes)."""
         set_tooltip(self.thumb,
+            "<b>Cliquez</b> pour choisir la page (cadre rouge), sans changer sa case.<br>"
             "<b>Glissez</b> la page pour la déplacer (un trait montre où elle ira).<br>"
             "Clic droit : déplacer au début / à la fin / à une position.<br>"
             "Double-cliquez pour ouvrir la visionneuse :<br>"
@@ -396,7 +398,7 @@ class PageCard(QFrame):
         )
         set_tooltip(self.checkbox,
             "Cochez pour ajouter cette page à l'ordre final (à droite). "
-            "Un clic n'importe où sur la carte fait la même chose.<br>"
+            "<b>Ctrl + clic</b> n'importe où sur la page fait la même chose.<br>"
             "<b>Maj + clic</b> : cochez (ou décochez) d'un coup toutes les pages "
             "entre la dernière page cliquée et celle-ci."
         )
@@ -545,12 +547,9 @@ class PageCard(QFrame):
         self.on_toggle(self.page_num, checked)
 
     def mousePressEvent(self, event):
-        # Cliquez n'importe où sur la carte (pas seulement la petite
-        # case) pour basculer la sélection - plus simple à viser.
-        # Un clic directement sur la case elle-même est déjà géré par
-        # son propre mécanisme, celui-ci ne s'applique qu'au reste
-        # de la carte.
-        # (Le basculement se fait au RELÂCHEMENT, et seulement si on n'a pas
+        # Un clic sur la carte choisit la page, sans toucher à sa case : ouvrir une page dans la visionneuse la
+        # décochait, et elle manquait ensuite dans le PDF. Un clic sur la case, ou Ctrl + clic sur la page, coche ou décoche.
+        # (Le choix se fait au RELÂCHEMENT, et seulement si on n'a pas
         # déplacé la carte : appuyer puis glisser sert à déplacer la page.)
         self._dragging = False
         self._press_pos = None
@@ -572,7 +571,7 @@ class PageCard(QFrame):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        """Fin du glisser, ou simple clic : coche/décoche la page."""
+        """Fin du glisser, ou simple clic : choisit la page."""
         if event.button() == Qt.MouseButton.LeftButton:
             if self._dragging:
                 self._dragging = False
@@ -582,13 +581,14 @@ class PageCard(QFrame):
                 return
             if self._press_pos is not None:
                 self._press_pos = None
-                self.checkbox.setChecked(not self.checkbox.isChecked())
+                if self.on_click:
+                    self.on_click(self.page_num, event.modifiers())
                 return
         super().mouseReleaseEvent(event)
 
     def mouseDoubleClickEvent(self, event):
         """Double-clic : ouvre la page dans la visionneuse."""
-        self._press_pos = None     # pas de basculement au relâchement qui suit
+        self._press_pos = None     # rien à faire au relâchement qui suit
         if self.on_preview:
             self.on_preview(self.page_num)
         super().mouseDoubleClickEvent(event)

@@ -12,4 +12,4 @@ ok("self._relayer(progress)" in corps and corps.count("progress.close()") == 3, 
 ok("finally:" in fns["load_and_show"] and "_fermer_relais" in fns["load_and_show"], "relais toujours fermés à la fin")
 ok("_QuestionRelais(self)" in fns["_ask_start_choice"] and "self._relayer(box)" in fns["_ask_start_choice"], "question de départ en relais")
 ok("ask_text(self._relais[-1] if self._relais else self" in corps, "« Nouveau document » ouvert depuis la question")
-ok("activateWindow" not in src, "aucune demande d'activation en plus")
+ok("activateWindow" not in src.replace(fns["run_viewer"], ""), "aucune demande d'activation au démarrage (seulement à l'ouverture de la visionneuse)")

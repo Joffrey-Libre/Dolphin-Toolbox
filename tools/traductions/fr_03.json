@@ -67,7 +67,7 @@
  "Échec de la création du PDF - détails complets ci-dessous :",
  "Enregistrer le PDF personnalisé",
  "Impossible d'ouvrir ce PDF : {}",
- "Formulaire enregistré :\n{}\n\nPour l'ajouter aux pages de la grille, utilisez « Ajouter ».",
+ "Formulaire enregistré :\n{}\n\nLa grille de vignettes n'a pas changé.",
  "Pages très petites",
  "{} page(s) de ce PDF sont plus petites qu'un A6 (la première mesure environ {} × {} cm).\n\nÀ l'impression, le contenu sortirait minuscule. Mettre toutes les pages au format A4 ?",
  "Garder la taille actuelle",

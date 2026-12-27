@@ -16,7 +16,32 @@ ICONE_EN_ATTENTE = Qt.ItemDataRole.UserRole + 1      # rang de la page dont l'ic
 
 
 class OrdreMixin:
-    """Méthodes de PdfPagePickerWindow déplacées ici (code inchangé)."""
+    """Mélangé à PdfPagePickerWindow : pages cochées, page choisie et « Ordre final »."""
+
+    page_choisie = None          # dernière page choisie d'un clic (grille ou « Ordre final »), cochée ou non
+
+    def on_page_clicked(self, page_num, touches):
+        """Clic sur une vignette : la page est choisie, sa case ne change pas. Ctrl + clic : coche ou décoche la page. Maj + clic : coche toute la série
+        depuis la dernière page cliquée."""
+        ancre = getattr(self, "_range_anchor", None)
+        if touches & Qt.KeyboardModifier.ShiftModifier and ancre and ancre[0] in self.grid_order:
+            self._select_range(ancre[0], page_num, ancre[1])
+            return
+        self.page_choisie = page_num
+        if touches & Qt.KeyboardModifier.ControlModifier:
+            self.cards[page_num].checkbox.toggle()
+            return
+        self._range_anchor = (page_num, True)
+        self._montrer_page_choisie()
+
+    def _montrer_page_choisie(self):
+        """Cadre rouge sur la page choisie, et même page sélectionnée dans « Ordre final » si elle est cochée."""
+        self.order_list.blockSignals(True)
+        visible = self.get_visible_order()
+        self.order_list.setCurrentRow(visible.index(self.page_choisie) if self.page_choisie in visible else -1)
+        self.order_list.blockSignals(False)
+        for eid, card in self.cards.items():
+            card.set_highlighted(eid == self.page_choisie)
 
     def on_page_toggled(self, page_num, checked):
         """Case d'une page cochée/décochée (Maj + clic : toute une série)."""
@@ -97,14 +122,10 @@ class OrdreMixin:
         self.relayout_grid()
 
     def refresh_order_list(self):
-        # Retire toute surbrillance existante avant de reconstruire la
-        # liste, plutôt que de compter sur le signal currentItemChanged
-        # pendant order_list.clear() (peu fiable : l'item "previous"
-        # peut déjà être en cours de suppression à ce moment-là).
         """Reconstruit « Ordre final » d'après les pages cochées, dans l'ordre de la grille."""
-        for card in self.cards.values():
-            card.set_highlighted(False)
+        self.order_list.blockSignals(True)          # la liste qui se vide ne doit pas changer la page choisie
         self.order_list.clear()
+        self.order_list.blockSignals(False)
         thumbs_mode = self.order_view_mode == "thumbs"
         # Numéro de grille de chaque page (le même chiffre que celui
         # écrit sous sa vignette à gauche) - grid_order étant la seule
@@ -160,6 +181,7 @@ class OrdreMixin:
                 item.setIcon(self._icone_ordre(entry_id, rank))
             item.setData(Qt.ItemDataRole.UserRole, entry_id)
             self.order_list.addItem(item)
+        self._montrer_page_choisie()
         if long_document:
             QTimer.singleShot(0, self._icones_visibles)
         self._refresh_card_marks(visible, show_marks, wm_pages)
@@ -219,6 +241,7 @@ class OrdreMixin:
         if current is not None:
             entry_id = current.data(Qt.ItemDataRole.UserRole)
             if entry_id in self.cards:
+                self.page_choisie = entry_id
                 card = self.cards[entry_id]
                 card.set_highlighted(True)
                 self.grid_scroll.ensureWidgetVisible(card)

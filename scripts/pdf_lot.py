@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from PyQt6.QtCore import QRect, QRectF, QTimer, Qt
-from PyQt6.QtGui import QImage, QPixmap, QTransform
+from PyQt6.QtGui import QImage, QImageReader, QPixmap, QTransform
 from PyQt6.QtWidgets import (
     QApplication, QButtonGroup, QCheckBox, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressDialog,
     QPushButton, QRadioButton, QVBoxLayout
@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 from pdf_annot import params_are_default, redresser, render_pipeline
 from pdf_dialogs import CleanTrimDialog
 from pdf_fixtext import erase_blended, erase_cloned, pdf_scan_pages
+from pdf_rectoverso import commande_a4
 from pdf_render import pdf_page_dpi
 from pdf_scanclean import (
     _BG_STOP, _BG_THREADS, clean_edge_marks, clean_fold_region, clean_image, content_crop_geometry,
@@ -297,12 +298,18 @@ class LotMixin:
         set_tooltip(trim_check,
             "Supprime le blanc autour du document avant de les assembler "
             "(par exemple un chèque ou une carte posés sur la vitre du "
-            "scanner). La page combinée est alors bien plus compacte et "
-            "s'imprime beaucoup plus grande, au lieu de deux feuilles "
-            "presque vides empilées. Une petite marge blanche (6 mm) est "
-            "conservée. Décochez pour garder les pages entières."
+            "scanner). Une petite marge blanche (6 mm) est conservée. "
+            "Décochez pour garder les pages entières."
         )
         llayout.addWidget(trim_check)
+
+        a4_check = QCheckBox("Sur une feuille A4, à la taille réelle")
+        a4_check.setChecked(True)
+        set_tooltip(a4_check,
+            "Les deux morceaux sont centrés sur une seule feuille A4, sans être agrandis : une carte s'imprime à sa vraie taille. "
+            "S'ils ne tiennent pas, ils sont réduits. Décochez pour une page ajustée au contenu, qui paraît plus grande."
+        )
+        llayout.addWidget(a4_check)
 
         keep_originals_check = QCheckBox("Garder les 2 pages d'origine dans la grille après la fusion")
         set_tooltip(keep_originals_check,
@@ -330,6 +337,7 @@ class LotMixin:
 
         keep_originals = keep_originals_check.isChecked()
         trim_blank = trim_check.isChecked()
+        sur_a4 = a4_check.isChecked()
         append_flag = "+append" if side_radio.isChecked() else "-append"
 
         recto_id, verso_id = checked_ids[0], checked_ids[1]
@@ -360,15 +368,15 @@ class LotMixin:
         recto_rot = (recto_entry.get("rotation") or 0) % 360
         verso_rot = (verso_entry.get("rotation") or 0) % 360
         recto_crop = verso_crop = None
+
+        def _entry_dpi(e):
+            if e.get("dpi"):
+                return e["dpi"]
+            return 150 if e["is_image"] else pdf_page_dpi(e["source_path"], e["source_page"])
+        recto_dpi, verso_dpi = _entry_dpi(recto_entry), _entry_dpi(verso_entry)
         if trim_blank and recto_highres and verso_highres:
             progress.setLabelText("Détection du contenu à conserver...")
             pump_events(100)
-            def _entry_dpi(e):
-                if e.get("dpi"):
-                    return e["dpi"]
-                return 150 if e["is_image"] else pdf_page_dpi(e["source_path"], e["source_page"])
-            recto_dpi = _entry_dpi(recto_entry)
-            verso_dpi = _entry_dpi(verso_entry)
             recto_crop = content_crop_geometry(recto_highres, recto_dpi, rotation=recto_rot)
             verso_crop = content_crop_geometry(verso_highres, verso_dpi, rotation=verso_rot)
         progress.close()
@@ -384,7 +392,19 @@ class LotMixin:
         work_dir = self.work_dir_obj.name
         combined_path = os.path.join(work_dir, f"combined-{self.next_entry_id}.jpg")
 
-        if recto_crop or verso_crop or recto_rot or verso_rot:
+        if sur_a4:
+            morceaux = []
+            for src_path, crop, rot, dpi in ((recto_highres, recto_crop, recto_rot, recto_dpi),
+                                             (verso_highres, verso_crop, verso_rot, verso_dpi)):
+                args = [src_path] + (["-rotate", str(rot), "+repage"] if rot else []) + (["-crop", crop, "+repage"] if crop else [])
+                if crop:
+                    larg, haut = (int(v) for v in crop.split("+")[0].split("x"))
+                else:
+                    taille = QImageReader(src_path).size()
+                    larg, haut = (taille.height(), taille.width()) if rot % 180 else (taille.width(), taille.height())
+                morceaux.append((args, larg, haut, dpi))
+            convert_cmd = commande_a4(morceaux, side_radio.isChecked(), recto_dpi, combined_path)
+        elif recto_crop or verso_crop or recto_rot or verso_rot:
             # Rotation + rognage + assemblage en UNE seule commande (un seul
             # réencodage JPEG, donc pas de perte de qualité en double).
             # Centré, sur fond blanc, si les deux morceaux n'ont pas la
@@ -452,8 +472,6 @@ class LotMixin:
                 self.modified_entries.discard(eid)
                 self.explicitly_moved.discard(eid)
 
-        recto_dpi_final = (recto_entry.get("dpi") if recto_entry["is_image"]
-                           else pdf_page_dpi(recto_entry["source_path"], recto_entry["source_page"]))
         # Ajoute la nouvelle page combinée
         new_id = self.next_entry_id
         self.next_entry_id += 1
@@ -463,7 +481,7 @@ class LotMixin:
             "source_page": None,
             "is_image": True,
             "rotation": 0,
-            "dpi": recto_dpi_final,
+            "dpi": recto_dpi,
         }
 
         self.rebuild_grid()

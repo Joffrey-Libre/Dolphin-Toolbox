@@ -67,7 +67,7 @@
  "PDF creation failed - full details below:",
  "Save the custom PDF",
  "Cannot open this PDF: {}",
- "Form saved:\n{}\n\nTo add it to the grid pages, use \"Add\".",
+ "Form saved:\n{}\n\nThe thumbnail grid has not changed.",
  "Very small pages",
  "{} page(s) of this PDF are smaller than A6 (the first one measures about {} × {} cm).\n\nWhen printed, the content would come out tiny. Set all pages to A4?",
  "Keep the current size",

@@ -128,6 +128,9 @@ from pdf_viewer_texte import (
 )
 
 
+from pdf_viewer_pages import RangeePages         # Visionneuse : rangée de toutes les pages
+
+
 from pdf_viewer_gomme import (
     GommeMixin
 )
@@ -312,6 +315,9 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         for b in (self.btn_rotate, self.btn_straighten, self.btn_flip, self.btn_filters, self.btn_paper, self.btn_trim,
                   self.btn_print, self.btn_saveimg):
             b.pressed.connect(self.quit_zone_tool)       # une autre fonction : Rogner, Gommer, Copier… s'éteint
+            b.pressed.connect(self.arreter_correction)
+        for b in (self.btn_capture, self.btn_erase, self.btn_copytext, self.btn_copyzone):
+            b.pressed.connect(self.arreter_correction)
 
     def quit_zone_tool(self):
         """Éteint l'outil qui attend un tracé sur la page (Rogner, Gommer, Copier le texte, Copier la zone)."""
@@ -341,6 +347,9 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         bar_scroll.setFixedHeight(bar.sizeHint().height() + bar_scroll.horizontalScrollBar().sizeHint().height() + 2)
         self.toolbar_scroll = bar_scroll
         root.addWidget(bar_scroll)
+        self.rangee_pages = RangeePages(self)
+        root.addWidget(self.rangee_pages)
+        root.addWidget(self._bandeau_correction())
         # taille d'ouverture : assez large pour que la barre tienne en entier, sans dépasser l'écran
         avail = QApplication.primaryScreen().availableGeometry().width() if QApplication.primaryScreen() else 1600
         self.resize(max(self.width(), min(bar.sizeHint().width() + 60, avail - 40)), self.height())
@@ -920,6 +929,10 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         self.sign_box.setVisible(tool == "sign")
         self.image_box.setVisible(tool == "image")
         self.fix_note.setVisible(tool == "fix")
+        if self.bandeau_fix.isHidden() == (tool == "fix"):
+            self.bandeau_fix.setVisible(tool == "fix")
+            if self.zoom_fit:                      # la place de la page a changé : elle reste ajustée à la fenêtre
+                QTimer.singleShot(0, self.refresh_display)
         if self.annot_extra_select is not None:
             self.annot_extra_select.setChecked(tool == "select")
 
@@ -1241,7 +1254,8 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
 
     def sync_annot_panel(self):
         """Remet curseur de taille et libellés d'accord avec l'outil ou la sélection."""
-        size = self.sel["size"] if self.sel is not None else self.tool_size[self.annot_tool]
+        tgt = self._target()
+        size = tgt["size"] if tgt is not None else self.tool_size[self.annot_tool]
         kind = self.sel["type"] if self.sel is not None else self.annot_tool
         self.lb_size_name.setText("Épaisseur :" if kind in ("pen", "line", "arrow", "rect", "ellipse", "table") else "Taille :")
         self.sl_annot_size.blockSignals(True)
@@ -1254,7 +1268,6 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             self.sl_annot_size.setValue(int(size))
             self.lb_annot_size.setText(str(int(size)))
         self.sl_annot_size.blockSignals(False)
-        tgt = self.sel if self.sel is not None else None
         alpha = (tgt.get("alpha", 100) if tgt is not None else self.tool_alpha.get(self.annot_tool, 100))
         self.sl_annot_alpha.blockSignals(True)
         self.sl_annot_alpha.setValue(int(alpha))
@@ -1399,6 +1412,8 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         """Dessine les annotations et, pour « Corriger », les mots détectés et la zone tracée."""
         if self.annots and self.base_pix is not None:
             paint_annots(painter, self.annots, self._scale(), self.sel)
+        if self.base_pix is not None:
+            self.win.dessiner_marques(painter, self.entry_id, self.canvas.width(), self.canvas.height())
         if getattr(self, "_mask_preview", None) and self.base_pix is not None:
             sc = self._scale()
             painter.save()
@@ -1407,7 +1422,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             for r in self._mask_preview:
                 painter.drawRect(QRectF(r.x() * sc, r.y() * sc, r.width() * sc, r.height() * sc))
             painter.restore()
-        if self.annot_tool == "fix" and self.base_pix is not None:
+        if self.annot_tool == "fix" and self._fix_a_jour():
             sc = self._scale()
             painter.save()
             painter.setPen(QPen(QColor(42, 130, 218, 150), 1))
@@ -1463,6 +1478,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
                 return False
             ip = self._img_pt(pos)
             if tool == "fix":
+                self._ensure_fix_boxes()                # page retouchée depuis (Annuler…) : mots relus
                 self._fix_start = ip
                 self._fix_rect = QRectF(ip, ip)
                 self.canvas.update()
@@ -1619,6 +1635,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             self._cur = None
             self._drag = None
             if tool in ("text", "stamp", "sign", "image", "mark") and self.sel is not None and self.sel["type"] not in ROTATABLE:
+                self._last_placed = self.sel       # le curseur Taille agit sur l'élément recliqué, comme sur celui qu'on vient de poser
                 self.sel = None             # outil de pose : le cadre bleu de sélection ne reste pas affiché
                 self.sync_annot_panel()
             self.update_buttons()
@@ -1655,7 +1672,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         if tool == "text":
             pre = getattr(self.win, "_copied_text_once", "")
             self.win._copied_text_once = ""
-            txt, ok = ask_text(self, "Texte", "Texte à écrire :" + ("\n(le texte copié est déjà inséré)" if pre else ""),
+            txt, ok = ask_text(self, "Texte", "Texte à écrire (Entrée : aller à la ligne, Ctrl + Entrée : valider) :" + ("\n(le texte copié est déjà inséré)" if pre else ""),
                                text=pre, multiline=True)
             if not ok or not txt.strip():
                 return
@@ -1707,6 +1724,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         self.sel = a if tool in ROTATABLE else None
         self.sync_annot_panel()
         self.update_buttons()
+        self.canvas.update()
 
     def copy_zone_in(self, rect):
         """« Copier la zone » : le rectangle tracé (page telle qu'affichée, retouches comprises, pleine résolution) est gardé comme
@@ -1934,6 +1952,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
             self._revisit = True
             reopen_flat = bool(saved.get("flat"))
         self.annots, self.sel, self._cur, self._drag = [], None, None, None
+        self.arreter_correction()              # les mots repérés sont ceux de la page quittée
         if not keep_zoom:      # page voisine (←/→) : l'outil choisi (Gommer, Rogner, texte…) reste actif ; sinon on repart à zéro
             self.quit_zone_tool()
         self.sync_controls()
@@ -1960,6 +1979,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         self.setWindowTitle(f"Visionneuse — page {pos} · version {APP_VERSION}")
         self.btn_prev.setEnabled(pos > 1)
         self.btn_next.setEnabled(0 < pos < len(order))
+        self.rangee_pages.montrer_page()
 
     def sync_controls(self):
         """Remet les curseurs/le filtre en accord avec self.params (sans
@@ -1989,6 +2009,7 @@ class PageViewer(GommeMixin, TexteMixin, IaMixin, QDialog):
         self.btn_undo.setEnabled(bool(self.history))
         self.btn_redo.setEnabled(bool(self.redo_stack))
         self.btn_revert.setEnabled(self.has_changes() or self.saved_changes())
+        self.rangee_pages.pages.update()
 
     # ---------- état / historique ----------
     def snapshot(self):

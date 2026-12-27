@@ -439,6 +439,22 @@ def find_labeled(words):
         ln["idx"].sort(key=lambda i: words[i][0][0])
     norm = [_norm_label(t) for _r, t in words]
 
+    def _dans_une_phrase(ln, k):
+        """« le nom est… », « Nom, téléphone… » ou « écrit après « Nom : » » : on parle du champ, ce n'en est pas un."""
+        suite = [words[i][1].strip() for i in ln["idx"][k:k + 4]]
+        avant = norm[ln["idx"][k - 1]] if k else ""
+        if (suite[0].islower() and avant in ("le", "la", "les", "un", "une", "du", "au", "ce", "cette", "votre", "son", "sa")
+                and ":" not in "".join(suite[:2])):
+            return True
+        if suite[0].endswith(",") and len(suite) > 1 and not _norm_label(suite[1]).startswith("prenom"):
+            return True
+        for t in suite:                               # guillemet fermant juste après l'étiquette (et son « : »)
+            if "»" in t or "”" in t:
+                return True
+            if t is not suite[0] and not _is_filler(t):
+                return False
+        return False
+
     def label_at(ln, k):
         """Type d'étiquette si le mot k de la ligne en est une (« nom », « adresse », « date de naissance »…)."""
         n = norm[ln["idx"][k]]
@@ -447,6 +463,8 @@ def find_labeled(words):
                 nxt = norm[ln["idx"][k + 1]]
                 if nxt in ("du", "d", "commercial", "usuel", "marital", "propre") or nxt.startswith("d'"):
                     return None                       # « du nom d'usage », « nom commercial » : explications, pas une étiquette
+            if _dans_une_phrase(ln, k):
+                return None
             return _LABEL_WORDS[n]
         return None
 

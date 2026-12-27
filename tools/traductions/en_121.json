@@ -20,8 +20,6 @@
  "Packages that came along as dependencies stay in place: other software may use them.",
  "The editor will be deleted; it will close afterwards.",
  "Removal in progress",
- "Removing the components… Please wait. This window stays open at the end: you can read and copy the log, then close it.",
- "The editor has been uninstalled. It will now close.",
  "Add the editor to your desktop?",
  "The editor will appear in the applications menu, with its icon, and a shortcut will be placed on the Desktop. Nothing else is changed, and Uninstall… removes them.",
  "Authorisation component missing",

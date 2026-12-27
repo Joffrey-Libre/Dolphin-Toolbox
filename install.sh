@@ -2,7 +2,7 @@
 
 # ════════════════════════════════════════════════════════════
 # BOÎTE À OUTILS DOLPHIN
-# VERSION 0.13.241
+# VERSION 0.13.244
 # (numéro à vérifier ici en cas de doute sur la version utilisée)
 # ════════════════════════════════════════════════════════════
 
@@ -936,6 +936,11 @@ install_dolphin_convert() {
     cp "$SCRIPT_DIR/scripts/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py"
     cp "$SCRIPT_DIR/scripts/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py"
     cp "$SCRIPT_DIR/scripts/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py"
+    cp "$SCRIPT_DIR/scripts/pdf_papier.py" "$INSTALL_HOME/scripts/dolphin/pdf_papier.py"
+    cp "$SCRIPT_DIR/scripts/pdf_masque.py" "$INSTALL_HOME/scripts/dolphin/pdf_masque.py"
+    cp "$SCRIPT_DIR/scripts/pdf_numeros.py" "$INSTALL_HOME/scripts/dolphin/pdf_numeros.py"
+    cp "$SCRIPT_DIR/scripts/pdf_rectoverso.py" "$INSTALL_HOME/scripts/dolphin/pdf_rectoverso.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_pages.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_pages.py"
     cp "$SCRIPT_DIR/scripts/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py"
     cp "$SCRIPT_DIR/scripts/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py"
     cp "$SCRIPT_DIR/scripts/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py"
@@ -1815,6 +1820,11 @@ install_pdf_page_picker() {
     cp "$SCRIPT_DIR/scripts/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py"
     cp "$SCRIPT_DIR/scripts/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py"
     cp "$SCRIPT_DIR/scripts/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py"
+    cp "$SCRIPT_DIR/scripts/pdf_papier.py" "$INSTALL_HOME/scripts/dolphin/pdf_papier.py"
+    cp "$SCRIPT_DIR/scripts/pdf_masque.py" "$INSTALL_HOME/scripts/dolphin/pdf_masque.py"
+    cp "$SCRIPT_DIR/scripts/pdf_numeros.py" "$INSTALL_HOME/scripts/dolphin/pdf_numeros.py"
+    cp "$SCRIPT_DIR/scripts/pdf_rectoverso.py" "$INSTALL_HOME/scripts/dolphin/pdf_rectoverso.py"
+    cp "$SCRIPT_DIR/scripts/pdf_viewer_pages.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_pages.py"
     cp "$SCRIPT_DIR/scripts/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py"
     cp "$SCRIPT_DIR/scripts/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py"
     cp "$SCRIPT_DIR/scripts/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py"
@@ -2751,7 +2761,7 @@ uninstall_pdf_page_picker() {
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_finish.py"   # utilisé seulement par l'éditeur
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ai.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ai_review.py"
-    rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ui.py" "$INSTALL_HOME/scripts/dolphin/pdf_render.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_dialogs.py"
+    rm -f "$INSTALL_HOME/scripts/dolphin/pdf_ui.py" "$INSTALL_HOME/scripts/dolphin/pdf_render.py" "$INSTALL_HOME/scripts/dolphin/pdf_fixtext.py" "$INSTALL_HOME/scripts/dolphin/pdf_scanclean.py" "$INSTALL_HOME/scripts/dolphin/pdf_photo.py" "$INSTALL_HOME/scripts/dolphin/pdf_papier.py" "$INSTALL_HOME/scripts/dolphin/pdf_masque.py" "$INSTALL_HOME/scripts/dolphin/pdf_numeros.py" "$INSTALL_HOME/scripts/dolphin/pdf_rectoverso.py" "$INSTALL_HOME/scripts/dolphin/pdf_viewer_pages.py" "$INSTALL_HOME/scripts/dolphin/pdf_annot.py" "$INSTALL_HOME/scripts/dolphin/pdf_grid.py" "$INSTALL_HOME/scripts/dolphin/pdf_canvas.py" "$INSTALL_HOME/scripts/dolphin/pdf_dialogs.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_viewer.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_scan_ui.py"
     rm -f "$INSTALL_HOME/scripts/dolphin/pdf_calib_ui.py"
